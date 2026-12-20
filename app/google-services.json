@@ -1,0 +1,28 @@
+{
+  "project_info": {
+    "project_number": "105457506145",
+    "project_id": "deer-6b355",
+    "storage_bucket": "deer-6b355.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:105457506145:android:5250f48947b4c7e8f15720",
+        "android_client_info": {
+          "package_name": "com.aistudio.deer.kvxrtq"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "AIzaSyAYIISJrZ4iSIFno13vCdY-23n4KWKliAg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
