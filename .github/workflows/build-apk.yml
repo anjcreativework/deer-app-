@@ -49,6 +49,11 @@ jobs:
         run: |
           keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:'
 
+      - name: Verify Firebase config
+        run: |
+          test -f app/google-services.json
+          grep -q '"client_type": 3' app/google-services.json
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 
