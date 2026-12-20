@@ -6,6 +6,7 @@ on:
     paths:
       - 'deer-dec-20-2026-8-49-41-pm.zip'
       - '.github/workflows/build-apk.yml'
+      - '.github/debug-keystore.b64'
       - 'app/google-services.json'
 
 permissions:
@@ -35,15 +36,8 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Generate debug keystore
-        run: |
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -dname "CN=Android Debug,O=Android,C=US" \
-            -keyalg RSA -keysize 2048 -validity 10000
+      - name: Restore persistent debug keystore
+        run: base64 --decode .github/debug-keystore.b64 > debug.keystore
 
       - name: Print debug signing fingerprints
         run: |
