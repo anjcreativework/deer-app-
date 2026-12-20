@@ -6,6 +6,7 @@ on:
     paths:
       - 'deer-dec-20-2026-8-49-41-pm.zip'
       - '.github/workflows/build-apk.yml'
+      - 'app/google-services.json'
 
 permissions:
   contents: read
