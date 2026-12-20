@@ -19,11 +19,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Preserve Firebase configuration
+        run: cp app/google-services.json /tmp/deer-google-services.json
+
       - name: Extract Android project
         run: |
           unzip -o deer-dec-20-2026-8-49-41-pm.zip -d .
+          mkdir -p app
+          cp /tmp/deer-google-services.json app/google-services.json
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
+          grep -q 'deer-6b355' app/google-services.json
 
       - name: Set up JDK
         uses: actions/setup-java@v4
