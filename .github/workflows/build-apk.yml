@@ -29,7 +29,9 @@ jobs:
           cp /tmp/deer-google-services.json app/google-services.json
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
-          grep -q 'deer-6b355' app/google-services.json
+          grep -q 'deer-app-97ba3' app/google-services.json
+          sed -i 's/ai-studio-android-deer-a38003fc-7f4e-4239-8e81-0e52d6c7a65f/(default)/' app/src/main/res/values/firebase_applet_config.xml
+          grep -q '(default)' app/src/main/res/values/firebase_applet_config.xml
 
       - name: Set up JDK
         uses: actions/setup-java@v4
