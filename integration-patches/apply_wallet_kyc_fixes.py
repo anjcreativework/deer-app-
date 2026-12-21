@@ -42,6 +42,52 @@ patch("app/src/main/java/com/example/ui/screens/SurveyNetworkScreen.kt", [
                 } else detail
             }
             loading = false""", "show API authentication failure")
+    ('''review("/v1/admin/surveys/${item.id}/review", "approved", ::refresh, scope)''',
+     '''review("/v1/admin/surveys/${item.id}/review", "approved", ::refresh, scope) { message = it }''',
+     "show survey approval errors"),
+    ('''review("/v1/admin/surveys/${item.id}/review", "rejected", ::refresh, scope)''',
+     '''review("/v1/admin/surveys/${item.id}/review", "rejected", ::refresh, scope) { message = it }''',
+     "show survey rejection errors"),
+    ('''review("/v1/admin/clients/${item.id}/status", "approved", ::refresh, scope)''',
+     '''review("/v1/admin/clients/${item.id}/status", "approved", ::refresh, scope) { message = it }''',
+     "show client approval errors"),
+    ('''review("/v1/admin/clients/${item.id}/status", "rejected", ::refresh, scope)''',
+     '''review("/v1/admin/clients/${item.id}/status", "rejected", ::refresh, scope) { message = it }''',
+     "show client rejection errors"),
+    ('''review("/v1/admin/payouts/${item.id}/review", "approved", ::refresh, scope)''',
+     '''review("/v1/admin/payouts/${item.id}/review", "approved", ::refresh, scope) { message = it }''',
+     "show payout approval errors"),
+    ('''review("/v1/admin/payouts/${item.id}/review", "rejected", ::refresh, scope)''',
+     '''review("/v1/admin/payouts/${item.id}/review", "rejected", ::refresh, scope) { message = it }''',
+     "show payout rejection errors"),
+    ('''private fun review(path: String, status: String, refresh: () -> Unit, scope: kotlinx.coroutines.CoroutineScope) {
+    scope.launch {
+        try {
+            surveyApi(path, "POST", JSONObject().put("status", status))
+            refresh()
+        } catch (_: Exception) { /* The next refresh displays current server state. */ }
+    }
+}''',
+     '''private fun review(
+    path: String,
+    status: String,
+    refresh: () -> Unit,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onError: (String) -> Unit
+) {
+    scope.launch {
+        try {
+            surveyApi(path, "POST", JSONObject().put("status", status))
+            refresh()
+        } catch (e: Exception) {
+            val detail = e.message ?: "Could not update this request."
+            onError(if (detail.contains("401") || detail.contains("UNAUTHORIZED", ignoreCase = true)) {
+                "Admin authorization failed. Sign in again and retry."
+            } else detail)
+        }
+    }
+}''',
+     "surface admin review API failures")
 ])
 
 patch("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt", [
