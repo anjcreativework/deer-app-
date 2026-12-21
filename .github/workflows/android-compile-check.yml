@@ -38,6 +38,7 @@ jobs:
           python3 .github/scripts/apply_spark_security.py
           python3 .github/scripts/apply_spark_rules.py
           python3 .github/scripts/apply_admob_sdk.py
+          python3 integration-patches/apply_ui_requests.py
           sed -i 's/ai-studio-android-deer-a38003fc-7f4e-4239-8e81-0e52d6c7a65f/(default)/' app/src/main/res/values/firebase_applet_config.xml
           sed -i 's/ai-studio-android-deer-a38003fc-7f4e-4239-8e81-0e52d6c7a65f/(default)/' firebase.json
           grep -q '(default)' app/src/main/res/values/firebase_applet_config.xml
@@ -131,7 +132,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f app/src/main/java/com/example/data/MonetizationRepository.kt app/src/main/java/com/example/ui/screens/SurveyNetworkScreen.kt app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt app/src/main/java/com/example/ui/DeerPlatformViewModel.kt app/src/main/java/com/example/ui/DeerApp.kt firebase.json storage.rules
+          git add -f app/src/main/java/com/example/data/MonetizationRepository.kt app/src/main/java/com/example/ui/screens/SurveyNetworkScreen.kt app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt app/src/main/java/com/example/ui/screens/SocialFeedScreen.kt app/src/main/java/com/example/ui/screens/AuthAndOnboardingScreens.kt app/src/main/res/drawable/ic_google_g.xml app/src/main/java/com/example/ui/DeerPlatformViewModel.kt app/src/main/java/com/example/ui/DeerApp.kt firebase.json storage.rules
           if git diff --cached --quiet; then
             echo "No new source changes to commit"
           else
