@@ -165,8 +165,8 @@ fun SurveyNetworkScreen(isOwner: Boolean, onBack: () -> Unit) {
                             Text("ID: ${item.id} · Status: ${item.status}", style = MaterialTheme.typography.bodySmall)
                             Text(item.description, style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { review("/v1/admin/surveys/${item.id}/review", "approved", ::refresh, scope) }) { Text("Approve") }
-                                OutlinedButton(onClick = { review("/v1/admin/surveys/${item.id}/review", "rejected", ::refresh, scope) }) { Text("Reject") }
+                                OutlinedButton(onClick = { review("/v1/admin/surveys/${item.id}/review", "approved", ::refresh, scope) { message = it } }) { Text("Approve") }
+                                OutlinedButton(onClick = { review("/v1/admin/surveys/${item.id}/review", "rejected", ::refresh, scope) { message = it } }) { Text("Reject") }
                             }
                         }
                     }
@@ -178,8 +178,8 @@ fun SurveyNetworkScreen(isOwner: Boolean, onBack: () -> Unit) {
                             Text(item.title, style = MaterialTheme.typography.titleSmall)
                             Text("${item.description} · ${item.status}", style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { review("/v1/admin/clients/${item.id}/status", "approved", ::refresh, scope) }) { Text("Approve") }
-                                OutlinedButton(onClick = { review("/v1/admin/clients/${item.id}/status", "rejected", ::refresh, scope) }) { Text("Reject") }
+                                OutlinedButton(onClick = { review("/v1/admin/clients/${item.id}/status", "approved", ::refresh, scope) { message = it } }) { Text("Approve") }
+                                OutlinedButton(onClick = { review("/v1/admin/clients/${item.id}/status", "rejected", ::refresh, scope) { message = it } }) { Text("Reject") }
                             }
                         }
                     }
@@ -191,8 +191,8 @@ fun SurveyNetworkScreen(isOwner: Boolean, onBack: () -> Unit) {
                             Text("${item.id} · ${item.status}", style = MaterialTheme.typography.titleSmall)
                             Text("Payout review is manual. Mark paid only after bank transfer confirmation.", style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { review("/v1/admin/payouts/${item.id}/review", "approved", ::refresh, scope) }) { Text("Approve") }
-                                OutlinedButton(onClick = { review("/v1/admin/payouts/${item.id}/review", "rejected", ::refresh, scope) }) { Text("Reject") }
+                                OutlinedButton(onClick = { review("/v1/admin/payouts/${item.id}/review", "approved", ::refresh, scope) { message = it } }) { Text("Approve") }
+                                OutlinedButton(onClick = { review("/v1/admin/payouts/${item.id}/review", "rejected", ::refresh, scope) { message = it } }) { Text("Reject") }
                             }
                         }
                     }
@@ -219,11 +219,22 @@ fun SurveyNetworkScreen(isOwner: Boolean, onBack: () -> Unit) {
     }
 }
 
-private fun review(path: String, status: String, refresh: () -> Unit, scope: kotlinx.coroutines.CoroutineScope) {
+private fun review(
+    path: String,
+    status: String,
+    refresh: () -> Unit,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onError: (String) -> Unit
+) {
     scope.launch {
         try {
             surveyApi(path, "POST", JSONObject().put("status", status))
             refresh()
-        } catch (_: Exception) { /* The next refresh displays current server state. */ }
+        } catch (e: Exception) {
+            val detail = e.message ?: "Could not update this request."
+            onError(if (detail.contains("401") || detail.contains("UNAUTHORIZED", ignoreCase = true)) {
+                "Admin authorization failed. Sign in again and retry."
+            } else detail)
+        }
     }
 }
