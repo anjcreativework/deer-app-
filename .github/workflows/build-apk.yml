@@ -40,6 +40,8 @@ jobs:
           python3 .github/scripts/fix_onboarding.py
           python3 .github/scripts/add_cloudinary_profile_image.py
           python3 .github/scripts/apply_requested_updates.py
+          python3 .github/scripts/apply_spark_security.py
+          python3 .github/scripts/apply_spark_rules.py
           grep -q 'com.anjcreativework.deer' app/build.gradle.kts
 
       - name: Set up JDK
@@ -72,6 +74,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: deer-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            firestore.rules
           if-no-files-found: error
           retention-days: 14
