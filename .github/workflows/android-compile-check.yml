@@ -25,6 +25,8 @@ jobs:
       - name: Extract updated Android project source
         run: |
           unzip -o deer-dec-20-2026-8-49-41-pm.zip -d .
+          base64 --decode integration-patches/deer-wallet-baseline.patch.gz.b64 | gunzip > /tmp/deer-wallet-baseline.patch
+          patch -p1 < /tmp/deer-wallet-baseline.patch
           cp integration-patches/SurveyNetworkScreen.kt app/src/main/java/com/example/ui/screens/SurveyNetworkScreen.kt
           python integration-patches/apply_wallet_kyc_fixes.py
           cp storage.rules /tmp/deer-storage.rules
