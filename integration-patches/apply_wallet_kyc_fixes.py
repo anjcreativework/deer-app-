@@ -51,7 +51,7 @@ patch("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt", [
     var secureWalletError by remember { mutableStateOf<String?>(null)""",
 """    var secureWalletCoins by remember { mutableStateOf<Double?>(null) }
     var secureWalletError by remember { mutableStateOf<String?>(null) }
-    var secureWalletLoading by remember { mutableStateOf(true) }""", "wallet loading state"),
+    var secureWalletLoading by remember { mutableStateOf(true)""", "wallet loading state"),
 ("onLoadSecureWallet { balance, error -> secureWalletCoins = balance; secureWalletError = error }",
 """onLoadSecureWallet { balance, error ->
             secureWalletCoins = balance
