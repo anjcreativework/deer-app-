@@ -1,33 +1,41 @@
 {
   "project_info": {
-    "project_number": "334448705877",
-    "project_id": "deer-app-97ba3",
-    "storage_bucket": "deer-app-97ba3.firebasestorage.app"
+    "project_number": "52312398168",
+    "project_id": "deer-android-new",
+    "storage_bucket": "deer-android-new.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:334448705877:android:c6bf2284ef43ca581aafdc",
+        "mobilesdk_app_id": "1:52312398168:android:d5a13a114e0c8fb0b7ad2d",
         "android_client_info": {
-          "package_name": "com.aistudio.deer.kvxrtq"
+          "package_name": "com.anjcreativework.deer"
         }
       },
       "oauth_client": [
         {
-          "client_id": "334448705877-hqvar0elvh88r1fdmmb3g32cbskb4cd7.apps.googleusercontent.com",
+          "client_id": "52312398168-hthp6m94ra97m05g2pc0s289euinjm6h.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.anjcreativework.deer",
+            "certificate_hash": "186635bf8fffe2f8ec8a976217d10ca88603af77"
+          }
+        },
+        {
+          "client_id": "52312398168-h522h42ptuksnu1l3vu6sri6jk7ia1tn.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyBID6aZw8faVfvr3RkO-9lzUuuLLx0AtHw"
+          "current_key": "AIzaSyD9Hn0U0TZdP4sKyvtL509WppVoBzktFIw"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "334448705877-hqvar0elvh88r1fdmmb3g32cbskb4cd7.apps.googleusercontent.com",
+              "client_id": "52312398168-h522h42ptuksnu1l3vu6sri6jk7ia1tn.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
