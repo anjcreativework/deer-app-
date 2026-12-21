@@ -176,6 +176,8 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
     val snackbarHostState = remember { SnackbarHostState() }
 
     val profileLoaded by vm.profileLoaded.collectAsStateWithLifecycle()
+    val isSavingProfile by vm.isSavingProfile.collectAsStateWithLifecycle()
+    val profileSaveError by vm.profileSaveError.collectAsStateWithLifecycle()
     val myProfile by vm.myProfile.collectAsStateWithLifecycle()
     val isAdmin by vm.isAdmin.collectAsStateWithLifecycle()
     val feedVideos by vm.feedVideos.collectAsStateWithLifecycle()
@@ -245,6 +247,8 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
         OnboardingProfileScreen(
             suggestedName = user.displayName ?: "Deer Creator",
             suggestedHandle = (user.email?.substringBefore("@") ?: user.displayName ?: "deer.creator"),
+            isSaving = isSavingProfile,
+            saveError = profileSaveError,
             onSave = { handle, displayName, bio, accent ->
                 vm.saveProfile(handle, displayName, bio, accent)
             }
@@ -382,7 +386,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             currentUserId = user.uid,
                             marketplaceEnabled = platformConfig.marketplaceEnabled,
                             onBack = { subRoute = SubRoute.None },
-                            onCreateListing = { t, d, c, p, pr -> vm.createListing(t, d, c, p, pr) {} },
+                            onCreateListing = { t, d, c, p, currency, pr -> vm.createListing(t, d, c, p, currency, pr) {} },
                             onPlaceOrder = { vm.placeOrder(it) },
                             onReportListing = {
                                 pendingReport = PendingReport("listing", it.id, null, it.title)
@@ -564,7 +568,9 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 onOpenDating = { subRoute = SubRoute.Dating },
                                 onOpenLive = { subRoute = SubRoute.Live },
                                 onOpenAdmin = { subRoute = SubRoute.Admin },
-                                onSignOut = { performSignOut(credentialManager, scope) }
+                                onSignOut = { performSignOut(credentialManager, scope) },
+                                onUploadProfileImage = { vm.uploadProfileAvatar(it) },
+                                onUploadProfileCover = { vm.uploadProfileCover(it) }
                             )
                         }
                         SubRoute.None -> when (currentTab) {
@@ -646,7 +652,9 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 onOpenDating = { subRoute = SubRoute.Dating },
                                 onOpenLive = { subRoute = SubRoute.Live },
                                 onOpenAdmin = { subRoute = SubRoute.Admin },
-                                onSignOut = { performSignOut(credentialManager, scope) }
+                                onSignOut = { performSignOut(credentialManager, scope) },
+                                onUploadProfileImage = { vm.uploadProfileAvatar(it) },
+                                onUploadProfileCover = { vm.uploadProfileCover(it) }
                             )
                         }
                     }

@@ -1,7 +1,7 @@
 {
   "firestore": [
     {
-      "database": "ai-studio-android-deer-a38003fc-7f4e-4239-8e81-0e52d6c7a65f",
+      "database": "(default)",
       "rules": "firestore.rules"
     }
   ],

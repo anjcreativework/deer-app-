@@ -214,7 +214,7 @@ fun MonetizationWalletScreen(
                                     Text("Daily Login Bonus", style = MaterialTheme.typography.titleMedium)
                                 }
                                 Text(
-                                    "Claim +${formatCoins(config.dailyBonusCoins)} coins once per account each day (server-timestamp checked).",
+                                    "Claim +${formatCoins(config.dailyBonusCoins)} coins once per account each day.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
