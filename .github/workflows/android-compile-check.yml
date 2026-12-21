@@ -83,7 +83,9 @@ jobs:
           test -n "$APK" || { echo "assembleDebug completed but no APK was generated"; exit 1; }
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
           ls -lh "$APK"
-          apksigner verify --verbose "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          test -x "$APKSIGNER" || { echo "Android apksigner tool missing"; exit 1; }
+          "$APKSIGNER" verify --verbose "$APK"
           if command -v aapt >/dev/null 2>&1; then
             aapt dump badging "$APK" | head -n 8
           elif [ -x "$ANDROID_HOME/build-tools/37.0.0/aapt" ]; then
