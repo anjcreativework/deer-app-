@@ -74,5 +74,6 @@ jobs:
             echo "No new source changes to commit"
           else
             git commit -m "Fix DEER survey auth, wallet loading and KYC submission"
+            git pull --rebase origin bank-withdrawal-ui-update
             git push origin HEAD:bank-withdrawal-ui-update
           fi
