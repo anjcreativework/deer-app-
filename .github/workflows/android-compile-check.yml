@@ -50,6 +50,22 @@ jobs:
           test -f app/src/main/java/com/example/ui/DeerPlatformViewModel.kt
           test -f app/src/main/java/com/example/ui/DeerApp.kt
 
+      - name: Package UI source for targeted review
+        run: |
+          zip -qr /tmp/deer-ui-source.zip \
+            app/src/main/java/com/example/ui \
+            app/src/main/java/com/example/data/SocialRepository.kt \
+            app/src/main/java/com/example/ui/screens \
+            app/src/main/AndroidManifest.xml \
+            app/src/main/res/values
+      - name: Upload UI source review bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEER-ui-source-review
+          path: /tmp/deer-ui-source.zip
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Inspect patched wallet source scopes
         run: |
           echo '--- Wallet source lines 110-165 ---'
