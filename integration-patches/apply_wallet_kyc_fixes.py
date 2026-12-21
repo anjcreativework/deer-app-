@@ -41,7 +41,7 @@ patch("app/src/main/java/com/example/ui/screens/SurveyNetworkScreen.kt", [
                     "Sign-in token was rejected. Please sign out, sign in again, then refresh."
                 } else detail
             }
-            loading = false""", "show API authentication failure")
+            loading = false""", "show API authentication failure"),
     ('''review("/v1/admin/surveys/${item.id}/review", "approved", ::refresh, scope)''',
      '''review("/v1/admin/surveys/${item.id}/review", "approved", ::refresh, scope) { message = it }''',
      "show survey approval errors"),
