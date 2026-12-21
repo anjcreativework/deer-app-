@@ -1,0 +1,692 @@
+package com.example.data
+
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.storage.FirebaseStorage
+import android.net.Uri
+import com.google.firebase.firestore.snapshots
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class MonetizationRepository(private val db: FirebaseFirestore) {
+
+    companion object {
+        private const val DEER_REWARD_API = "https://deer-reward-api.asampathdk.workers.dev"
+    }
+
+    data class SecureWalletBalance(val balanceMilli: Long, val balanceCoins: Double)
+    data class BankPayoutReceipt(val payoutId: String, val amountMilli: Long, val status: String)
+
+    private suspend fun secureApi(path: String, method: String = "GET", body: JSONObject? = null): JSONObject =
+        withContext(Dispatchers.IO) {
+            val token = auth.currentUser?.getIdToken(false)?.await()?.token
+                ?: throw IllegalStateException("Please sign in again to continue.")
+            val connection = (URL(DEER_REWARD_API + path).openConnection() as HttpURLConnection).apply {
+                requestMethod = method
+                connectTimeout = 15000
+                readTimeout = 20000
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Accept", "application/json")
+                if (body != null) {
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
+            }
+            try {
+                if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val json = if (response.isBlank()) JSONObject() else JSONObject(response)
+                if (connection.responseCode !in 200..299) {
+                    val message = json.optString("message").ifBlank { json.optString("error", "Secure payout request failed (${connection.responseCode}).") }
+                    throw IllegalStateException(message)
+                }
+                json
+            } finally { connection.disconnect() }
+        }
+
+    suspend fun getSecureWalletBalance(): Result<SecureWalletBalance> = runCatching {
+        val json = secureApi("/v1/wallet")
+        SecureWalletBalance(json.optLong("balanceMilli"), json.optDouble("balanceCoins"))
+    }
+
+    suspend fun requestBankPayout(
+        accountHolder: String, bankName: String, branchName: String, accountNumber: String, coinsRequested: Double
+    ): Result<BankPayoutReceipt> = runCatching {
+        require(coinsRequested >= 10000.0) { "Minimum withdrawal is 10,000 coins." }
+        require(coinsRequested.isFinite() && coinsRequested <= 1000000.0) { "Enter a valid withdrawal amount." }
+        val amountMilli = (coinsRequested * 1000.0).toLong()
+        val payload = JSONObject().put("accountHolder", accountHolder.trim())
+            .put("bankName", bankName.trim()).put("branchName", branchName.trim())
+            .put("accountNumber", accountNumber.filterNot { it.isWhitespace() })
+            .put("amountMilli", amountMilli)
+        val json = secureApi("/v1/payouts/bank", "POST", payload)
+        BankPayoutReceipt(json.optString("payoutId"), json.optLong("amountMilli"), json.optString("status", "pending"))
+    }
+
+    private val auth get() = Firebase.auth
+
+    private fun requireUserId(): String =
+        auth.currentUser?.uid
+            ?: throw IllegalStateException("Please sign in with Google to continue.")
+
+    private fun dayKeyNow(): String =
+        SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+
+    private fun hourKeyNow(): String =
+        SimpleDateFormat("yyyyMMddHH", Locale.US).format(Date())
+
+    fun observeWallet(uid: String): Flow<Wallet> =
+        db.collection("wallets").document(uid)
+            .snapshots()
+            .map { snap ->
+                if (!snap.exists()) Wallet(userId = uid)
+                else snap.toObject(Wallet::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: Wallet(userId = uid)
+            }
+            .catch { error ->
+                if (error is CancellationException) throw error
+                emit(Wallet(userId = uid))
+            }
+
+    fun observeTransactions(uid: String): Flow<List<CoinTransaction>> =
+        db.collection("coin_transactions")
+            .whereEqualTo("userId", uid)
+            .snapshots()
+            .map { snap ->
+                snap.toObjects(CoinTransaction::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedByDescending { it.createdAt?.seconds ?: 0L }
+            }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    fun observeReferrals(uid: String): Flow<List<ReferralRecord>> =
+        db.collection("referrals")
+            .whereEqualTo("referrerId", uid)
+            .snapshots()
+            .map { snap ->
+                snap.toObjects(ReferralRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedByDescending { it.createdAt?.seconds ?: 0L }
+            }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    fun observeSurveys(): Flow<List<SurveyTask>> =
+        db.collection("surveys")
+            .whereEqualTo("active", true)
+            .snapshots()
+            .map { snap -> snap.toObjects(SurveyTask::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    fun observeMySubscriptions(uid: String): Flow<List<FanSubscription>> =
+        db.collection("subscriptions")
+            .whereEqualTo("subscriberId", uid)
+            .snapshots()
+            .map { snap -> snap.toObjects(FanSubscription::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    fun observeGiftsSentOrReceived(uid: String): Flow<List<GiftTransaction>> =
+        db.collection("gift_transactions")
+            .whereEqualTo("recipientId", uid)
+            .snapshots()
+            .map { snap ->
+                snap.toObjects(GiftTransaction::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedByDescending { it.createdAt?.seconds ?: 0L }
+            }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    fun observeMyPayouts(uid: String): Flow<List<PayoutRequest>> =
+        db.collection("payout_requests")
+            .whereEqualTo("userId", uid)
+            .snapshots()
+            .map { snap ->
+                snap.toObjects(PayoutRequest::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedByDescending { it.createdAt?.seconds ?: 0L }
+            }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    fun observeMyKyc(uid: String): Flow<KycVerification?> =
+        db.collection("kyc_verifications").document(uid)
+            .snapshots()
+            .map { snap ->
+                if (!snap.exists()) null
+                else snap.toObject(KycVerification::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            }
+            .catch { if (it is CancellationException) throw it; emit(null) }
+
+    fun observeMonetizationConfig(): Flow<MonetizationConfig> =
+        db.collection("monetization_config").document("main")
+            .snapshots()
+            .map { snap ->
+                if (!snap.exists()) MonetizationConfig()
+                else snap.toObject(MonetizationConfig::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: MonetizationConfig()
+            }
+            .catch { if (it is CancellationException) throw it; emit(MonetizationConfig()) }
+
+    fun observeAdConfig(): Flow<AdConfig> =
+        db.collection("ad_config").document("main")
+            .snapshots()
+            .map { snap ->
+                if (!snap.exists()) AdConfig()
+                else snap.toObject(AdConfig::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: AdConfig()
+            }
+            .catch { if (it is CancellationException) throw it; emit(AdConfig()) }
+
+    fun observeDatingProfiles(): Flow<List<DatingProfile>> =
+        db.collection("dating_profiles")
+            .whereEqualTo("status", "active")
+            .snapshots()
+            .map { snap -> snap.toObjects(DatingProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    fun observeMatches(uid: String): Flow<List<DatingMatch>> =
+        db.collection("matches")
+            .whereArrayContains("memberUids", uid)
+            .snapshots()
+            .map { snap -> snap.toObjects(DatingMatch::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    fun observeLiveSessions(): Flow<List<LiveSession>> =
+        db.collection("live_sessions")
+            .whereEqualTo("status", "live")
+            .snapshots()
+            .map { snap ->
+                snap.toObjects(LiveSession::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedByDescending { it.viewersCount }
+            }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    fun observeLiveComments(sessionId: String): Flow<List<LiveComment>> =
+        db.collection("live_sessions").document(sessionId).collection("comments")
+            .snapshots()
+            .map { snap ->
+                snap.toObjects(LiveComment::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedBy { it.createdAt?.seconds ?: Long.MAX_VALUE }
+            }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    fun observeStickers(): Flow<List<StickerItem>> =
+        db.collection("sticker_packs")
+            .snapshots()
+            .map { snap ->
+                val list = snap.toObjects(StickerItem::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                if (list.isEmpty()) DEFAULT_STICKERS else list
+            }
+            .catch { if (it is CancellationException) throw it; emit(DEFAULT_STICKERS) }
+
+    // --- ADMIN STREAMS ---
+    fun observeAllPayoutsAdmin(): Flow<List<PayoutRequest>> =
+        db.collection("payout_requests").snapshots()
+            .map { it.toObjects(PayoutRequest::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE).sortedByDescending { p -> p.createdAt?.seconds ?: 0L } }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    fun observeAllKycAdmin(): Flow<List<KycVerification>> =
+        db.collection("kyc_verifications").snapshots()
+            .map { it.toObjects(KycVerification::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE).sortedByDescending { k -> k.createdAt?.seconds ?: 0L } }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    fun observeAllAuditLogsAdmin(): Flow<List<AuditLog>> =
+        db.collection("audit_logs").snapshots()
+            .map { it.toObjects(AuditLog::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE).sortedByDescending { a -> a.createdAt?.seconds ?: 0L } }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    fun observeAllWalletsAdmin(): Flow<List<Wallet>> =
+        db.collection("wallets").snapshots()
+            .map { it.toObjects(Wallet::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
+    // --- REWARDS & WALLET ACTIONS ---
+    suspend fun ensureReferralCode(profile: UserProfile): String {
+        if (profile.referralCode.isNotBlank()) return profile.referralCode
+        val code = "DEER-${profile.userId.take(6).uppercase()}"
+        try {
+            db.collection("user_profiles").document(profile.userId)
+                .update(mapOf("referralCode" to code, "updatedAt" to FieldValue.serverTimestamp()))
+                .await()
+        } catch (_: Exception) {
+        }
+        return code
+    }
+
+    // Reward claims are intentionally disabled until the Cloudflare backend can
+    // verify each event and atomically write the wallet ledger. Never credit coins
+    // from an Android client.
+    suspend fun claimDailyBonus(bonusCoins: Double): Result<Unit> =
+        Result.failure(IllegalStateException("Daily rewards are temporarily unavailable while secure verification is being enabled."))
+
+    suspend fun redeemReferralCode(
+        selfProfile: UserProfile,
+        code: String,
+        allProfiles: List<UserProfile>,
+        bonusCoins: Double
+    ): Result<Unit> = runWrite(OperationType.CREATE, "referrals") {
+        val uid = requireUserId()
+        val clean = code.trim().uppercase()
+        require(clean.isNotEmpty()) { "Enter a referral code." }
+        val inviter = allProfiles.firstOrNull {
+            it.referralCode.equals(clean, ignoreCase = true) ||
+                "DEER-${it.userId.take(6).uppercase()}" == clean
+        } ?: error("Referral code not found.")
+        require(inviter.userId != uid) { "Self-referrals are not allowed." }
+
+        val refDoc = db.collection("referrals").document(uid)
+        if (refDoc.get().await().exists()) error("You have already redeemed a referral code.")
+
+        refDoc.set(
+            mapOf(
+                "referrerId" to inviter.userId,
+                "referredUid" to uid,
+                "referredHandle" to selfProfile.handle,
+                "referralCode" to clean,
+                "coinsAwarded" to bonusCoins,
+                "status" to "pending_review",
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+    }
+
+    // Survey and rewarded-ad claims must be completed through verified backend
+    // events (survey provider verification / AdMob SSV). Client-only claims are unsafe.
+    suspend fun completeSurvey(task: SurveyTask, answer: String): Result<Unit> =
+        Result.failure(IllegalStateException("Survey rewards are temporarily unavailable until server verification is enabled."))
+
+    suspend fun claimRewardedAd(): Result<Unit> =
+        Result.failure(IllegalStateException("Ad rewards are temporarily unavailable until AdMob server-side verification is enabled."))
+
+    suspend fun sendVirtualGift(
+        sender: UserProfile,
+        recipientId: String,
+        recipientHandle: String,
+        gift: GiftOption,
+        contextType: String,
+        targetId: String
+    ): Result<Unit> = runWrite(OperationType.CREATE, "gift_transactions") {
+        val uid = requireUserId()
+        val txRef = db.collection("gift_transactions").document()
+        val batch = db.batch()
+        batch.set(
+            txRef,
+            mapOf(
+                "senderId" to uid,
+                "senderHandle" to sender.handle,
+                "recipientId" to recipientId,
+                "recipientHandle" to recipientHandle,
+                "giftName" to gift.name,
+                "giftEmoji" to gift.emoji,
+                "coinsValue" to gift.coins,
+                "contextType" to contextType,
+                "targetId" to targetId,
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+        )
+        if (recipientId != uid) {
+            val nRef = db.collection("users").document(recipientId).collection("notifications").document()
+            batch.set(
+                nRef,
+                mapOf(
+                    "recipientId" to recipientId,
+                    "actorId" to uid,
+                    "actorHandle" to sender.handle,
+                    "kind" to "gift",
+                    "title" to "${gift.emoji} Gift received!",
+                    "body" to "@${sender.handle} sent ${gift.name} (${formatCoins(gift.coins)} coins)",
+                    "targetId" to targetId,
+                    "seen" to false,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+        }
+        batch.commit().await()
+    }
+
+    suspend fun subscribeToCreator(
+        subscriber: UserProfile,
+        creator: UserProfile,
+        planName: String,
+        monthlyCoins: Double
+    ): Result<Unit> = runWrite(OperationType.CREATE, "subscriptions") {
+        val uid = requireUserId()
+        require(uid != creator.userId) { "Cannot subscribe to yourself." }
+        db.collection("subscriptions").document("${uid}_${creator.userId}").set(
+            mapOf(
+                "subscriberId" to uid,
+                "subscriberHandle" to subscriber.handle,
+                "creatorId" to creator.userId,
+                "creatorHandle" to creator.handle,
+                "planName" to planName,
+                "monthlyCoins" to monthlyCoins,
+                "status" to "active",
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+    }
+
+    suspend fun requestPayout(
+        profile: UserProfile,
+        method: String,
+        accountLabel: String,
+        coinsRequested: Double,
+        kyc: KycVerification?
+    ): Result<Unit> = runWrite(OperationType.CREATE, "payout_requests") {
+        val uid = requireUserId()
+        require(kyc?.status == "verified") { "Complete identity verification before requesting a payout." }
+        require(coinsRequested >= 10000.0) { "Minimum withdrawal is 10,000 coins ($10 USD)." }
+        db.collection("payout_requests").document().set(
+            mapOf(
+                "userId" to uid,
+                "userHandle" to profile.handle,
+                "method" to method,
+                "accountLabel" to accountLabel.trim().take(120),
+                "coinsRequested" to coinsRequested,
+                "usdAmount" to coinsToUsd(coinsRequested),
+                "status" to "pending",
+                "adminNote" to "",
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+    }
+
+    suspend fun submitKyc(
+        profile: UserProfile,
+        fullName: String,
+        phone: String,
+        docType: String,
+        idLastFour: String,
+        country: String,
+        selfieConfirmed: Boolean,
+        idImage: Uri?
+    ): Result<Unit> = runWrite(OperationType.WRITE, "kyc_verifications") {
+        val uid = requireUserId()
+        require(selfieConfirmed) { "Please confirm the ID/selfie details." }
+        require(idImage != null) { "Please upload a clear photo of your government-issued ID." }
+        val imageRef = FirebaseStorage.getInstance().reference.child("kyc_documents/$uid/id_front_${System.currentTimeMillis()}.jpg")
+        val upload = imageRef.putFile(idImage).await()
+        require((upload.metadata?.sizeBytes ?: 0L) <= 8L * 1024L * 1024L) { "ID photo must be 8 MB or smaller." }
+        val idDocumentUrl = imageRef.downloadUrl.await().toString()
+        db.collection("kyc_verifications").document(uid).set(
+            mapOf(
+                "userId" to uid,
+                "userHandle" to profile.handle,
+                "fullName" to fullName.trim().take(80),
+                "phoneNumber" to phone.trim().take(24),
+                "phoneVerified" to false,
+                "idDocumentType" to docType,
+                "idLastFour" to idLastFour.filter { it.isDigit() }.take(4),
+                "idDocumentUrl" to idDocumentUrl,
+                "selfieConfirmed" to selfieConfirmed,
+                "country" to country.trim().take(60),
+                "status" to "pending",
+                "reviewerNote" to "",
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+    }
+
+    // --- DATING (18+) ---
+    suspend fun saveDatingProfile(
+        profile: UserProfile,
+        age: Long,
+        adultConfirmed: Boolean,
+        bio: String,
+        interestsRaw: String,
+        city: String,
+        maxDistanceKm: Long,
+        locationConsent: Boolean,
+        posterPreset: String
+    ): Result<Unit> = runWrite(OperationType.WRITE, "dating_profiles") {
+        val uid = requireUserId()
+        require(adultConfirmed && age >= 18L) { "Dating is strictly for adults 18+." }
+        val interests = interestsRaw.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(10)
+        db.collection("dating_profiles").document(uid).set(
+            mapOf(
+                "userId" to uid,
+                "handle" to profile.handle,
+                "displayName" to profile.displayName,
+                "age" to age,
+                "adultConfirmed" to true,
+                "bio" to bio.trim().take(250),
+                "interests" to interests,
+                "city" to city.trim().take(60),
+                "maxDistanceKm" to maxDistanceKm.coerceIn(1L, 500L),
+                "locationConsent" to locationConsent,
+                "posterPreset" to posterPreset,
+                "status" to "active",
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+    }
+
+    suspend fun swipeDatingProfile(
+        self: UserProfile,
+        target: DatingProfile,
+        like: Boolean
+    ): Result<Boolean> = runWrite(OperationType.CREATE, "dating_swipes") {
+        val uid = requireUserId()
+        db.collection("dating_swipes").document("${uid}_${target.userId}").set(
+            mapOf(
+                "swiperId" to uid,
+                "targetId" to target.userId,
+                "direction" to if (like) "like" else "pass",
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+        if (!like) return@runWrite false
+        val reciprocal = db.collection("dating_swipes").document("${target.userId}_$uid").get().await()
+        if (reciprocal.exists() && reciprocal.getString("direction") == "like") {
+            val sorted = listOf(uid, target.userId).sorted()
+            db.collection("matches").document("m_${sorted[0].take(20)}_${sorted[1].take(20)}").set(
+                mapOf(
+                    "memberUids" to sorted,
+                    "participantNames" to mapOf(uid to self.displayName, target.userId to target.displayName),
+                    "participantHandles" to mapOf(uid to self.handle, target.userId to target.handle),
+                    "status" to "matched",
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            true
+        } else false
+    }
+
+    // --- LIVE SESSIONS ---
+    suspend fun startLiveSession(
+        host: UserProfile,
+        title: String,
+        category: String,
+        posterPreset: String
+    ): Result<String> = runWrite(OperationType.CREATE, "live_sessions") {
+        val uid = requireUserId()
+        val ref = db.collection("live_sessions").document()
+        ref.set(
+            mapOf(
+                "hostId" to uid,
+                "hostHandle" to host.handle,
+                "hostName" to host.displayName,
+                "title" to title.trim().take(80),
+                "category" to category,
+                "posterPreset" to posterPreset,
+                "giftsEnabled" to true,
+                "starsEnabled" to true,
+                "viewersCount" to 1L,
+                "totalGiftCoins" to 0.0,
+                "status" to "live",
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+        ref.id
+    }
+
+    suspend fun endLiveSession(sessionId: String): Result<Unit> =
+        runWrite(OperationType.UPDATE, "live_sessions/$sessionId") {
+            requireUserId()
+            db.collection("live_sessions").document(sessionId).update(
+                mapOf("status" to "ended", "updatedAt" to FieldValue.serverTimestamp())
+            ).await()
+        }
+
+    suspend fun sendLiveComment(sessionId: String, author: UserProfile, text: String, kind: String = "chat"): Result<Unit> =
+        runWrite(OperationType.CREATE, "live_sessions/$sessionId/comments") {
+            val uid = requireUserId()
+            db.collection("live_sessions").document(sessionId).collection("comments").document().set(
+                mapOf(
+                    "sessionId" to sessionId,
+                    "authorId" to uid,
+                    "authorHandle" to author.handle,
+                    "text" to text.trim().take(300),
+                    "kind" to kind,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        }
+
+    // --- ADMIN CONTROLS WITH IMMUTABLE AUDIT LOGS ---
+    suspend fun logAdminAction(admin: UserProfile, action: String, targetType: String, targetId: String, note: String) {
+        try {
+            val uid = auth.currentUser?.uid ?: return
+            db.collection("audit_logs").document().set(
+                mapOf(
+                    "adminId" to uid,
+                    "adminHandle" to admin.handle,
+                    "action" to action,
+                    "targetType" to targetType,
+                    "targetId" to targetId,
+                    "note" to note.take(240),
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        } catch (_: Exception) {
+        }
+    }
+
+    suspend fun saveMonetizationConfig(admin: UserProfile, cfg: MonetizationConfig): Result<Unit> =
+        runWrite(OperationType.WRITE, "monetization_config/main") {
+            db.collection("monetization_config").document("main").set(
+                mapOf(
+                    "monetizationGlobalEnabled" to cfg.monetizationGlobalEnabled,
+                    "minFollowersVideo" to cfg.minFollowersVideo,
+                    "minViewsVideo" to cfg.minViewsVideo,
+                    "minFollowersLive" to cfg.minFollowersLive,
+                    "dailyBonusCoins" to cfg.dailyBonusCoins,
+                    "referralBonusCoins" to cfg.referralBonusCoins,
+                    "rewardedAdCoins" to cfg.rewardedAdCoins,
+                    "giftsEnabled" to cfg.giftsEnabled,
+                    "subscriptionsEnabled" to cfg.subscriptionsEnabled,
+                    "liveBonusesEnabled" to cfg.liveBonusesEnabled,
+                    "minPayoutCoins" to cfg.minPayoutCoins,
+                    "bankTransferEnabled" to cfg.bankTransferEnabled,
+                    "paypalEnabled" to cfg.paypalEnabled,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            logAdminAction(admin, "update_monetization_config", "config", "main", "Updated global monetization rules")
+        }
+
+    suspend fun saveAdConfig(admin: UserProfile, cfg: AdConfig): Result<Unit> =
+        runWrite(OperationType.WRITE, "ad_config/main") {
+            db.collection("ad_config").document("main").set(
+                mapOf(
+                    "adsEnabled" to cfg.adsEnabled,
+                    "bannerEnabled" to cfg.bannerEnabled,
+                    "nativeFeedEnabled" to cfg.nativeFeedEnabled,
+                    "interstitialEnabled" to cfg.interstitialEnabled,
+                    "rewardedEnabled" to cfg.rewardedEnabled,
+                    "maxAdsPerHour" to cfg.maxAdsPerHour,
+                    "rewardedAdCoins" to cfg.rewardedAdCoins,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            logAdminAction(admin, "update_ad_config", "ad_config", "main", "Updated AdMob placement rules")
+        }
+
+    suspend fun adminCreateSurvey(admin: UserProfile, title: String, desc: String, question: String, optionsCsv: String, reward: Double): Result<Unit> =
+        runWrite(OperationType.CREATE, "surveys") {
+            val opts = optionsCsv.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(6)
+            val ref = db.collection("surveys").document()
+            ref.set(
+                mapOf(
+                    "title" to title.trim().take(80),
+                    "description" to desc.trim().take(240),
+                    "question" to question.trim().take(200),
+                    "options" to if (opts.isEmpty()) listOf("Yes", "No") else opts,
+                    "rewardCoins" to reward.coerceIn(0.5, 500.0),
+                    "active" to true,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            logAdminAction(admin, "create_survey", "survey", ref.id, title)
+        }
+
+    suspend fun adminAddSticker(admin: UserProfile, label: String, category: String, symbol: String, kind: String): Result<Unit> =
+        runWrite(OperationType.CREATE, "sticker_packs") {
+            val ref = db.collection("sticker_packs").document()
+            ref.set(
+                mapOf(
+                    "label" to label.trim().take(40),
+                    "category" to category.trim().take(30),
+                    "symbol" to symbol.trim().take(8),
+                    "kind" to kind,
+                    "active" to true,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            logAdminAction(admin, "add_sticker", "sticker", ref.id, label)
+        }
+
+    suspend fun adminReviewPayout(admin: UserProfile, req: PayoutRequest, status: String, note: String): Result<Unit> =
+        runWrite(OperationType.UPDATE, "payout_requests/${req.id}") {
+            db.collection("payout_requests").document(req.id).update(
+                mapOf("status" to status, "adminNote" to note.take(200), "updatedAt" to FieldValue.serverTimestamp())
+            ).await()
+            logAdminAction(admin, "payout_$status", "payout", req.id, "${req.usdAmount} USD to @${req.userHandle}")
+        }
+
+    suspend fun adminReviewKyc(admin: UserProfile, kyc: KycVerification, status: String, note: String): Result<Unit> =
+        runWrite(OperationType.UPDATE, "kyc_verifications/${kyc.userId}") {
+            db.collection("kyc_verifications").document(kyc.userId).update(
+                mapOf(
+                    "status" to status,
+                    "phoneVerified" to (status == "verified"),
+                    "reviewerNote" to note.take(200),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            logAdminAction(admin, "kyc_$status", "kyc", kyc.userId, note)
+        }
+
+    suspend fun adminToggleMonetizationSuspended(admin: UserProfile, profile: UserProfile): Result<Unit> =
+        runWrite(OperationType.UPDATE, "user_profiles/${profile.userId}") {
+            val next = !profile.monetizationSuspended
+            db.collection("user_profiles").document(profile.userId).update(
+                mapOf("monetizationSuspended" to next, "updatedAt" to FieldValue.serverTimestamp())
+            ).await()
+            logAdminAction(admin, if (next) "suspend_monetization" else "restore_monetization", "user", profile.userId, "@${profile.handle}")
+        }
+
+    private suspend fun <T> runWrite(
+        op: OperationType,
+        path: String,
+        block: suspend () -> T
+    ): Result<T> = try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, op, path)
+        Result.failure(e)
+    }
+}

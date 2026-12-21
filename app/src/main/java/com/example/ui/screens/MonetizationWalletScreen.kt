@@ -1,0 +1,629 @@
+package com.example.ui.screens
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.example.data.AdConfig
+import com.example.data.CoinTransaction
+import com.example.data.DEFAULT_GIFT_CATALOG
+import com.example.data.FanSubscription
+import com.example.data.GiftOption
+import com.example.data.GiftTransaction
+import com.example.data.KycVerification
+import com.example.data.MonetizationConfig
+import com.example.data.PayoutRequest
+import com.example.data.ReferralRecord
+import com.example.data.SurveyTask
+import com.example.data.UserProfile
+import com.example.data.Wallet
+import com.example.data.coinsToUsd
+import com.example.data.formatCoins
+import com.example.ui.components.GlassCard
+import com.example.ui.components.MetricPill
+import kotlinx.coroutines.delay
+
+@Composable
+fun MonetizationWalletScreen(
+    profile: UserProfile,
+    allProfiles: List<UserProfile>,
+    wallet: Wallet,
+    transactions: List<CoinTransaction>,
+    referrals: List<ReferralRecord>,
+    surveys: List<SurveyTask>,
+    subscriptions: List<FanSubscription>,
+    giftsReceived: List<GiftTransaction>,
+    payouts: List<PayoutRequest>,
+    kyc: KycVerification?,
+    config: MonetizationConfig,
+    adConfig: AdConfig,
+    giftBurst: GiftOption?,
+    onClearGiftBurst: () -> Unit,
+    onBack: () -> Unit,
+    onEnsureReferralCode: ((String) -> Unit) -> Unit,
+    onClaimDailyBonus: () -> Unit,
+    onRedeemReferral: (String) -> Unit,
+    onCompleteSurvey: (SurveyTask, String) -> Unit,
+    onClaimRewardedAd: () -> Unit,
+    onSendGift: (UserProfile, GiftOption) -> Unit,
+    onSubscribeCreator: (UserProfile, String, Double) -> Unit,
+    onRequestPayout: (method: String, accountLabel: String, coins: Double) -> Unit,
+    onLoadSecureWallet: ((Double?, String?) -> Unit) -> Unit,
+    onRequestBankPayout: (holder: String, bank: String, branch: String, accountNumber: String, coins: Double, onDone: () -> Unit) -> Unit,
+    onSubmitKyc: (fullName: String, phone: String, docType: String, last4: String, country: String, selfieOk: Boolean, idImage: Uri?) -> Unit,
+    onOpenLive: () -> Unit,
+    onOpenSurveyNetwork: () -> Unit
+) {
+    BackHandler { onBack() }
+
+    val clipboard = LocalClipboardManager.current
+    var tab by remember { mutableIntStateOf(0) } // 0=Earn & Monetize, 1=Wallet & Payouts
+    var referralCode by remember(profile.referralCode) {
+        mutableStateOf(profile.referralCode.ifBlank { "DEER-${profile.userId.take(6).uppercase()}" })
+    }
+    var redeemInput by remember { mutableStateOf("") }
+    var showKycDialog by remember { mutableStateOf(false) }
+    var showPayoutDialog by remember { mutableStateOf(false) }
+    var secureWalletCoins by remember { mutableStateOf<Double?>(null) }
+    var secureWalletError by remember { mutableStateOf<String?>(null) }
+    var activeSurvey by remember { mutableStateOf<SurveyTask?>(null) }
+    var giftRecipient by remember(allProfiles) {
+        mutableStateOf(allProfiles.firstOrNull { it.userId != profile.userId })
+    }
+
+    LaunchedEffect(Unit) {
+        onEnsureReferralCode { code -> referralCode = code }
+        onLoadSecureWallet { balance, error -> secureWalletCoins = balance; secureWalletError = error }
+    }
+    LaunchedEffect(giftBurst) {
+        if (giftBurst != null) {
+            delay(1800)
+            onClearGiftBurst()
+        }
+    }
+
+    val videoEligible = profile.followersCount >= config.minFollowersVideo &&
+        profile.qualifyingViews >= config.minViewsVideo &&
+        !profile.monetizationSuspended
+    val liveEligible = profile.followersCount >= config.minFollowersLive
+
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
+                    }
+                    Text("Creator Monetization", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+                }
+                Text(
+                    "${formatCoins(wallet.availableCoins)} coins",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(end = 12.dp)
+                )
+            }
+
+            TabRow(
+                selectedTabIndex = tab,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary
+            ) {
+                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Earn & Tools") })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Wallet & Payouts") })
+            }
+
+            if (tab == 0) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("DEER Survey Network", style = MaterialTheme.typography.titleMedium)
+                                Text("Browse business-sponsored surveys. Rewards are activated only after server verification.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Button(onClick = onOpenSurveyNetwork, modifier = Modifier.fillMaxWidth()) { Text("Open Survey Offers") }
+                            }
+                        }
+                    }
+                    // Daily Bonus + Rewarded Video
+                    item {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Text("Daily Login Bonus", style = MaterialTheme.typography.titleMedium)
+                                }
+                                Text(
+                                    "Claim +${formatCoins(config.dailyBonusCoins)} coins once per account each day (server-timestamp checked).",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Button(
+                                    onClick = onClaimDailyBonus,
+                                    modifier = Modifier.fillMaxWidth().testTag("claim_daily_bonus_button")
+                                ) {
+                                    Text("Claim Daily Bonus")
+                                }
+                            }
+                        }
+                    }
+
+                    if (adConfig.adsEnabled && adConfig.rewardedEnabled) {
+                        item {
+                            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(36.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Rewarded Video Ad", style = MaterialTheme.typography.titleMedium)
+                                        Text("Voluntary watch = +1.50 coins. Never forced inside chats or LIVE.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    OutlinedButton(onClick = onClaimRewardedAd, modifier = Modifier.testTag("claim_rewarded_ad_button")) {
+                                        Text("+1.50")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Eligibility Progress
+                    item {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(
+                                        if (videoEligible) Icons.Filled.CheckCircle else Icons.Filled.Lock,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text("Video Content Monetization", style = MaterialTheme.typography.titleMedium)
+                                }
+                                if (profile.monetizationSuspended) {
+                                    Text("Suspended by admin for policy review.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                                } else {
+                                    val folProg = (profile.followersCount.toFloat() / config.minFollowersVideo.coerceAtLeast(1L)).coerceIn(0f, 1f)
+                                    val viewProg = (profile.qualifyingViews.toFloat() / config.minViewsVideo.coerceAtLeast(1L)).coerceIn(0f, 1f)
+                                    Text("Followers: ${profile.followersCount} / ${config.minFollowersVideo}", style = MaterialTheme.typography.labelMedium)
+                                    LinearProgressIndicator(progress = { folProg }, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)))
+                                    Text("Qualifying views: ${profile.qualifyingViews} / ${config.minViewsVideo}", style = MaterialTheme.typography.labelMedium)
+                                    LinearProgressIndicator(progress = { viewProg }, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)))
+                                    Text(
+                                        if (videoEligible) "Unlocked! Earnings analytics active." else "Auto-unlocks once both thresholds are reached.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (videoEligible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column {
+                                        Text("LIVE Monetization (${profile.followersCount}/${config.minFollowersLive} followers)", style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            if (liveEligible) "LIVE streaming, gifts & stars unlocked" else "Reach ${config.minFollowersLive} followers to unlock LIVE",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    OutlinedButton(onClick = onOpenLive) { Text("LIVE") }
+                                }
+                            }
+                        }
+                    }
+
+                    // Referral Dashboard
+                    item {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Invite Friends (+${formatCoins(config.referralBonusCoins)} Coins)", style = MaterialTheme.typography.titleMedium)
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(referralCode, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                        IconButton(onClick = { clipboard.setText(AnnotatedString(referralCode)) }) {
+                                            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy referral code")
+                                        }
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = redeemInput,
+                                        onValueChange = { redeemInput = it.uppercase().take(20) },
+                                        label = { Text("Enter friend's code") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Button(onClick = { onRedeemReferral(redeemInput); redeemInput = "" }, enabled = redeemInput.isNotBlank()) {
+                                        Text("Apply")
+                                    }
+                                }
+                                Text("${referrals.size} referral(s) tracked. Self-referrals and duplicate accounts are blocked by security rules.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+
+                    // Survey Tasks
+                    item {
+                        Text("Survey & Task Rewards", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+                    }
+                    if (surveys.isEmpty()) {
+                        item {
+                            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                Text("No active surveys right now. Admins can publish new reward tasks from the Control Center.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                            }
+                        }
+                    } else {
+                        items(surveys, key = { it.id }) { task ->
+                            GlassCard(modifier = Modifier.fillMaxWidth(), onClick = { activeSurvey = task }) {
+                                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(task.title, style = MaterialTheme.typography.titleMedium)
+                                        Text(task.description.ifBlank { task.question }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                                    }
+                                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp)) {
+                                        Text("+${formatCoins(task.rewardCoins)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Gifts & Stars + Fan Subscriptions
+                    item {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Text("Virtual Gifts & Stars", style = MaterialTheme.typography.titleMedium)
+                                }
+                                val target = giftRecipient
+                                if (target == null) {
+                                    Text("Invite another creator to send gifts or start fan subscriptions.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else {
+                                    Text("Recipient: @${target.handle}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        items(DEFAULT_GIFT_CATALOG, key = { it.id }) { gift ->
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                                shape = RoundedCornerShape(14.dp),
+                                                modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { onSendGift(target, gift) }
+                                            ) {
+                                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Text(gift.emoji, fontSize = 24.sp)
+                                                    Text(gift.name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                                    Text("${formatCoins(gift.coins)} c", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onSubscribeCreator(target, "Inner Circle", 500.0) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Subscribe to @${target.handle} (500 coins/mo)")
+                                    }
+                                }
+                                Text("Received gifts: ${giftsReceived.size} · Active subscriptions: ${subscriptions.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            } else {
+                // WALLET & PAYOUTS TAB
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Text("Coin Wallet Balance", style = MaterialTheme.typography.titleMedium)
+                                }
+                                Text(
+                                    "${formatCoins(wallet.availableCoins)} Coins",
+                                    style = MaterialTheme.typography.displaySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    "Est. USD Value: $${String.format("%.2f", coinsToUsd(wallet.availableCoins))} · Rate: 10,000 coins = $10 USD",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    MetricPill("Pending", formatCoins(wallet.pendingCoins), MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
+                                    MetricPill("Lifetime", formatCoins(wallet.totalEarnedCoins), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                                    MetricPill("Stars", wallet.starsBalance.toString(), MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    MetricPill("Referrals", formatCoins(wallet.referralCoins), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                                    MetricPill("Surveys", formatCoins(wallet.surveyCoins), MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
+                                    MetricPill("Ads", formatCoins(wallet.rewardAdCoins), MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+
+                    // KYC status + Payout actions
+                    item {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Text("Identity Verification & Payouts", style = MaterialTheme.typography.titleMedium)
+                                }
+                                Text(
+                                    "Identity status: ${when (kyc?.status) { "verified" -> "Verified"; "pending" -> "Under review"; "rejected" -> "Action required"; else -> "Not submitted" }} · Minimum withdrawal: 10,000 coins (USD 10 equivalent)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { showKycDialog = true }, modifier = Modifier.weight(1f).testTag("open_kyc_button")) {
+                                        Text(if (kyc == null) "Verify ID" else "Update KYC")
+                                    }
+                                    Button(onClick = { showPayoutDialog = true }, modifier = Modifier.weight(1f).testTag("request_payout_button")) {
+                                        Text("Withdraw")
+                                    }
+                                }
+                                Text(
+                                    "Payouts are reviewed by DEER. Bank transfers are processed manually after approval. Keep your ID and bank details accurate.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    item { Text("Withdrawal History", style = MaterialTheme.typography.titleLarge) }
+                    if (payouts.isEmpty()) {
+                        item { Text("No withdrawal requests yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    } else {
+                        items(payouts, key = { it.id }) { p ->
+                            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("${p.method.uppercase()} · $${String.format("%.2f", p.usdAmount)}", style = MaterialTheme.typography.titleSmall)
+                                        Text("${formatCoins(p.coinsRequested)} coins · ${p.accountLabel}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Text(p.status.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+
+                    item { Text("Transaction History", style = MaterialTheme.typography.titleLarge) }
+                    if (transactions.isEmpty()) {
+                        item { Text("No coin transactions yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    } else {
+                        items(transactions, key = { it.id }) { tx ->
+                            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(tx.description, style = MaterialTheme.typography.bodyMedium)
+                                        Text(tx.category.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Text("+${formatCoins(tx.amountCoins)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Gift Animation Burst Overlay
+        AnimatedVisibility(
+            visible = giftBurst != null,
+            enter = fadeIn() + scaleIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            giftBurst?.let { g ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    shape = RoundedCornerShape(28.dp),
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                ) {
+                    Column(modifier = Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(g.emoji, fontSize = 56.sp)
+                        Text(g.name, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                        Text("${formatCoins(g.coins)} Coins Sent!", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+    }
+
+    activeSurvey?.let { task ->
+        var selectedOption by remember { mutableStateOf(task.options.firstOrNull() ?: "Yes") }
+        Dialog(onDismissRequest = { activeSurvey = null }) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(24.dp)) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(task.title, style = MaterialTheme.typography.titleLarge)
+                    Text(task.question, style = MaterialTheme.typography.bodyMedium)
+                    task.options.forEach { opt ->
+                        FilterChip(selected = selectedOption == opt, onClick = { selectedOption = opt }, label = { Text(opt) }, modifier = Modifier.fillMaxWidth())
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        OutlinedButton(onClick = { activeSurvey = null }) { Text("Cancel") }
+                        Spacer(Modifier.width(8.dp))
+                        Button(onClick = { onCompleteSurvey(task, selectedOption); activeSurvey = null }) {
+                            Text("Claim +${formatCoins(task.rewardCoins)}")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showKycDialog) {
+        var fullName by remember { mutableStateOf(kyc?.fullName ?: profile.displayName) }
+        var phone by remember { mutableStateOf(kyc?.phoneNumber ?: "") }
+        var docType by remember { mutableStateOf(kyc?.idDocumentType ?: "passport") }
+        var last4 by remember { mutableStateOf(kyc?.idLastFour ?: "") }
+        var country by remember { mutableStateOf(kyc?.country ?: "") }
+        var selfieOk by remember { mutableStateOf(kyc?.selfieConfirmed ?: false) }
+        var idImageUri by remember { mutableStateOf<Uri?>(null) }
+        val idImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> idImageUri = uri }
+
+        Dialog(onDismissRequest = { showKycDialog = false }) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(24.dp)) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("DEER Identity Verification", style = MaterialTheme.typography.titleLarge)
+                    Text("Submit a clear photo of your government-issued ID. Your details are sent securely for manual review.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Legal Full Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Mobile Number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf("passport", "national_id", "drivers_license")) { d ->
+                            FilterChip(selected = docType == d, onClick = { docType = d }, label = { Text(d.replace("_", " ").uppercase()) })
+                        }
+                    }
+                    OutlinedTextField(value = last4, onValueChange = { last4 = it.filter { c -> c.isDigit() }.take(4) }, label = { Text("Last 4 digits of ID (reference only)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(onClick = { idImagePicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text(if (idImageUri == null) "Upload ID photo (front side)" else "ID photo selected ✓") }
+                    Text("Accepted: clear JPG or PNG photo. Do not upload someone else’s ID.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(value = country, onValueChange = { country = it }, label = { Text("Country") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = selfieOk, onCheckedChange = { selfieOk = it })
+                        Text("I confirm my selfie matches my ID document.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        OutlinedButton(onClick = { showKycDialog = false }) { Text("Cancel") }
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = { onSubmitKyc(fullName, phone, docType, last4, country, selfieOk, idImageUri); showKycDialog = false },
+                            enabled = fullName.isNotBlank() && phone.isNotBlank() && last4.length == 4 && country.isNotBlank() && selfieOk && idImageUri != null
+                        ) { Text("Submit") }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showPayoutDialog) {
+        var method by remember { mutableStateOf("bank_transfer") }
+        var account by remember { mutableStateOf("") }
+        var holder by remember { mutableStateOf(profile.displayName.ifBlank { profile.handle }) }
+        var bank by remember { mutableStateOf("") }
+        var branch by remember { mutableStateOf("") }
+        var accountNumber by remember { mutableStateOf("") }
+        var coinsText by remember { mutableStateOf("10000") }
+        val coins = coinsText.toDoubleOrNull() ?: 0.0
+        val bankValid = holder.trim().length >= 2 && bank.trim().length >= 2 &&
+            branch.trim().isNotEmpty() && accountNumber.filterNot { it.isWhitespace() }.matches(Regex("[A-Za-z0-9-]{6,24}"))
+
+        Dialog(onDismissRequest = { showPayoutDialog = false }) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(24.dp)) {
+                LazyColumn(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item { Text("Bank Withdrawal", style = MaterialTheme.typography.titleLarge) }
+                    item { Text(when { secureWalletCoins != null -> "Available DEER wallet balance: ${formatCoins(secureWalletCoins!!)} coins"; secureWalletError != null -> "Wallet balance unavailable: $secureWalletError"; else -> "Checking secure wallet balance…" }, style = MaterialTheme.typography.bodyMedium, color = if (secureWalletError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
+                    item { Text("Bank account details are encrypted before being stored. Minimum withdrawal: 10,000 coins.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item { OutlinedTextField(value = holder, onValueChange = { holder = it }, label = { Text("Account holder name") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = bank, onValueChange = { bank = it }, label = { Text("Bank name") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = branch, onValueChange = { branch = it }, label = { Text("Branch name") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = accountNumber, onValueChange = { accountNumber = it.filter { c -> c.isLetterOrDigit() || c == '-' }.take(24) }, label = { Text("Bank account number") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+                    item { OutlinedTextField(value = coinsText, onValueChange = { coinsText = it.filter { c -> c.isDigit() }.take(10) }, label = { Text("Withdrawal coins") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+                    item {
+                        Text("Only submit your own bank account. The request will be reviewed by the finance team; this does not trigger an automatic bank transfer.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            OutlinedButton(onClick = { showPayoutDialog = false }) { Text("Cancel") }
+                            Spacer(Modifier.width(8.dp))
+                            Button(onClick = {
+                                onRequestBankPayout(holder, bank, branch, accountNumber, coins) {
+                                    showPayoutDialog = false
+                                    onLoadSecureWallet { balance, error -> secureWalletCoins = balance; secureWalletError = error }
+                                }
+                            }, enabled = secureWalletCoins != null && bankValid && coins >= 10000.0 && coins <= (secureWalletCoins ?: 0.0)) { Text("Submit withdrawal") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
