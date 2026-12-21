@@ -39,6 +39,7 @@ jobs:
           python3 .github/scripts/apply_spark_rules.py
           python3 .github/scripts/apply_admob_sdk.py
           python3 integration-patches/apply_ui_requests.py
+          python3 integration-patches/apply_requested_followups.py
           sed -i 's/ai-studio-android-deer-a38003fc-7f4e-4239-8e81-0e52d6c7a65f/(default)/' app/src/main/res/values/firebase_applet_config.xml
           sed -i 's/ai-studio-android-deer-a38003fc-7f4e-4239-8e81-0e52d6c7a65f/(default)/' firebase.json
           grep -q '(default)' app/src/main/res/values/firebase_applet_config.xml
