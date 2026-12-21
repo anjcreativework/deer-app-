@@ -30,6 +30,18 @@ jobs:
           patch -p1 < /tmp/deer-wallet-baseline.patch
           cp integration-patches/SurveyNetworkScreen.kt app/src/main/java/com/example/ui/screens/SurveyNetworkScreen.kt
           python integration-patches/apply_wallet_kyc_fixes.py
+          # Re-apply the previously requested onboarding, profile, monetization,
+          # security, marketplace and AdMob changes before compiling this APK.
+          python3 .github/scripts/fix_onboarding.py
+          python3 .github/scripts/add_cloudinary_profile_image.py
+          python3 .github/scripts/apply_requested_updates.py
+          python3 .github/scripts/apply_spark_security.py
+          python3 .github/scripts/apply_spark_rules.py
+          python3 .github/scripts/apply_admob_sdk.py
+          sed -i 's/ai-studio-android-deer-a38003fc-7f4e-4239-8e81-0e52d6c7a65f/(default)/' app/src/main/res/values/firebase_applet_config.xml
+          sed -i 's/ai-studio-android-deer-a38003fc-7f4e-4239-8e81-0e52d6c7a65f/(default)/' firebase.json
+          grep -q '(default)' app/src/main/res/values/firebase_applet_config.xml
+          grep -q 'com.anjcreativework.deer' app/build.gradle.kts
           cp storage.rules /tmp/deer-storage.rules
           mkdir -p app
           cp /tmp/deer-google-services.json app/google-services.json
