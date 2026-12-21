@@ -37,6 +37,13 @@ jobs:
           test -f app/src/main/java/com/example/ui/DeerPlatformViewModel.kt
           test -f app/src/main/java/com/example/ui/DeerApp.kt
 
+      - name: Inspect patched wallet source scopes
+        run: |
+          echo '--- Wallet source lines 110-165 ---'
+          nl -ba app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt | sed -n '110,165p'
+          echo '--- Wallet source lines 570-680 ---'
+          nl -ba app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt | sed -n '570,680p'
+
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
