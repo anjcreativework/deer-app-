@@ -1,9 +1,12 @@
 from pathlib import Path
-import re
 
 p = Path("app/src/main/java/com/example/data/MonetizationRepository.kt")
 s = p.read_text()
-pattern = re.compile(r'    suspend fun claimDailyBonus\\(bonusCoins: Double\\): Result<Unit> = runWrite\\(OperationType.CREATE, "daily_claims"\\) \\{.*?\\n    \\}\\n\\n    suspend fun redeemReferralCode\\(', re.S)
+start = s.find("    suspend fun claimDailyBonus(")
+end = s.find("    suspend fun redeemReferralCode(", start)
+if start < 0 or end < 0:
+    raise SystemExit("Could not safely locate claimDailyBonus block")
+
 replacement = """    suspend fun claimDailyBonus(bonusCoins: Double): Result<Unit> = runWrite(OperationType.CREATE, "daily_claims") {
         val uid = requireUserId()
         // Fixed reward: Firestore Rules enforce the same amount and 24-hour cooldown.
@@ -64,9 +67,6 @@ replacement = """    suspend fun claimDailyBonus(bonusCoins: Double): Result<Uni
         batch.commit().await()
     }
 
-    suspend fun redeemReferralCode("""
-s2, n = pattern.subn(replacement, s, count=1)
-if n != 1:
-    raise SystemExit(f"Could not safely patch claimDailyBonus; matches={n}")
-p.write_text(s2)
+"""
+p.write_text(s[:start] + replacement + s[end:])
 print("Applied Firebase Spark daily bonus patch.")
