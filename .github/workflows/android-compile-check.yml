@@ -61,17 +61,15 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Create CI debug signing keystore
+      - name: Restore Firebase-registered debug signing keystore
         run: |
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          base64 --decode .github/debug-keystore.b64 > debug.keystore
+          ACTUAL_SHA1="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | awk -F': ' '/SHA1:/{print $2}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED_SHA1="$(grep -oE '"certificate_hash": "[0-9a-fA-F]+"' app/google-services.json | head -n 1 | sed -E 's/.*"([0-9a-fA-F]+)"/\1/' | tr '[:upper:]' '[:lower:]')"
+          echo "Firebase Android OAuth SHA-1: $EXPECTED_SHA1"
+          echo "APK signing SHA-1: $ACTUAL_SHA1"
+          test -n "$EXPECTED_SHA1"
+          test "$ACTUAL_SHA1" = "$EXPECTED_SHA1" || { echo "Signing certificate does not match Firebase Android OAuth client"; exit 1; }
 
       - name: Build full debug APK
         run: gradle --no-daemon :app:assembleDebug
