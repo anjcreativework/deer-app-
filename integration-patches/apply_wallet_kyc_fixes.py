@@ -124,6 +124,24 @@ patch("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt", [
 "}, enabled = !secureWalletLoading && secureWalletCoins != null && bankValid && coins >= 10000.0 && coins <= (secureWalletCoins ?: 0.0))", "disable submit while balance unavailable")
 ])
 
+# Keep wallet dialogs inside the root Box composable.
+wallet_path = Path("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt")
+wallet_source = wallet_path.read_text(encoding="utf-8")
+box_close = "        }\n    }\n\n    activeSurvey?.let { task ->"
+if box_close in wallet_source:
+    wallet_source = wallet_source.replace(box_close, "        }\n\n    activeSurvey?.let { task ->", 1)
+    final_close = "\n    }\n}"
+    pos = wallet_source.rfind(final_close)
+    if pos < 0:
+        raise SystemExit("Could not relocate wallet root Box closing brace")
+    wallet_source = wallet_source[:pos] + "\n    }" + wallet_source[pos:]
+    wallet_path.write_text(wallet_source, encoding="utf-8")
+    print("PATCHED wallet dialog composable scope")
+elif "activeSurvey?.let { task ->" in wallet_source and wallet_source.rfind("\n    }\n}") > wallet_source.index("activeSurvey?.let { task ->"):
+    print("Wallet dialog composable scope already patched")
+else:
+    raise SystemExit("Wallet dialog composable scope anchor missing")
+
 patch("app/src/main/java/com/example/ui/DeerPlatformViewModel.kt", [
 ("""        onDone: () -> Unit = {}
     ) {
