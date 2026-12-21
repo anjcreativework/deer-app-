@@ -107,7 +107,7 @@ new='''                Box(contentAlignment = Alignment.BottomEnd) {
                     Text("Tap photo to change profile image", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(profile.displayName,'''
-if old not in s: throw new Error('Avatar UI insertion point missing')
+if old not in s: raise SystemExit('Avatar UI insertion point missing')
 s=s.replace(old,new,1); screen.write_text(s)
 
 app=root/'app/src/main/java/com/example/ui/DeerApp.kt'; s=app.read_text()
