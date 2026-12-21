@@ -121,7 +121,13 @@ new = """                Box(contentAlignment = Alignment.BottomEnd) {
                     }
                 }
                 if (isSelf) {
-                    Text("Tap photo to change profile image", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Surface(
+                        modifier = Modifier.clickable { avatarPicker.launch("image/*") },
+                        color = DeerCyan,
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text("📷 Change profile photo", color = Color.Black, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
+                    }
                 }
                 Text(profile.displayName,"""
 if "val avatarPicker =" not in s:
