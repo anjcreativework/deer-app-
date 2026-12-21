@@ -39,6 +39,7 @@ jobs:
           grep -q '(default)' app/src/main/res/values/firebase_applet_config.xml
           python3 .github/scripts/fix_onboarding.py
           python3 .github/scripts/add_cloudinary_profile_image.py
+          python3 .github/scripts/apply_requested_updates.py
           grep -q 'com.anjcreativework.deer' app/build.gradle.kts
 
       - name: Set up JDK
