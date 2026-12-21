@@ -164,3 +164,5 @@ data = json.loads(cfg.read_text(encoding="utf-8"))
 data["storage"] = {"rules": "storage.rules"}
 cfg.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 print("PATCHED firebase.json")
+
+# Validation and patch execution is performed by the DEER Android compile workflow.
