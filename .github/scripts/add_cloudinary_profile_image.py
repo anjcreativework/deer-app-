@@ -4,9 +4,9 @@ repo=root/'app/src/main/java/com/example/data/SocialRepository.kt'
 s=repo.read_text()
 s=s.replace('import com.google.firebase.Firebase\n','import android.net.Uri\nimport org.json.JSONObject\nimport java.net.HttpURLConnection\nimport java.net.URL\nimport java.util.UUID\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.withContext\nimport com.google.firebase.Firebase\n',1)
 needle='''    suspend fun saveChatLockSettings(\n'''
-method='''    suspend fun uploadProfileAvatar(imageUri: Uri): Result<String> = runFirestoreWrite(OperationType.WRITE, "user_profiles/avatarUrl") {
+method='''    suspend fun uploadProfileAvatar(imageUri: Uri): Result<Unit> = runFirestoreWrite(OperationType.WRITE, "user_profiles/avatarUrl") {
         val uid = requireUserId()
-        val resolver = Firebase.app.applicationContext.contentResolver
+        val resolver = Firebase.auth.app.applicationContext.contentResolver
         val imageBytes = resolver.openInputStream(imageUri)?.use { it.readBytes() }
             ?: throw IllegalStateException("Could not read the selected image.")
         require(imageBytes.isNotEmpty() && imageBytes.size <= 8 * 1024 * 1024) {
