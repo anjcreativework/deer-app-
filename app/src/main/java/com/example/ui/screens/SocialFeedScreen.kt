@@ -217,18 +217,7 @@ fun SocialFeedScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            if (currentUser.avatarUrl.isNotBlank()) {
-                                AsyncImage(
-                                    model = currentUser.avatarUrl,
-                                    contentDescription = "Your profile photo",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(40.dp)
-                                        .clip(androidx.compose.foundation.shape.CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                )
-                            } else {
-                                NeonAvatar(currentUser.displayName, currentUser.accentPreset, size = 40.dp)
-                            }
+                            NeonAvatar(currentUser.displayName, currentUser.accentPreset, size = 40.dp)
                             Text(
                                 "Share an update, photo, #hashtag or @mention...",
                                 style = MaterialTheme.typography.bodyMedium,

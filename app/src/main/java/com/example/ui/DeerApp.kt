@@ -577,6 +577,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             DeerTab.FEED -> FeedScreen(
                                 videos = feedVideos,
                                 currentUserId = user.uid,
+                                profiles = activeProfiles,
                                 followingIds = followingIds,
                                 likedIds = likedIds,
                                 bookmarkedIds = bookmarkedIds,
