@@ -24,6 +24,7 @@ jobs:
       - name: Extract updated Android project source
         run: |
           unzip -o deer-dec-20-2026-8-49-41-pm.zip -d .
+          cp integration-patches/SurveyNetworkScreen.kt app/src/main/java/com/example/ui/screens/SurveyNetworkScreen.kt
           mkdir -p app
           cp /tmp/deer-google-services.json app/google-services.json
           test -f settings.gradle.kts
