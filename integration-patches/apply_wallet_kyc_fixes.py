@@ -211,4 +211,5 @@ data["storage"] = {"rules": "storage.rules"}
 cfg.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 print("PATCHED firebase.json")
 
-# Validation and patch execution is performed by the DEER Android compile workflow.
+# Validation and patch execution is performed by the DEER Android build workflow.
+# Full assembleDebug + APK signature verification is enabled in CI.
