@@ -6,7 +6,7 @@ def patch(rel, pairs):
     s = p.read_text(encoding="utf-8")
     for old, new, label in pairs:
         if old not in s:
-            if new in s or (label == "KYC validation" and "uploadedSize" in s):
+            if new in s or (label == "KYC validation" and "require(selfieConfirmed)" in s) or (label == "KYC file validation" and "uploadedSize" in s):
                 continue
             raise SystemExit(f"Missing patch target in {rel}: {label}")
         s = s.replace(old, new, 1)
