@@ -140,3 +140,111 @@ new = """                                onSignOut = { performSignOut(credential
 s = s.replace(old, new)
 app.write_text(s)
 print("Profile photo upload patch applied to both profile screens.")
+
+
+# Add a separately persisted profile cover image URL.
+models = root / "app/src/main/java/com/example/data/DeerModels.kt"
+m = models.read_text()
+if "val coverImageUrl: String" not in m:
+    m = m.replace('    val avatarUrl: String = "",\n', '    val avatarUrl: String = "",\n    val coverImageUrl: String = "",\n', 1)
+    models.write_text(m)
+
+# Add cover upload alongside avatar upload, sharing the same unsigned Cloudinary preset.
+repo_s = repo.read_text()
+if "suspend fun uploadProfileCover" not in repo_s:
+    avatar_end = '        secureUrl\n    }\n\n'
+    pos = repo_s.find(avatar_end, repo_s.find("suspend fun uploadProfileAvatar"))
+    if pos < 0: raise SystemExit("Avatar upload method end not found")
+    pos += len(avatar_end)
+    cover_method = repo_s[repo_s.find("    suspend fun uploadProfileAvatar"):pos]
+    cover_method = cover_method.replace("uploadProfileAvatar", "uploadProfileCover")
+    cover_method = cover_method.replace('"user_profiles/avatarUrl"', '"user_profiles/coverImageUrl"')
+    cover_method = cover_method.replace('"avatarUrl" to secureUrl', '"coverImageUrl" to secureUrl')
+    repo_s = repo_s[:pos] + cover_method + repo_s[pos:]
+    repo.write_text(repo_s)
+
+# Expose both upload operations in the ViewModel.
+vm_s = vm.read_text()
+if "fun uploadProfileCover(uri: Uri)" not in vm_s:
+    vm_s = vm_s.replace(
+        '    fun saveProfile(handle: String,',
+        '''    fun uploadProfileCover(uri: Uri) {
+        viewModelScope.launch {
+            socialRepo.uploadProfileCover(uri)
+                .onSuccess { emitToast("Profile banner uploaded and saved") }
+                .onFailure { emitToast(friendlyError(it, "Could not upload profile banner")) }
+        }
+    }
+
+    fun saveProfile(handle: String,''', 1)
+    vm.write_text(vm_s)
+
+# Add visible camera controls for both avatar and cover; render saved cover URL.
+screen_s = screen.read_text()
+if "onUploadProfileCover" not in screen_s:
+    screen_s = screen_s.replace(
+        '    onUploadProfileImage: (Uri) -> Unit = {}\n',
+        '    onUploadProfileImage: (Uri) -> Unit = {},\n    onUploadProfileCover: (Uri) -> Unit = {}\n', 1)
+    screen_s = screen_s.replace(
+        '    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->\n        if (uri != null) onUploadProfileImage(uri)\n    }\n',
+        '''    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) onUploadProfileImage(uri)
+    }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) onUploadProfileCover(uri)
+    }
+''', 1)
+    old_cover = '''                    Image(
+                        painter = painterResource(posterDrawableForPreset(profile.coverPreset)),
+                        contentDescription = "Profile cover photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(0.55f)))))
+'''
+    new_cover = '''                    if (profile.coverImageUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = profile.coverImageUrl,
+                            contentDescription = "Profile banner",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(posterDrawableForPreset(profile.coverPreset)),
+                            contentDescription = "Profile cover photo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(0.55f)))))
+                    if (isSelf) {
+                        Surface(
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).clickable { coverPicker.launch("image/*") },
+                            color = DeerCyan,
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text("📷 Change banner", color = Color.Black, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                        }
+                    }
+'''
+    if old_cover not in screen_s: raise SystemExit("Profile banner UI insertion point missing")
+    screen_s = screen_s.replace(old_cover, new_cover, 1)
+    screen.write_text(screen_s)
+
+# Ensure callbacks are attached to both the creator-profile route and the main Profile tab.
+app_s = app.read_text()
+app_s = app_s.replace(
+    'onUploadProfileImage = { vm.uploadProfileAvatar(it) }',
+    'onUploadProfileImage = { vm.uploadProfileAvatar(it) },\n                                onUploadProfileCover = { vm.uploadProfileCover(it) }'
+)
+main_call = '''                                onSignOut = { performSignOut(credentialManager, scope) }
+                            )
+'''
+if main_call in app_s:
+    app_s = app_s.replace(main_call, '''                                onSignOut = { performSignOut(credentialManager, scope) },
+                                onUploadProfileImage = { vm.uploadProfileAvatar(it) },
+                                onUploadProfileCover = { vm.uploadProfileCover(it) }
+                            )
+''')
+app.write_text(app_s)
