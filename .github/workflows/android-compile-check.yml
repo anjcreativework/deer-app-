@@ -1,0 +1,49 @@
+name: DEER Android Compile Check
+
+on:
+  push:
+    branches:
+      - bank-withdrawal-ui-update
+    paths:
+      - '.github/workflows/android-compile-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+
+      - name: Preserve repository Firebase configuration
+        run: cp app/google-services.json /tmp/deer-google-services.json
+
+      - name: Extract updated Android project source
+        run: |
+          unzip -o deer-dec-20-2026-8-49-41-pm.zip -d .
+          mkdir -p app
+          cp /tmp/deer-google-services.json app/google-services.json
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/java/com/example/ui/DeerPlatformViewModel.kt
+          test -f app/src/main/java/com/example/ui/DeerApp.kt
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Compile Kotlin debug sources only
+        run: gradle --no-daemon :app:compileDebugKotlin
