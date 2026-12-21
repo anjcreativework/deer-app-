@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -117,7 +118,7 @@ fun MonetizationWalletScreen(
     onRequestPayout: (method: String, accountLabel: String, coins: Double) -> Unit,
     onLoadSecureWallet: ((Double?, String?) -> Unit) -> Unit,
     onRequestBankPayout: (holder: String, bank: String, branch: String, accountNumber: String, coins: Double, onDone: () -> Unit) -> Unit,
-    onSubmitKyc: (fullName: String, phone: String, docType: String, last4: String, country: String, selfieOk: Boolean, idImage: Uri?) -> Unit,
+    onSubmitKyc: (fullName: String, phone: String, docType: String, last4: String, country: String, selfieOk: Boolean, idImage: Uri?, onResult: (Boolean) -> Unit) -> Unit,
     onOpenLive: () -> Unit,
     onOpenSurveyNetwork: () -> Unit
 ) {
@@ -133,6 +134,7 @@ fun MonetizationWalletScreen(
     var showPayoutDialog by remember { mutableStateOf(false) }
     var secureWalletCoins by remember { mutableStateOf<Double?>(null) }
     var secureWalletError by remember { mutableStateOf<String?>(null) }
+    var secureWalletLoading by remember { mutableStateOf(true) }
     var activeSurvey by remember { mutableStateOf<SurveyTask?>(null) }
     var giftRecipient by remember(allProfiles) {
         mutableStateOf(allProfiles.firstOrNull { it.userId != profile.userId })
@@ -140,7 +142,11 @@ fun MonetizationWalletScreen(
 
     LaunchedEffect(Unit) {
         onEnsureReferralCode { code -> referralCode = code }
-        onLoadSecureWallet { balance, error -> secureWalletCoins = balance; secureWalletError = error }
+        onLoadSecureWallet { balance, error ->
+            secureWalletCoins = balance
+            secureWalletError = error
+            secureWalletLoading = false
+        }
     }
     LaunchedEffect(giftBurst) {
         if (giftBurst != null) {
@@ -451,7 +457,7 @@ fun MonetizationWalletScreen(
                                     }
                                 }
                                 Text(
-                                    "Payouts are reviewed by DEER. Bank transfers are processed manually after approval. Keep your ID and bank details accurate.",
+                                    "Withdrawals are reviewed by DEER Finance. Bank transfers are manual and are sent only after approval. Never share your PIN or OTP.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -551,13 +557,14 @@ fun MonetizationWalletScreen(
         var country by remember { mutableStateOf(kyc?.country ?: "") }
         var selfieOk by remember { mutableStateOf(kyc?.selfieConfirmed ?: false) }
         var idImageUri by remember { mutableStateOf<Uri?>(null) }
+        var submitting by remember { mutableStateOf(false) }
         val idImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> idImageUri = uri }
 
         Dialog(onDismissRequest = { showKycDialog = false }) {
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(24.dp)) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("DEER Identity Verification", style = MaterialTheme.typography.titleLarge)
-                    Text("Submit a clear photo of your government-issued ID. Your details are sent securely for manual review.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Verify your identity to request withdrawals. Upload the front of your own valid government ID. Your document is stored in restricted Firebase Storage and reviewed by DEER staff.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Legal Full Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Mobile Number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -574,12 +581,20 @@ fun MonetizationWalletScreen(
                         Text("I confirm my selfie matches my ID document.", style = MaterialTheme.typography.bodySmall)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        OutlinedButton(onClick = { showKycDialog = false }) { Text("Cancel") }
+                        OutlinedButton(onClick = { showKycDialog = false }, enabled = !submitting) { Text("Cancel") }
                         Spacer(Modifier.width(8.dp))
                         Button(
-                            onClick = { onSubmitKyc(fullName, phone, docType, last4, country, selfieOk, idImageUri); showKycDialog = false },
-                            enabled = fullName.isNotBlank() && phone.isNotBlank() && last4.length == 4 && country.isNotBlank() && selfieOk && idImageUri != null
-                        ) { Text("Submit") }
+                            onClick = {
+                                submitting = true
+                                onSubmitKyc(fullName, phone, docType, last4, country, selfieOk, idImageUri) { success ->
+                                    submitting = false
+                                    if (success) showKycDialog = false
+                                }
+                            },
+                            enabled = !submitting && fullName.trim().length >= 3 && phone.trim().length >= 7 && last4.length == 4 && country.isNotBlank() && selfieOk && idImageUri != null
+                        ) {
+                            if (submitting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Submit for review")
+                        }
                     }
                 }
             }
@@ -602,8 +617,28 @@ fun MonetizationWalletScreen(
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(24.dp)) {
                 LazyColumn(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     item { Text("Bank Withdrawal", style = MaterialTheme.typography.titleLarge) }
-                    item { Text(when { secureWalletCoins != null -> "Available DEER wallet balance: ${formatCoins(secureWalletCoins!!)} coins"; secureWalletError != null -> "Wallet balance unavailable: $secureWalletError"; else -> "Checking secure wallet balance…" }, style = MaterialTheme.typography.bodyMedium, color = if (secureWalletError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
-                    item { Text("Bank account details are encrypted before being stored. Minimum withdrawal: 10,000 coins.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item {
+                        when {
+                            secureWalletLoading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text("Loading secure wallet balance…", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            secureWalletCoins != null -> Text("Available DEER wallet balance: ${formatCoins(secureWalletCoins!!)} coins", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                            else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Wallet balance could not be loaded: ${secureWalletError ?: "Please try again."}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                OutlinedButton(onClick = {
+                                    secureWalletLoading = true
+                                    secureWalletError = null
+                                    onLoadSecureWallet { balance, error ->
+                                        secureWalletCoins = balance
+                                        secureWalletError = error
+                                        secureWalletLoading = false
+                                    }
+                                }) { Text("Retry balance") }
+                            }
+                        }
+                    }
+                    item { Text("Your bank details are encrypted. Minimum withdrawal is 10,000 coins. Requests are reviewed manually by DEER Finance.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     item { OutlinedTextField(value = holder, onValueChange = { holder = it }, label = { Text("Account holder name") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
                     item { OutlinedTextField(value = bank, onValueChange = { bank = it }, label = { Text("Bank name") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
                     item { OutlinedTextField(value = branch, onValueChange = { branch = it }, label = { Text("Branch name") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
@@ -617,9 +652,14 @@ fun MonetizationWalletScreen(
                             Button(onClick = {
                                 onRequestBankPayout(holder, bank, branch, accountNumber, coins) {
                                     showPayoutDialog = false
-                                    onLoadSecureWallet { balance, error -> secureWalletCoins = balance; secureWalletError = error }
+                                    secureWalletLoading = true
+                                    onLoadSecureWallet { balance, error ->
+                                        secureWalletCoins = balance
+                                        secureWalletError = error
+                                        secureWalletLoading = false
+                                    }
                                 }
-                            }, enabled = secureWalletCoins != null && bankValid && coins >= 10000.0 && coins <= (secureWalletCoins ?: 0.0)) { Text("Submit withdrawal") }
+                            }, enabled = !secureWalletLoading && secureWalletCoins != null && bankValid && coins >= 10000.0 && coins <= (secureWalletCoins ?: 0.0)) { Text("Submit withdrawal") }
                         }
                     }
                 }

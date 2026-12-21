@@ -446,7 +446,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             onRequestBankPayout = { holder, bank, branch, number, coins, done ->
                                 platformVm.requestBankPayout(holder, bank, branch, number, coins, done)
                             },
-                            onSubmitKyc = { fn, ph, dt, l4, co, ok, image -> platformVm.submitKyc(safeProfile, fn, ph, dt, l4, co, ok, image) },
+                            onSubmitKyc = { fn, ph, dt, l4, co, ok, image, result -> platformVm.submitKyc(safeProfile, fn, ph, dt, l4, co, ok, image, result) },
                             onOpenLive = { subRoute = SubRoute.Live },
                             onOpenSurveyNetwork = { subRoute = SubRoute.SurveyNetwork }
                         )

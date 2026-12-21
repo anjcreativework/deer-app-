@@ -427,15 +427,18 @@ class DeerPlatformViewModel(
         country: String,
         selfieConfirmed: Boolean,
         idImage: Uri?,
-        onDone: () -> Unit = {}
+        onResult: (Boolean) -> Unit = {}
     ) {
         viewModelScope.launch {
             monetizationRepo.submitKyc(profile, fullName, phone, docType, idLastFour, country, selfieConfirmed, idImage)
                 .onSuccess {
-                    emitToast("Identity verification submitted")
-                    onDone()
+                    emitToast("Identity document uploaded. Verification is pending review.")
+                    onResult(true)
                 }
-                .onFailure { emitToast(friendlyError(it, "Could not submit verification")) }
+                .onFailure {
+                    emitToast(friendlyError(it, "Could not submit verification"))
+                    onResult(false)
+                }
         }
     }
 

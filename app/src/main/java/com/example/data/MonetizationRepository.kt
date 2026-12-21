@@ -33,7 +33,7 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
 
     private suspend fun secureApi(path: String, method: String = "GET", body: JSONObject? = null): JSONObject =
         withContext(Dispatchers.IO) {
-            val token = auth.currentUser?.getIdToken(false)?.await()?.token
+            val token = auth.currentUser?.getIdToken(true)?.await()?.token
                 ?: throw IllegalStateException("Please sign in again to continue.")
             val connection = (URL(DEER_REWARD_API + path).openConnection() as HttpURLConnection).apply {
                 requestMethod = method
@@ -410,11 +410,18 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
         idImage: Uri?
     ): Result<Unit> = runWrite(OperationType.WRITE, "kyc_verifications") {
         val uid = requireUserId()
-        require(selfieConfirmed) { "Please confirm the ID/selfie details." }
+        require(fullName.trim().length >= 3) { "Enter your full legal name as shown on the ID." }
+        require(phone.trim().length >= 7) { "Enter a valid mobile number." }
+        require(idLastFour.filter { it.isDigit() }.length == 4) { "Enter the last 4 digits of your ID." }
+        require(country.trim().isNotBlank()) { "Enter your country." }
+        require(selfieConfirmed) { "Please confirm that the ID belongs to you." }
         require(idImage != null) { "Please upload a clear photo of your government-issued ID." }
         val imageRef = FirebaseStorage.getInstance().reference.child("kyc_documents/$uid/id_front_${System.currentTimeMillis()}.jpg")
         val upload = imageRef.putFile(idImage).await()
-        require((upload.metadata?.sizeBytes ?: 0L) <= 8L * 1024L * 1024L) { "ID photo must be 8 MB or smaller." }
+        val uploadedSize = upload.metadata?.sizeBytes ?: 0L
+        require(uploadedSize in 1L..(8L * 1024L * 1024L)) { "ID photo must be larger than 0 bytes and no more than 8 MB." }
+        val contentType = upload.metadata?.contentType.orEmpty()
+        require(contentType in listOf("image/jpeg", "image/png", "image/webp")) { "Upload the ID as a JPG, PNG or WebP image." }
         val idDocumentUrl = imageRef.downloadUrl.await().toString()
         db.collection("kyc_verifications").document(uid).set(
             mapOf(

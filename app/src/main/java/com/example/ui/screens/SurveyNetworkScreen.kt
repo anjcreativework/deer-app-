@@ -64,7 +64,7 @@ private suspend fun surveyApi(path: String, method: String = "GET", body: JSONOb
         }
         if (auth) {
             val user = FirebaseAuth.getInstance().currentUser ?: error("Please sign in again.")
-            val token = Tasks.await(user.getIdToken(false)).token ?: error("Could not obtain Firebase sign-in token.")
+            val token = Tasks.await(user.getIdToken(true)).token ?: error("Could not obtain Firebase sign-in token.")
             setRequestProperty("Authorization", "Bearer $token")
         }
     }
@@ -121,7 +121,16 @@ fun SurveyNetworkScreen(isOwner: Boolean, onBack: () -> Unit) {
                     surveys = response.arrayOrEmpty("surveys").toSurveyItems()
                 }
                 message = if (surveys.isEmpty()) "No survey campaigns available yet." else "Updated successfully."
-            } catch (e: Exception) { message = e.message ?: "Could not load survey network." }
+            } catch (e: Exception) {
+                surveys = emptyList()
+                clients = emptyList()
+                payouts = emptyList()
+                overview = JSONObject()
+                val detail = e.message ?: "Could not load survey network."
+                message = if (detail.contains("401") || detail.contains("UNAUTHORIZED", ignoreCase = true)) {
+                    "Sign-in token was rejected. Please sign out, sign in again, then refresh."
+                } else detail
+            }
             loading = false
         }
     }
