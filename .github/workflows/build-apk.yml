@@ -42,6 +42,7 @@ jobs:
           python3 .github/scripts/apply_requested_updates.py
           python3 .github/scripts/apply_spark_security.py
           python3 .github/scripts/apply_spark_rules.py
+          python3 .github/scripts/apply_admob_sdk.py
           grep -q 'com.anjcreativework.deer' app/build.gradle.kts
 
       - name: Set up JDK
