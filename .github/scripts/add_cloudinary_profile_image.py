@@ -145,6 +145,50 @@ new = """                                onSignOut = { performSignOut(credential
 # Wire callback on both ProfileScreen instances (creator route and main Profile tab).
 s = s.replace(old, new)
 app.write_text(s)
+
+# Ensure the main profile screen visibly exposes the already-wired avatar picker.
+screen_path = root / "app/src/main/java/com/example/ui/screens/SearchAndProfileScreens.kt"
+ui = screen_path.read_text()
+avatar_old = """                NeonAvatar(profile.displayName, profile.accentPreset, size = 82.dp)
+                Text(profile.displayName,"""
+avatar_new = """                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(contentAlignment = Alignment.BottomEnd) {
+                        if (profile.avatarUrl.isNotBlank()) {
+                            AsyncImage(
+                                model = profile.avatarUrl,
+                                contentDescription = "Profile photo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(92.dp).clip(RoundedCornerShape(50))
+                            )
+                        } else {
+                            NeonAvatar(profile.displayName, profile.accentPreset, size = 92.dp)
+                        }
+                        if (isSelf) {
+                            Surface(
+                                modifier = Modifier.clickable { avatarPicker.launch("image/*") },
+                                color = DeerCyan,
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text("＋", color = Color.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    if (isSelf) {
+                        Surface(
+                            modifier = Modifier.padding(top = 8.dp).clickable { avatarPicker.launch("image/*") },
+                            color = DeerCyan,
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text("📷 Change profile photo", color = Color.Black, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
+                        }
+                    }
+                }
+                Text(profile.displayName,"""
+if "Change profile photo" not in ui:
+    if avatar_old not in ui:
+        raise SystemExit("Could not find main profile avatar UI block; stopped without changing banner code.")
+    ui = ui.replace(avatar_old, avatar_new, 1)
+    screen_path.write_text(ui)
 print("Profile photo upload patch applied to both profile screens.")
 
 
