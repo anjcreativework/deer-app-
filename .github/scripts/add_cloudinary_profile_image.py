@@ -116,6 +116,6 @@ old='''                                onSignOut = { performSignOut(credentialMa
 new='''                                onSignOut = { performSignOut(credentialManager, scope) },
                                 onUploadProfileImage = { vm.uploadProfileAvatar(it) }
                             )'''
-if old not in s) throw new Error('Own ProfileScreen callback location missing')
+if old not in s: raise SystemExit('Own ProfileScreen callback location missing')
 s=s.replace(old,new,1); app.write_text(s)
 print('Cloudinary profile image upload patch applied')
