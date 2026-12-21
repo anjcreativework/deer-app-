@@ -35,6 +35,15 @@ jobs:
           echo "DEER_ROOT=$ROOT" >> "$GITHUB_ENV"
           echo "Source project root: $ROOT"
 
+      - name: Inspect KYC source anchors
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '--- KYC repository anchors ---'
+          grep -n -C 8 -E 'selfieConfirmed|sizeBytes|metadata|ID photo|uploadBytes|putFile' "$DEER_ROOT/app/src/main/java/com/example/data/MonetizationRepository.kt" || true
+          echo '--- KYC UI callback anchors ---'
+          grep -n -C 4 -E 'onSubmitKyc|secureWalletCoins|activeSurvey|showPayoutDialog' "$DEER_ROOT/app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt" | head -240
+
       - name: Apply prepared fixes
         shell: bash
         run: |
