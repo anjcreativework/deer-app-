@@ -154,7 +154,19 @@ fun SurveyNetworkScreen(isOwner: Boolean, onBack: () -> Unit) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Survey network overview", style = MaterialTheme.typography.titleMedium)
-                    Text(overview.toString().take(900), style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        SurveyOverviewMetric("Clients", overview.optInt("clients"), Modifier.weight(1f))
+                        SurveyOverviewMetric("Pending clients", overview.optInt("pendingClients"), Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        SurveyOverviewMetric("Surveys", overview.optInt("surveys"), Modifier.weight(1f))
+                        SurveyOverviewMetric("Pending surveys", overview.optInt("pendingSurveys"), Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        SurveyOverviewMetric("Responses", overview.optInt("responses"), Modifier.weight(1f))
+                        SurveyOverviewMetric("Verified responses", overview.optInt("verifiedResponses"), Modifier.weight(1f))
+                    }
+                    SurveyOverviewMetric("Pending payouts", overview.optInt("pendingPayouts"), Modifier.fillMaxWidth())
                 }
             }
             Text("Survey campaigns", style = MaterialTheme.typography.titleMedium)
@@ -236,6 +248,17 @@ private fun review(
             onError(if (detail.contains("401") || detail.contains("UNAUTHORIZED", ignoreCase = true)) {
                 "Admin authorization failed. Sign in again and retry."
             } else detail)
+        }
+    }
+}
+
+
+@Composable
+private fun SurveyOverviewMetric(label: String, value: Int, modifier: Modifier = Modifier) {
+    Card(modifier) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(value.toString(), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
