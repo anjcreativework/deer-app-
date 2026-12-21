@@ -6,6 +6,7 @@ on:
       - bank-withdrawal-ui-update
     paths:
       - '.github/workflows/android-compile-check.yml'
+      - 'integration-patches/**'
   workflow_dispatch:
 
 permissions:
@@ -25,6 +26,8 @@ jobs:
         run: |
           unzip -o deer-dec-20-2026-8-49-41-pm.zip -d .
           cp integration-patches/SurveyNetworkScreen.kt app/src/main/java/com/example/ui/screens/SurveyNetworkScreen.kt
+          python integration-patches/apply_wallet_kyc_fixes.py
+          cp storage.rules /tmp/deer-storage.rules
           mkdir -p app
           cp /tmp/deer-google-services.json app/google-services.json
           test -f settings.gradle.kts
