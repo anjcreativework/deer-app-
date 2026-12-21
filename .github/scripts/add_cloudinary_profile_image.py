@@ -11,7 +11,7 @@ needle = """    suspend fun saveChatLockSettings(
 """
 method = """    suspend fun uploadProfileAvatar(imageUri: Uri): Result<String> = runFirestoreWriteWithValue(OperationType.WRITE, "user_profiles/avatarUrl") {
         val uid = requireUserId()
-        val resolver = Firebase.app.applicationContext.contentResolver
+        val resolver = auth.app.applicationContext.contentResolver
         val imageBytes = resolver.openInputStream(imageUri)?.use { it.readBytes() }
             ?: throw IllegalStateException("Could not read the selected image.")
         require(imageBytes.isNotEmpty() && imageBytes.size <= 8 * 1024 * 1024) { "Choose an image smaller than 8 MB." }
