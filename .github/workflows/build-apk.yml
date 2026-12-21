@@ -37,6 +37,7 @@ jobs:
           sed -i 's/ai-studio-android-deer-a38003fc-7f4e-4239-8e81-0e52d6c7a65f/(default)/' firebase.json
           grep -q '(default)' app/src/main/res/values/firebase_applet_config.xml
           python3 .github/scripts/fix_onboarding.py
+          python3 .github/scripts/add_cloudinary_profile_image.py
           grep -q 'com.anjcreativework.deer' app/build.gradle.kts
 
       - name: Set up JDK
