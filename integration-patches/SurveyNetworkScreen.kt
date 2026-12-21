@@ -110,7 +110,8 @@ fun SurveyNetworkScreen(isOwner: Boolean, onBack: () -> Unit) {
             try {
                 if (isOwner) {
                     val me = surveyApi("/v1/admin/me")
-                    val role = me.optString("role", me.optJSONObject("admin")?.optString("role", "").orEmpty())
+                    val role = me.optString("role").takeIf { it.isNotBlank() }
+                        ?: me.optJSONObject("admin")?.optString("role")?.takeIf { it.isNotBlank() }.orEmpty()
                     check(role == "owner" || role == "admin") { "Admin permission required. Current role: ${role.ifBlank { "not returned" }}" }
                     overview = surveyApi("/v1/admin/overview")
                     surveys = surveyApi("/v1/admin/surveys").arrayOrEmpty("surveys").toSurveyItems()
