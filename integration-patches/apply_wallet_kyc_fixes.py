@@ -25,6 +25,8 @@ patch("app/src/main/java/com/example/data/MonetizationRepository.kt", [
         val contentType = upload.metadata?.contentType.orEmpty()
         require(contentType in listOf("image/jpeg", "image/png", "image/webp")) { "Upload the ID as a JPG, PNG or WebP image." }''', "KYC file validation"),
 
+])
+
 patch("app/src/main/java/com/example/ui/screens/SurveyNetworkScreen.kt", [
 ("user.getIdToken(false)", "user.getIdToken(true)", "force refresh admin API token"),
 ("""            } catch (e: Exception) { message = e.message ?: "Could not load survey network." }
