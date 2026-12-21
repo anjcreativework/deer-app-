@@ -55,7 +55,7 @@ jobs:
         run: |
           zip -qr /tmp/deer-ui-source.zip \
             app/src/main/java/com/example/ui \
-            app/src/main/java/com/example/data/SocialRepository.kt \
+            app/src/main/java/com/example/data \
             app/src/main/java/com/example/ui/screens \
             app/src/main/AndroidManifest.xml \
             app/src/main/res/values
