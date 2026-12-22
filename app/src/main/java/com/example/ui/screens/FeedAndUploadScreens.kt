@@ -148,6 +148,7 @@ fun FeedScreen(
     val activity = remember(context) { context.findActivity() }
     var interstitialAd by remember { mutableStateOf<InterstitialAd?>(null) }
     var videosSinceAd by remember { mutableStateOf(1) }
+    // Feed interstitial cadence: four completed feed entries before attempting the next ad.
 
     fun loadFeedInterstitial() {
         if (BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID.isBlank()) return
