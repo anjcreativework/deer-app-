@@ -1298,3 +1298,9 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 """)
+
+
+patch("app/src/main/java/com/example/ui/DeerPlatformViewModel.kt",
+'''                .onFailure { emitToast(friendlyError(it, "Reward claim unavailable")) }''',
+'''                .onFailure { emitToast(friendlyError(it, "Ad watched. Secure reward verification is not configured yet; no coins were credited.")) }''',
+"clear rewarded ad server verification status")
