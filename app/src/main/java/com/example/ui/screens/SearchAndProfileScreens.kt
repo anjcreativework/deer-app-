@@ -347,11 +347,12 @@ fun ProfileScreen(
         web: String,
         wa: String,
         spotify: String,
+        linkedin: String,
         shopUrl: String,
         business: Boolean,
         dating: Boolean,
         privacy: String
-    ) -> Unit = { h, n, b, a, _, _, _, _, _, _, _, _, _, _, _, _ -> onEditProfile(h, n, b, a) },
+    ) -> Unit = { h, n, b, a, _, _, _, _, _, _, _, _, _, _, _, _ , _ -> onEditProfile(h, n, b, a) },
     onToggleFollow: () -> Unit,
     onToggleBlock: () -> Unit = {},
     onMessageUser: () -> Unit,
@@ -386,6 +387,7 @@ fun ProfileScreen(
             "tiktok" -> if (value.startsWith("http", true)) value else "https://www.tiktok.com/@" + value.removePrefix("@")
             "pinterest" -> if (value.startsWith("http", true)) value else "https://www.pinterest.com/" + value.removePrefix("@")
             "spotify" -> if (value.startsWith("http", true)) value else "https://open.spotify.com/" + value.removePrefix("@").removePrefix("/")
+            "linkedin" -> if (value.startsWith("http", true)) value else "https://www.linkedin.com/in/" + value.removePrefix("@")
             "website", "shop" -> if (value.startsWith("http", true)) value else "https://" + value
             else -> "https://wa.me/" + value.filter { it.isDigit() }
         }
@@ -540,6 +542,7 @@ fun ProfileScreen(
                     profile.socialWebsite.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_website, "website", it) },
                     profile.socialWhatsapp.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_whatsapp, "whatsapp", it) },
                     profile.socialSpotify.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_spotify, "spotify", it) },
+                    profile.socialLinkedIn.takeIf { it.isNotBlank() }?.let { Triple(-2, "linkedin", it) },
                     profile.shopUrl.takeIf { it.isNotBlank() }?.let { Triple(-1, "shop", it) }
                 )
                 if (links.isNotEmpty()) {
@@ -553,6 +556,7 @@ fun ProfileScreen(
                                 "whatsapp" -> Color(0xFF25D366)
                                 "spotify" -> Color(0xFF1DB954)
                                 "shop" -> Color(0xFF6C3CEB)
+                                "linkedin" -> Color(0xFF0A66C2)
                                 "website" -> Color(0xFF334155)
                                 else -> MaterialTheme.colorScheme.primary
                             }
@@ -566,6 +570,7 @@ fun ProfileScreen(
                                             modifier = Modifier.size(18.dp)
                                         )
                                         kind == "shop" -> Icon(Icons.Filled.Storefront, contentDescription = "Creator shop", tint = Color.White, modifier = Modifier.size(23.dp))
+                                        kind == "linkedin" -> Text("in", color = Color.White, fontWeight = FontWeight.Bold)
                                         else -> Text("↗", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                     }
                                 }
@@ -789,8 +794,8 @@ fun ProfileScreen(
         EditProfileDialog(
             profile = profile,
             onDismiss = { showEditDialog = false },
-            onSave = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, shop, biz, dat, priv ->
-                onEditExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, shop, biz, dat, priv)
+            onSave = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, linkedin, shop, biz, dat, priv ->
+                onEditExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, linkedin, shop, biz, dat, priv)
                 showEditDialog = false
             }
         )
@@ -801,7 +806,7 @@ fun ProfileScreen(
 private fun EditProfileDialog(
     profile: UserProfile,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String, String, String, String, String, String, String, String, String, Boolean, Boolean, String) -> Unit
+    onSave: (String, String, String, String, String, String, String, String, String, String, String, String, String, String, Boolean, Boolean, String) -> Unit
 ) {
     var name by remember { mutableStateOf(profile.displayName) }
     var handle by remember { mutableStateOf(profile.handle) }
@@ -815,6 +820,7 @@ private fun EditProfileDialog(
     var web by remember { mutableStateOf(profile.socialWebsite) }
     var wa by remember { mutableStateOf(profile.socialWhatsapp) }
     var spotify by remember { mutableStateOf(profile.socialSpotify) }
+    var linkedin by remember { mutableStateOf(profile.socialLinkedIn) }
     var shop by remember { mutableStateOf(profile.shopUrl) }
     var business by remember { mutableStateOf(profile.businessProfile) }
     var dating by remember { mutableStateOf(profile.datingEnabled) }
@@ -847,6 +853,7 @@ private fun EditProfileDialog(
                 OutlinedTextField(value = web, onValueChange = { web = it.take(150) }, label = { Text("Website") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = wa, onValueChange = { wa = it.take(40) }, label = { Text("WhatsApp Number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = spotify, onValueChange = { spotify = it.take(200) }, label = { Text("Spotify URL / Profile") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = linkedin, onValueChange = { linkedin = it.take(200) }, label = { Text("LinkedIn Profile URL") }, placeholder = { Text("https://www.linkedin.com/in/your-profile") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = shop, onValueChange = { shop = it.take(300) }, label = { Text("Own Shop URL") }, placeholder = { Text("https://your-shop.com") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
                 Text("Cover Theme", style = MaterialTheme.typography.labelSmall)
@@ -878,7 +885,7 @@ private fun EditProfileDialog(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                     Spacer(Modifier.width(8.dp))
-                    Button(onClick = { onSave(handle, name, bio, accent, cover, fb, ig, tiktok, pinterest, web, wa, spotify, shop, business, dating, privacy) }) {
+                    Button(onClick = { onSave(handle, name, bio, accent, cover, fb, ig, tiktok, pinterest, web, wa, spotify, linkedin, shop, business, dating, privacy) }) {
                         Text("Save")
                     }
                 }
