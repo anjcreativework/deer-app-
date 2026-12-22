@@ -550,7 +550,7 @@ private fun PrivateKycImage(objectKey: String, description: String) {
         if (!token.isNullOrBlank()) {
             val encodedKey = android.net.Uri.encode(objectKey)
             imageRequest = ImageRequest.Builder(context)
-                .data("https://deer-reward-api.asampathdk.workers.dev/v1/kyc/file?key=$encodedKey")
+                .data("https://deer-kyc-api.asampathdk.workers.dev/v1/kyc/file?key=$encodedKey")
                 .addHeader("Authorization", "Bearer $token")
                 .crossfade(true)
                 .build()
