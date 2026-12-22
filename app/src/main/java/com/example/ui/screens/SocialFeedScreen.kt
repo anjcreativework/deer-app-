@@ -254,7 +254,7 @@ fun SocialFeedScreen(
                     items(filteredPosts, key = { it.id }) { post ->
                         SocialPostCard(
                             post = post,
-                            creatorAvatarUrl = profiles.firstOrNull { it.userId == post.authorId }?.avatarUrl.orEmpty(),
+                            creatorAvatarUrl = post.authorAvatarUrl.ifBlank { profiles.firstOrNull { it.userId == post.authorId }?.avatarUrl.orEmpty() },
                             isOwn = post.authorId == currentUser.userId,
                             isSaved = post.id in savedPostIds,
                             myReaction = postReactions[post.id],
