@@ -1003,3 +1003,132 @@ patch("app/src/main/java/com/example/ui/DeerApp.kt",
 '''onEditExtendedProfile = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv ->
                                     platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv)''',
 "profile self route TikTok/Pinterest wiring")
+
+
+# Add optional affiliate/external URL and direct WhatsApp contact to each social post.
+patch("app/src/main/java/com/example/data/PlatformModels.kt",
+'''    val posterPreset: String = "",
+    val hashtags: List<String> = emptyList(),''',
+'''    val posterPreset: String = "",
+    val affiliateUrl: String = "",
+    val whatsappNumber: String = "",
+    val hashtags: List<String> = emptyList(),''', "SocialPost link fields")
+
+patch("app/src/main/java/com/example/data/SocialPostsRepository.kt",
+'''        communityId: String = "",
+        communityName: String = ""
+    ): Result<String>''',
+'''        communityId: String = "",
+        communityName: String = "",
+        affiliateUrl: String = "",
+        whatsappNumber: String = ""
+    ): Result<String>''', "post repository optional contact params")
+patch("app/src/main/java/com/example/data/SocialPostsRepository.kt",
+'''                "posterPreset" to posterPreset,
+                "hashtags" to tags,''',
+'''                "posterPreset" to posterPreset,
+                "affiliateUrl" to affiliateUrl.trim().take(500),
+                "whatsappNumber" to whatsappNumber.filter { it.isDigit() || it == '+' }.take(20),
+                "hashtags" to tags,''', "save post contact fields")
+
+patch("app/src/main/java/com/example/ui/DeerPlatformViewModel.kt",
+'''        onDone: () -> Unit = {},
+        communityId: String = "",
+        communityName: String = ""
+    ) {''',
+'''        onDone: () -> Unit = {},
+        communityId: String = "",
+        communityName: String = "",
+        affiliateUrl: String = "",
+        whatsappNumber: String = ""
+    ) {''', "post viewmodel optional contact params")
+patch("app/src/main/java/com/example/ui/DeerPlatformViewModel.kt",
+'''            postsRepo.createPost(author, text, photoUris, posterPreset, hashtagsRaw, taggedRaw, visibility, communityId, communityName)''',
+'''            postsRepo.createPost(author, text, photoUris, posterPreset, hashtagsRaw, taggedRaw, visibility, communityId, communityName, affiliateUrl, whatsappNumber)''',
+"forward affiliate and WhatsApp fields")
+
+patch_many("app/src/main/java/com/example/ui/screens/SocialFeedScreen.kt", [
+('''    onCreatePost: (text: String, photoUris: List<String>, posterPreset: String, hashtags: String, tagged: String, visibility: String) -> Unit,''',
+'''    onCreatePost: (text: String, photoUris: List<String>, posterPreset: String, hashtags: String, tagged: String, visibility: String, affiliateUrl: String, whatsappNumber: String) -> Unit,''',
+"SocialFeed create post callback"),
+('''            onPublish = { text, uris, preset, tags, tagged, vis ->
+                onCreatePost(text, uris, preset, tags, tagged, vis)''',
+'''            onPublish = { text, uris, preset, tags, tagged, vis, affiliate, whatsapp ->
+                onCreatePost(text, uris, preset, tags, tagged, vis, affiliate, whatsapp)''',
+"composer forward link fields"),
+('''    onPublish: (text: String, photoUris: List<String>, posterPreset: String, hashtags: String, tagged: String, visibility: String) -> Unit
+) {''',
+'''    onPublish: (text: String, photoUris: List<String>, posterPreset: String, hashtags: String, tagged: String, visibility: String, affiliateUrl: String, whatsappNumber: String) -> Unit
+) {''',
+"post composer callback signature"),
+('''    var visibility by remember { mutableStateOf("public") }
+    var preset by remember { mutableStateOf("") }''',
+'''    var visibility by remember { mutableStateOf("public") }
+    var affiliateUrl by remember { mutableStateOf("") }
+    var whatsappNumber by remember { mutableStateOf("") }
+    var preset by remember { mutableStateOf("") }''',
+"composer link state"),
+('''                OutlinedButton(
+                    onClick = {
+                        multiPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))''',
+'''                OutlinedTextField(
+                    value = affiliateUrl,
+                    onValueChange = { affiliateUrl = it.take(500) },
+                    label = { Text("Affiliate / external link (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = whatsappNumber,
+                    onValueChange = { whatsappNumber = it.filter { ch -> ch.isDigit() || ch == '+' }.take(20) },
+                    label = { Text("WhatsApp contact number (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(
+                    onClick = {
+                        multiPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))''',
+"composer link input controls"),
+('''onClick = { onPublish(text, pickedUris.map { it.toString() }, preset, hashtags, tagged, visibility) },''',
+'''onClick = { onPublish(text, pickedUris.map { it.toString() }, preset, hashtags, tagged, visibility, affiliateUrl, whatsappNumber) },''',
+"publish post link values"),
+('''            if (post.text.isNotBlank()) {
+                Text(post.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            }''',
+'''            if (post.text.isNotBlank()) {
+                Text(post.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            }
+            val postUriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+            if (post.affiliateUrl.isNotBlank()) {
+                TextButton(onClick = {
+                    val raw = post.affiliateUrl.trim()
+                    val target = if (raw.startsWith("https://", true) || raw.startsWith("http://", true)) raw else "https://" + raw
+                    runCatching { postUriHandler.openUri(target) }
+                }) { Text("Open link", color = MaterialTheme.colorScheme.primary) }
+            }
+            if (post.whatsappNumber.isNotBlank()) {
+                TextButton(onClick = {
+                    val digits = post.whatsappNumber.filter { it.isDigit() }
+                    if (digits.length >= 7) runCatching { postUriHandler.openUri("https://wa.me/" + digits) }
+                }) { Text("Chat on WhatsApp", color = Color(0xFF25D366)) }
+            }''',
+"post clickable affiliate and WhatsApp links")
+])
+
+patch("app/src/main/java/com/example/ui/DeerApp.kt",
+'''                            onCreatePost = { text, uris, preset, tags, tagged, vis ->
+                                platformVm.createPost(safeProfile, text, uris, preset, tags, tagged, vis)
+                            },''',
+'''                            onCreatePost = { text, uris, preset, tags, tagged, vis, affiliate, whatsapp ->
+                                platformVm.createPost(safeProfile, text, uris, preset, tags, tagged, vis,
+                                    affiliateUrl = affiliate, whatsappNumber = whatsapp)
+                            },''', "wire social post contact options")
+
+patch("app/src/main/res/values/strings.xml",
+'<string name="app_name">Deer</string>',
+'<string name="app_name">DEER</string>', "uppercase DEER launcher label")
+
+patch("app/src/main/java/com/example/ui/DeerApp.kt",
+'''label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },''',
+'''label = { Text(tab.label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },''',
+"fit Discover bottom navigation label")
