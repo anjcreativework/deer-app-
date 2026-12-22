@@ -236,7 +236,7 @@ fun MonetizationWalletScreen(
                         }
                     }
 
-                    if (adConfig.adsEnabled && adConfig.rewardedEnabled) {
+                    if (isAdmin || (adConfig.adsEnabled && adConfig.rewardedEnabled)) {
                         item {
                             GlassCard(modifier = Modifier.fillMaxWidth()) {
                                 Row(
@@ -269,7 +269,7 @@ fun MonetizationWalletScreen(
                                     )
                                     Text("Video Content Monetization", style = MaterialTheme.typography.titleMedium)
                                 }
-                                if (profile.monetizationSuspended) {
+                                if (profile.monetizationSuspended && !isAdmin) {
                                     Text("Suspended by admin for policy review.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                                 } else {
                                     val folProg = (profile.followersCount.toFloat() / config.minFollowersVideo.coerceAtLeast(1L)).coerceIn(0f, 1f)
