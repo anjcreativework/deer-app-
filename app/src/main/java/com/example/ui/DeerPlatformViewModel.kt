@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AdConfig
+import com.example.data.MonetizationRepository.AdRewardSession
 import com.example.data.AuditLog
 import com.example.data.CoinTransaction
 import com.example.data.DatingMatch
@@ -373,12 +374,20 @@ class DeerPlatformViewModel(
         }
     }
 
-    fun claimRewardedAd() {
+    fun prepareRewardedAd(onResult: (AdRewardSession?, String?) -> Unit) {
         viewModelScope.launch {
-            monetizationRepo.claimRewardedAd()
-                .onSuccess { emitToast("+1.50 coins rewarded video bonus!") }
-                .onFailure { emitToast(friendlyError(it, "Ad watched. Secure reward verification is not configured yet; no coins were credited.")) }
+            monetizationRepo.createRewardedAdSession()
+                .onSuccess { onResult(it, null) }
+                .onFailure {
+                    val message = friendlyError(it, "Could not prepare a secure rewarded ad.")
+                    emitToast(message)
+                    onResult(null, message)
+                }
         }
+    }
+
+    fun rewardedAdCompleted() {
+        emitToast("Ad completed. Google is verifying your reward; coins are added after server confirmation.")
     }
 
     fun sendGift(sender: UserProfile, recipientId: String, recipientHandle: String, gift: GiftOption, contextType: String, targetId: String) {
