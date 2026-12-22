@@ -454,7 +454,6 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 pendingReport = PendingReport("post", it.id, null, it.text.take(80))
                             },
                             onOpenProfile = { subRoute = SubRoute.CreatorProfile(it) },
-                            onOpenCommunities = { subRoute = SubRoute.Communities },
                             onOpenRewardedAd = { subRoute = SubRoute.Monetization }
                         )
                         SubRoute.Monetization -> MonetizationWalletScreen(
