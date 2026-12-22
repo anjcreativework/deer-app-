@@ -325,11 +325,20 @@ fun MonetizationWalletScreen(
                                                 onPrepareRewardedAd { sessionId, userId, serverAdUnitId, error ->
                                                     preparingRewardedAd = false
                                                     if (sessionId.isNullOrBlank() || userId.isNullOrBlank() || serverAdUnitId.isNullOrBlank()) {
-                                                        rewardedAdError = error ?: "Could not prepare secure ad verification."
+                                                        val retryMs = Regex("AD_COOLDOWN:(\\d+)").find(error.orEmpty())?.groupValues?.getOrNull(1)?.toLongOrNull()
+                                                        if (retryMs != null && retryMs > 0L) {
+                                                            val cooldownUntil = System.currentTimeMillis() + retryMs
+                                                            rewardedCooldownUntil = cooldownUntil
+                                                            rewardedPrefs.edit().putLong("cooldown_until", cooldownUntil).apply()
+                                                        }
+                                                        rewardedAdError = if (retryMs != null) "You can watch another rewarded video after the cooldown." else error ?: "Could not prepare secure ad verification."
                                                     } else if (serverAdUnitId != BuildConfig.ADMOB_REWARDED_UNIT_ID && BuildConfig.DEBUG) {
                                                         rewardedAd = null
                                                         ad.show(activity) {
-                                                            rewardedAdError = "Test ad completed. Coin rewards are credited only in the production build after Google's server verification."
+                                                            val cooldownUntil = System.currentTimeMillis() + 30L * 60L * 1000L
+                                                            rewardedCooldownUntil = cooldownUntil
+                                                            rewardedPrefs.edit().putLong("cooldown_until", cooldownUntil).apply()
+                                                            rewardedAdError = "Test ad completed. No coins are credited in debug builds."
                                                             loadRewardedAd()
                                                         }
                                                     } else if (serverAdUnitId != BuildConfig.ADMOB_REWARDED_UNIT_ID) {
