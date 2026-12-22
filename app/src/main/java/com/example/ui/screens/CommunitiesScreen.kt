@@ -64,7 +64,7 @@ fun CommunitiesScreen(
     onLeave: (CommunitySpace) -> Unit,
     onUpdate: (CommunitySpace, String, String, String, String) -> Unit,
     onUploadImage: (CommunitySpace, android.net.Uri, Boolean) -> Unit,
-    onCreatePost: (CommunitySpace, String, List<Uri>) -> Unit,
+    onCreatePost: (CommunitySpace, String, List<Uri>, Uri?) -> Unit,
     onAddAdmin: (CommunitySpace, String) -> Unit = { _, _ -> }
 ) {
     BackHandler { onBack() }
@@ -78,6 +78,7 @@ fun CommunitiesScreen(
     var privacy by remember { mutableStateOf("public") }
     var postText by remember { mutableStateOf("") }
     var postImages by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var postVideo by remember { mutableStateOf<Uri?>(null) }
     var showAddAdmin by remember { mutableStateOf(false) }
     var adminHandle by remember { mutableStateOf("") }
     var creating by remember { mutableStateOf(false) }
@@ -94,6 +95,9 @@ fun CommunitiesScreen(
     }
     val postImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { uris ->
         postImages = uris.take(5)
+    }
+    val postVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        postVideo = uri
     }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
@@ -203,11 +207,16 @@ fun CommunitiesScreen(
                             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedTextField(postText, { postText = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (selected.type == "page") "Write as " + selected.name else "Write to " + selected.name) })
-                                    TextButton(onClick = { postImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                                        Text(if (postImages.isEmpty()) "Add photos" else "${postImages.size} photo(s) selected")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = { postImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                                            Text(if (postImages.isEmpty()) "Add photos" else "${postImages.size} photo(s)")
+                                        }
+                                        TextButton(onClick = { postVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }) {
+                                            Text(if (postVideo == null) "Add video" else "Video selected")
+                                        }
                                     }
-                                    Button(onClick = { if (postText.isNotBlank() || postImages.isNotEmpty()) { onCreatePost(selected, postText.trim(), postImages); postText = ""; postImages = emptyList() } },
-                                        enabled = postText.isNotBlank() || postImages.isNotEmpty(), modifier = Modifier.align(Alignment.End)) { Text("Publish") }
+                                    Button(onClick = { if (postText.isNotBlank() || postImages.isNotEmpty() || postVideo != null) { onCreatePost(selected, postText.trim(), postImages, postVideo); postText = ""; postImages = emptyList(); postVideo = null } },
+                                        enabled = postText.isNotBlank() || postImages.isNotEmpty() || postVideo != null, modifier = Modifier.align(Alignment.End)) { Text("Publish") }
                                 }
                             }
                         }
