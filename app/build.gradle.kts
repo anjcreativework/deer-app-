@@ -24,6 +24,9 @@ android {
     buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", if (project.hasProperty("useProductionAds")) "\"ca-app-pub-7456345102987447/5205945707\"" else "\"ca-app-pub-3940256099942544/5224354917\"")
     // Debug uses Google's official interstitial test unit. Production requires -PadmobInterstitialUnitId=<your-AdMob-interstitial-unit-id>.
     buildConfigField("String", "ADMOB_INTERSTITIAL_UNIT_ID", if (project.hasProperty("useProductionAds")) "\"${project.findProperty("admobInterstitialUnitId") ?: ""}\"" else "\"ca-app-pub-3940256099942544/1033173712\"")
+    // Native ads use Google test inventory in debug; production requires two separate AdMob units.
+    buildConfigField("String", "ADMOB_NATIVE_FEED_UNIT_ID", if (project.hasProperty("useProductionAds")) "\"${project.findProperty("admobNativeFeedUnitId") ?: ""}\"" else "\"ca-app-pub-3940256099942544/2247696110\"")
+    buildConfigField("String", "ADMOB_NATIVE_MARKETPLACE_UNIT_ID", if (project.hasProperty("useProductionAds")) "\"${project.findProperty("admobNativeMarketplaceUnitId") ?: ""}\"" else "\"ca-app-pub-3940256099942544/2247696110\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
