@@ -53,7 +53,13 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
                 val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val json = if (response.isBlank()) JSONObject() else JSONObject(response)
                 if (connection.responseCode !in 200..299) {
-                    val message = json.optString("message").ifBlank { json.optString("error", "Secure payout request failed (${connection.responseCode}).") }
+                    val errorCode = json.optString("error")
+                    val retryAfterMs = json.optLong("retryAfterMs", 0L)
+                    val message = if (errorCode == "AD_COOLDOWN" && retryAfterMs > 0L) {
+                        "AD_COOLDOWN:$retryAfterMs"
+                    } else {
+                        json.optString("message").ifBlank { errorCode.ifBlank { "Secure payout request failed (${connection.responseCode})." } }
+                    }
                     throw IllegalStateException(message)
                 }
                 json
