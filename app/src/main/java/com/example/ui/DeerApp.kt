@@ -53,7 +53,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -312,7 +314,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                         Icon(icon, contentDescription = tab.label)
                                     }
                                 },
-                                label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
+                                label = { Text(tab.label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = MaterialTheme.colorScheme.primary,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -451,8 +453,9 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             stickers = stickers,
                             activeComments = postComments,
                             onBack = { currentTab = DeerTab.FEED; subRoute = SubRoute.None },
-                            onCreatePost = { text, uris, preset, tags, tagged, vis ->
-                                platformVm.createPost(safeProfile, text, uris, preset, tags, tagged, vis)
+                            onCreatePost = { text, uris, preset, tags, tagged, vis, affiliate, whatsapp ->
+                                platformVm.createPost(safeProfile, text, uris, preset, tags, tagged, vis,
+                                    affiliateUrl = affiliate, whatsappNumber = whatsapp)
                             },
                             onUpdatePost = { id, text, vis -> platformVm.updatePost(id, text, vis) },
                             onDeletePost = { platformVm.deletePost(it) },
@@ -604,8 +607,8 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 videos = if (sub.userId == user.uid) myVideos else targetVideos,
                                 onBack = { subRoute = SubRoute.None },
                                 onEditProfile = { h, n, b, a -> vm.saveProfile(h, n, b, a) },
-                                onEditExtendedProfile = { h, n, b, a, cover, fb, ig, web, wa, biz, dat, priv ->
-                                    platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, web, wa, biz, dat, priv)
+                                onEditExtendedProfile = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv ->
+                                    platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv)
                                 },
                                 onToggleFollow = { vm.toggleFollow(target.userId, target.handle, target.displayName) },
                                 onToggleBlock = { platformVm.toggleBlockUser(target.userId, target.handle) },
@@ -701,8 +704,8 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 isFollowing = false,
                                 videos = myVideos,
                                 onEditProfile = { h, n, b, a -> vm.saveProfile(h, n, b, a) },
-                                onEditExtendedProfile = { h, n, b, a, cover, fb, ig, web, wa, biz, dat, priv ->
-                                    platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, web, wa, biz, dat, priv)
+                                onEditExtendedProfile = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv ->
+                                    platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv)
                                 },
                                 onToggleFollow = {},
                                 onMessageUser = {},

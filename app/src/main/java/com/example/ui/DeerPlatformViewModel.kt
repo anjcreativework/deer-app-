@@ -201,10 +201,12 @@ class DeerPlatformViewModel(
         visibility: String,
         onDone: () -> Unit = {},
         communityId: String = "",
-        communityName: String = ""
+        communityName: String = "",
+        affiliateUrl: String = "",
+        whatsappNumber: String = ""
     ) {
         viewModelScope.launch {
-            postsRepo.createPost(author, text, photoUris, posterPreset, hashtagsRaw, taggedRaw, visibility, communityId, communityName)
+            postsRepo.createPost(author, text, photoUris, posterPreset, hashtagsRaw, taggedRaw, visibility, communityId, communityName, affiliateUrl, whatsappNumber)
                 .onSuccess {
                     emitToast("Post published!")
                     onDone()
@@ -310,6 +312,8 @@ class DeerPlatformViewModel(
         coverPreset: String,
         socialFacebook: String,
         socialInstagram: String,
+        socialTikTok: String,
+        socialPinterest: String,
         socialWebsite: String,
         socialWhatsapp: String,
         businessProfile: Boolean,
@@ -320,7 +324,7 @@ class DeerPlatformViewModel(
         viewModelScope.launch {
             postsRepo.updateExtendedProfile(
                 handle, displayName, bio, accentPreset, coverPreset,
-                socialFacebook, socialInstagram, socialWebsite, socialWhatsapp,
+                socialFacebook, socialInstagram, socialTikTok, socialPinterest, socialWebsite, socialWhatsapp,
                 businessProfile, datingEnabled, profilePrivacy
             ).onSuccess {
                 emitToast("Profile updated!")
