@@ -320,6 +320,7 @@ fun MonetizationWalletScreen(
                                         }
                                         if (rewardedAdError != null) Text("Ad unavailable: " + rewardedAdError, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                                     }
+                                    }
                                     OutlinedButton(
                                         onClick = {
                                             val activity = adContext.findActivity()
@@ -400,7 +401,6 @@ fun MonetizationWalletScreen(
                                 }
                             }
                         }
-                    }
 
                     // Eligibility Progress
                     item {
