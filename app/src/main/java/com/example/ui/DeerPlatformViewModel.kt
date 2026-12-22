@@ -230,10 +230,11 @@ class DeerPlatformViewModel(
         }
     }
 
-    fun createCommunityPost(author: UserProfile, space: CommunitySpace, text: String, imageUris: List<Uri>, onDone: () -> Unit = {}) {
+    fun createCommunityPost(author: UserProfile, space: CommunitySpace, text: String, imageUris: List<Uri>, videoUri: Uri? = null, onDone: () -> Unit = {}) {
         viewModelScope.launch {
             runCatching {
                 val uploaded = imageUris.take(5).map { uri -> CloudflareMediaUploader.upload(uri, "community-post") }
+                val uploadedVideo = videoUri?.let { CloudflareMediaUploader.uploadVideo(it) }.orEmpty()
                 postsRepo.createPost(
                     author = author,
                     text = text,
@@ -243,7 +244,8 @@ class DeerPlatformViewModel(
                     taggedRaw = "",
                     visibility = "public",
                     communityId = space.id,
-                    communityName = space.name
+                    communityName = space.name,
+                    videoUri = uploadedVideo
                 ).getOrThrow()
             }.onSuccess {
                 emitToast(if (space.type == "page") "Published as ${space.name}" else "Group post published")
