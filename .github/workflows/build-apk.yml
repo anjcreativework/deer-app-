@@ -9,6 +9,7 @@ on:
       - '.github/scripts/**'
       - '.github/debug-keystore.b64'
       - 'app/google-services.json'
+      - 'app/src/**'
 
 permissions:
   contents: read
