@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+
 import android.net.Uri
 import android.widget.MediaController
 import android.widget.VideoView
@@ -132,6 +135,7 @@ fun SocialFeedScreen(
     onOpenRewardedAd: () -> Unit
 ) {
     BackHandler { onBack() }
+    val shareContext = LocalContext.current
 
     var feedSection by remember { mutableIntStateOf(0) } // 0=Home, 1=Following, 2=Explore
     var sortByPopular by remember { mutableStateOf(false) }
@@ -525,19 +529,37 @@ private fun SocialPostCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row {
-                    IconButton(onClick = onOpenComments) {
-                        Icon(Icons.Filled.ChatBubbleOutline, contentDescription = "Comments", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onOpenComments) {
+                        Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Comment")
                     }
-                    IconButton(onClick = onShare) {
-                        Icon(Icons.Filled.Share, contentDescription = "Share post", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = {
+                        onShare()
+                        val shareText = buildString {
+                            append(post.authorName.ifBlank { "@${post.authorHandle}" })
+                            if (post.text.isNotBlank()) append("\\n").append(post.text)
+                            append("\\nShared from DEER")
+                        }
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                        }
+                        runCatching { shareContext.startActivity(Intent.createChooser(intent, "Share DEER post")) }
+                    }) {
+                        Icon(Icons.Filled.Share, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Share")
                     }
-                    IconButton(onClick = onToggleSave) {
+                    TextButton(onClick = onToggleSave) {
                         Icon(
                             if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                            contentDescription = "Save post",
+                            contentDescription = null,
                             tint = if (isSaved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (isSaved) "Saved" else "Save")
                     }
                 }
             }
