@@ -1365,3 +1365,13 @@ patch("app/src/main/java/com/example/ui/DeerApp.kt",
 '''onCompleteSurvey = { task, ans -> platformVm.completeSurvey(task, ans) },''',
 '''onCompleteSurvey = { task, ans, result -> platformVm.completeSurvey(task, ans, result) },''',
 "wire survey submission result")
+
+
+rules = Path("firestore.rules")
+rs = rules.read_text(encoding="utf-8")
+member_path = "/databases/$(database)/documents/community_memberships/$(communityId + '_' + request.auth.uid)"
+old = "existsAfter(" + member_path + ")"
+new = "(existsAfter(" + member_path + ") || (exists(" + member_path + ") && !existsAfter(" + member_path + ") && get(" + member_path + ").data.userId == request.auth.uid && get(" + member_path + ").data.status == 'active'))"
+if old in rs and new not in rs:
+    rules.write_text(rs.replace(old, new, 1), encoding="utf-8")
+    print("Allowed safe community leave counter update")
