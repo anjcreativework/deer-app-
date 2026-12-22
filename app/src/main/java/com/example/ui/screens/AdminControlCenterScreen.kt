@@ -482,8 +482,10 @@ fun AdminControlCenterScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(m.title, style = MaterialTheme.typography.titleSmall)
                                 Text("@${m.sellerHandle} · ${m.category}", style = MaterialTheme.typography.bodySmall)
+                                val available = (m.stockQuantity - m.soldCount - m.reservedCount).coerceAtLeast(0L)
+                                Text("Quantity: ${m.stockQuantity} · Sold: ${m.soldCount} · Reserved: ${m.reservedCount} · Available: ${available}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(formatPrice(m.priceCents), color = MaterialTheme.colorScheme.primary)
+                            Text(formatPrice(m.priceCents, m.currencyCode), color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
