@@ -1157,3 +1157,24 @@ s = s.replace("platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, web, 
               "platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv)")
 p.write_text(s, encoding="utf-8")
 print("Ensured all DEER profile routes pass TikTok and Pinterest fields.")
+
+
+def ensure_import(path, anchor, imported):
+    p = Path(path)
+    s = p.read_text(encoding="utf-8")
+    if imported not in s:
+        if anchor not in s:
+            raise SystemExit("Missing import anchor: " + anchor)
+        s = s.replace(anchor, anchor + "\\n" + imported, 1)
+        p.write_text(s, encoding="utf-8")
+        print("Added import:", imported)
+
+ensure_import("app/src/main/java/com/example/ui/screens/SocialFeedScreen.kt",
+              "import androidx.compose.ui.Alignment",
+              "import androidx.compose.ui.graphics.Color")
+ensure_import("app/src/main/java/com/example/ui/DeerApp.kt",
+              "import androidx.compose.ui.platform.testTag",
+              "import androidx.compose.ui.text.style.TextOverflow")
+ensure_import("app/src/main/java/com/example/ui/DeerApp.kt",
+              "import androidx.compose.ui.unit.dp",
+              "import androidx.compose.ui.unit.sp")
