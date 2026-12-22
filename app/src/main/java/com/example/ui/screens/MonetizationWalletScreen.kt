@@ -112,6 +112,7 @@ fun MonetizationWalletScreen(
     transactions: List<CoinTransaction>,
     referrals: List<ReferralRecord>,
     surveys: List<SurveyTask>,
+    mySurveyClaims: List<com.example.data.SurveyClaim> = emptyList(),
     subscriptions: List<FanSubscription>,
     giftsReceived: List<GiftTransaction>,
     payouts: List<PayoutRequest>,
@@ -496,15 +497,24 @@ fun MonetizationWalletScreen(
                         }
                     } else {
                         items(surveys, key = { it.id }) { task ->
-                            GlassCard(modifier = Modifier.fillMaxWidth(), onClick = { activeSurvey = task }) {
+                            val existingClaim = mySurveyClaims.firstOrNull { it.surveyId == task.id }
+                            val alreadySubmitted = existingClaim != null
+                            GlassCard(modifier = Modifier.fillMaxWidth(), onClick = { if (!alreadySubmitted) activeSurvey = task }) {
                                 Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(task.title, style = MaterialTheme.typography.titleMedium)
                                         Text(task.description.ifBlank { task.question }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                                        if (alreadySubmitted) Text(
+                                            if (existingClaim?.status == "approved") "Completed · Reward approved"
+                                            else if (existingClaim?.status == "rejected") "Rejected · Contact support"
+                                            else "Submitted · Awaiting admin review",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
                                     }
-                                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp)) {
-                                        Text("+${formatCoins(task.rewardCoins)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                    Surface(color = if (alreadySubmitted) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp)) {
+                                        Text(if (alreadySubmitted) "Locked" else "+${formatCoins(task.rewardCoins)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                                     }
                                 }
                             }
@@ -681,7 +691,7 @@ fun MonetizationWalletScreen(
         }
     }
 
-    activeSurvey?.let { task ->
+    activeSurvey?.takeIf { task -> mySurveyClaims.none { it.surveyId == task.id } }?.let { task ->
         val surveyOptions = remember(task.id, task.options) {
             task.options.map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("Yes", "No") }
         }
