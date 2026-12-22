@@ -178,7 +178,11 @@ fun CommunitiesScreen(
                                     Text(selected.description.ifBlank { "Add a description to tell people about this " + selected.type + "." })
                                 Text(selected.type.uppercase() + " · " + selected.privacy.uppercase() + " · " +
                                     (if (selected.type == "page") selected.followerCount.toString() + " followers" else selected.memberCount.toString() + " members"))
-                                if (selected.ownerId == currentUser.userId) Text("You are the owner. You can edit this community.", color = MaterialTheme.colorScheme.primary)
+                                Text("Custom URL: @${selected.slug.ifBlank { selected.id.take(8) }}", color = MaterialTheme.colorScheme.secondary)
+                                if (selected.ownerId == currentUser.userId) {
+                                    Text("You are the owner. You can edit this community.", color = MaterialTheme.colorScheme.primary)
+                                    TextButton(onClick = { adminHandle = ""; showAddAdmin = true }) { Text("Add Group / Page admin") }
+                                }
                                 when {
                                     membership?.status == "pending" -> Text("Join request pending approval.", color = MaterialTheme.colorScheme.secondary)
                                     membership?.status == "active" && membership.role == "owner" -> Text("Owner access enabled.", color = MaterialTheme.colorScheme.primary)
@@ -194,13 +198,16 @@ fun CommunitiesScreen(
                             }
                         }
                     }
-                    if (selected.privacy == "public" && membership?.status == "active") {
+                    if (membership?.status == "active") {
                         item {
                             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(postText, { postText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Write a post to " + selected.name) })
-                                    Button(onClick = { if (postText.isNotBlank()) { onCreatePost(selected, postText.trim()); postText = "" } },
-                                        enabled = postText.isNotBlank(), modifier = Modifier.align(Alignment.End)) { Text("Publish") }
+                                    OutlinedTextField(postText, { postText = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (selected.type == "page") "Write as " + selected.name else "Write to " + selected.name) })
+                                    TextButton(onClick = { postImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                                        Text(if (postImages.isEmpty()) "Add photos" else "${postImages.size} photo(s) selected")
+                                    }
+                                    Button(onClick = { if (postText.isNotBlank() || postImages.isNotEmpty()) { onCreatePost(selected, postText.trim(), postImages); postText = ""; postImages = emptyList() } },
+                                        enabled = postText.isNotBlank() || postImages.isNotEmpty(), modifier = Modifier.align(Alignment.End)) { Text("Publish") }
                                 }
                             }
                         }
@@ -210,7 +217,10 @@ fun CommunitiesScreen(
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(post.authorName, style = MaterialTheme.typography.titleSmall)
                                     if (post.text.isNotBlank()) Text(post.text)
-                                    if (post.photoUris.isNotEmpty()) Text(post.photoUris.size.toString() + " photo attachment(s)", color = MaterialTheme.colorScheme.secondary)
+                                    post.photoUris.forEach { imageUrl ->
+                                        AsyncImage(model = imageUrl, contentDescription = "Community post image", contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(12.dp)))
+                                    }
                                 }
                             }
                         }
