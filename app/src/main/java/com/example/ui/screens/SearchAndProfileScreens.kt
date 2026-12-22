@@ -256,8 +256,7 @@ fun SearchDiscoverScreen(
                                 modifier = Modifier.fillMaxSize()
                             )
                             Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
+                                modifier = Modifier                                    .fillMaxSize()
                                     .background(
                                         Brush.verticalGradient(listOf(Color.Transparent, DeerObsidian.copy(alpha = 0.88f)))
                                     )
@@ -496,8 +495,7 @@ fun ProfileScreen(
                                 color = DeerCyan,
                                 shape = RoundedCornerShape(50)
                             ) {
-                                Text("＋", color = Color.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), fontWeight = FontWeight.Bold)
-                            }
+                                Text("＋", color = Color.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), fontWeight = FontWeight.Bold)                            }
                         }
                     }
                     if (isSelf) {
@@ -546,30 +544,26 @@ fun ProfileScreen(
                     profile.shopUrl.takeIf { it.isNotBlank() }?.let { Triple(-1, "shop", it) }
                 )
                 if (links.isNotEmpty()) {
+                    // Keep the social links in their existing profile position.
+                    // One shared monochrome style is used for every supported platform,
+                    // including links added to this list in future updates.
                     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         links.forEach { (iconRes, kind, value) ->
-                            val brandColor = when (kind) {
-                                "facebook" -> Color(0xFF1877F2)
-                                "instagram" -> Color(0xFFE1306C)
-                                "tiktok" -> Color(0xFF111111)
-                                "pinterest" -> Color(0xFFE60023)
-                                "whatsapp" -> Color(0xFF25D366)
-                                "spotify" -> Color(0xFF1DB954)
-                                "shop" -> Color(0xFF6C3CEB)
-                                "linkedin" -> Color(0xFF0A66C2)
-                                "website" -> Color(0xFF334155)
-                                else -> MaterialTheme.colorScheme.primary
-                            }
-                            Surface(color = brandColor, shape = CircleShape,
-                                modifier = Modifier.size(36.dp).clickable { openProfileLink(value, kind) }) {
+                            Surface(
+                                color = Color(0xFF1C1C1E),
+                                shape = CircleShape,
+                                border = BorderStroke(1.dp, Color(0xFF303036)),
+                                modifier = Modifier.size(36.dp).clickable { openProfileLink(value, kind) }
+                            ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     when {
                                         iconRes > 0 -> Image(
                                             painter = painterResource(iconRes),
                                             contentDescription = kind,
+                                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White),
                                             modifier = Modifier.size(18.dp)
                                         )
-                                        kind == "shop" -> Icon(Icons.Filled.Storefront, contentDescription = "Creator shop", tint = Color.White, modifier = Modifier.size(23.dp))
+                                        kind == "shop" -> Icon(Icons.Filled.Storefront, contentDescription = "Creator shop", tint = Color.White, modifier = Modifier.size(18.dp))
                                         kind == "linkedin" -> Text("in", color = Color.White, fontWeight = FontWeight.Bold)
                                         else -> Text("↗", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                     }
@@ -647,8 +641,7 @@ fun ProfileScreen(
                                 Icon(Icons.Filled.LiveTv, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                                 Text("LIVE", style = MaterialTheme.typography.labelLarge)
                             }
-                        }
-                    }
+                        }                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GlassCard(onClick = onOpenMarketplace, modifier = Modifier.weight(1f)) {
                             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
