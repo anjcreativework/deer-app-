@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
@@ -63,7 +64,8 @@ fun CommunitiesScreen(
     onLeave: (CommunitySpace) -> Unit,
     onUpdate: (CommunitySpace, String, String, String, String) -> Unit,
     onUploadImage: (CommunitySpace, android.net.Uri, Boolean) -> Unit,
-    onCreatePost: (CommunitySpace, String) -> Unit
+    onCreatePost: (CommunitySpace, String, List<Uri>) -> Unit,
+    onAddAdmin: (CommunitySpace, String) -> Unit = { _, _ -> }
 ) {
     BackHandler { onBack() }
     var selectedId by remember { mutableStateOf<String?>(null) }
@@ -75,6 +77,9 @@ fun CommunitiesScreen(
     var type by remember { mutableStateOf("group") }
     var privacy by remember { mutableStateOf("public") }
     var postText by remember { mutableStateOf("") }
+    var postImages by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var showAddAdmin by remember { mutableStateOf(false) }
+    var adminHandle by remember { mutableStateOf("") }
     var creating by remember { mutableStateOf(false) }
     var createError by remember { mutableStateOf<String?>(null) }
     val selected = communities.firstOrNull { it.id == selectedId }
