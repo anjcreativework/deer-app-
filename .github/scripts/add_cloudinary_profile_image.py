@@ -1,5 +1,16 @@
 from pathlib import Path
 root = Path(".")
+
+def dedupe_imports(source):
+    seen = set()
+    output = []
+    for line in source.splitlines():
+        if line.startswith("import "):
+            if line in seen:
+                continue
+            seen.add(line)
+        output.append(line)
+    return "\n".join(output) + "\n"
 repo = root / "app/src/main/java/com/example/data/SocialRepository.kt"
 s = repo.read_text()
 s = s.replace(
@@ -56,7 +67,7 @@ method = """    suspend fun uploadProfileAvatar(imageUri: Uri): Result<String> =
 if "suspend fun uploadProfileAvatar" not in s:
     if needle not in s: raise SystemExit("Repository insertion point missing")
     s = s.replace(needle, method + needle, 1)
-repo.write_text(s)
+repo.write_text(dedupe_imports(s))
 
 vm = root / "app/src/main/java/com/example/ui/DeerViewModel.kt"
 s = vm.read_text()
@@ -74,7 +85,7 @@ method = """    fun uploadProfileAvatar(uri: Uri) {
 if "fun uploadProfileAvatar(uri: Uri)" not in s:
     if needle not in s: raise SystemExit("ViewModel insertion point missing")
     s = s.replace(needle, method + needle, 1)
-vm.write_text(s)
+vm.write_text(dedupe_imports(s))
 
 screen = root / "app/src/main/java/com/example/ui/screens/SearchAndProfileScreens.kt"
 s = screen.read_text()
@@ -88,15 +99,17 @@ s = s.replace(
     "    onSignOut: () -> Unit,\n    onUploadProfileImage: (Uri) -> Unit = {}\n) {",
     1
 )
-s = s.replace(
-    "    var showEditDialog by remember { mutableStateOf(false) }\n",
-    """    var showEditDialog by remember { mutableStateOf(false) }
+if "val avatarPicker =" not in s:
+    s = s.replace(
+        "    var showEditDialog by remember { mutableStateOf(false) }\n",
+        """    var showEditDialog by remember { mutableStateOf(false) }
     val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) onUploadProfileImage(uri)
     }
 """,
-    1
-)
+        1
+    )
+
 old = """                NeonAvatar(profile.displayName, profile.accentPreset, size = 82.dp)
                 Text(profile.displayName,"""
 new = """                Box(contentAlignment = Alignment.BottomEnd) {
@@ -133,7 +146,7 @@ new = """                Box(contentAlignment = Alignment.BottomEnd) {
 if "val avatarPicker =" not in s:
     if old not in s: raise SystemExit("Avatar UI insertion point missing")
     s = s.replace(old, new, 1)
-screen.write_text(s)
+screen.write_text(dedupe_imports(s))
 
 app = root / "app/src/main/java/com/example/ui/DeerApp.kt"
 s = app.read_text()
@@ -144,7 +157,7 @@ new = """                                onSignOut = { performSignOut(credential
                             )"""
 # Wire callback on both ProfileScreen instances (creator route and main Profile tab).
 s = s.replace(old, new)
-app.write_text(s)
+app.write_text(dedupe_imports(s))
 
 # Ensure the main profile screen visibly exposes the already-wired avatar picker.
 screen_path = root / "app/src/main/java/com/example/ui/screens/SearchAndProfileScreens.kt"
@@ -284,10 +297,12 @@ if "onUploadProfileCover" not in screen_s:
 
 # Ensure callbacks are attached to both the creator-profile route and the main Profile tab.
 app_s = app.read_text()
-app_s = app_s.replace(
-    'onUploadProfileImage = { vm.uploadProfileAvatar(it) }',
-    'onUploadProfileImage = { vm.uploadProfileAvatar(it) },\n                                onUploadProfileCover = { vm.uploadProfileCover(it) }'
-)
+if "onUploadProfileCover = { vm.uploadProfileCover(it) }" not in app_s:
+    app_s = app_s.replace(
+        'onUploadProfileImage = { vm.uploadProfileAvatar(it) }',
+        'onUploadProfileImage = { vm.uploadProfileAvatar(it) },\n                                onUploadProfileCover = { vm.uploadProfileCover(it) }'
+    )
+
 main_call = '''                                onSignOut = { performSignOut(credentialManager, scope) }
                             )
 '''
@@ -297,4 +312,4 @@ if main_call in app_s:
                                 onUploadProfileCover = { vm.uploadProfileCover(it) }
                             )
 ''')
-app.write_text(app_s)
+app.write_text(dedupe_imports(app_s))
