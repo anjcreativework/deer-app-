@@ -26,6 +26,7 @@ data class UserProfile(
     val socialPinterest: String = "",
     val socialWebsite: String = "",
     val socialWhatsapp: String = "",
+    val socialSpotify: String = "",
     val shopUrl: String = "",
     val creatorBadge: Boolean = false,
     val businessProfile: Boolean = false,
@@ -55,6 +56,9 @@ data class CommunitySpace(
     val type: String = "group",
     val privacy: String = "public",
     val category: String = "Community",
+    val slug: String = "",
+    val monetizationEnabled: Boolean = false,
+    val monetizationStatus: String = "not_eligible",
     val avatarUrl: String = "",
     val coverImageUrl: String = "",
     val memberCount: Long = 0L,
@@ -194,6 +198,9 @@ data class MarketplaceItem(
     val contactNumber: String = "",
     val status: String = "active",
     val ordersCount: Long = 0L,
+    val stockQuantity: Long = 1L,
+    val soldCount: Long = 0L,
+    val reservedCount: Long = 0L,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
