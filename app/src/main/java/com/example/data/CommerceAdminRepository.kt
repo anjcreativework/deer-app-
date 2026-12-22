@@ -115,6 +115,7 @@ class CommerceAdminRepository(private val db: FirebaseFirestore) {
             transaction.update(itemRef, mapOf(
                 "reservedCount" to reserved - 1L,
                 "soldCount" to sold + 1L,
+                "lastFulfilledOrderId" to order.id,
                 "updatedAt" to FieldValue.serverTimestamp()
             ))
         }.await()
@@ -323,6 +324,7 @@ class CommerceAdminRepository(private val db: FirebaseFirestore) {
                 "stockQuantity" to stockQuantity,
                 "soldCount" to 0L,
                 "reservedCount" to 0L,
+                "lastFulfilledOrderId" to "",
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
