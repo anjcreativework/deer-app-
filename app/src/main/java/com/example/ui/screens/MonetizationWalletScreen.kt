@@ -100,7 +100,7 @@ import kotlinx.coroutines.launch
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.rewarded.RewardedAd
-import com.google.android.gms.ads.rewarded.RewardedAdServerSideVerificationOptions
+import com.google.android.gms.ads.rewarded.ServerSideVerificationOptions
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 
 @Composable
@@ -125,7 +125,8 @@ fun MonetizationWalletScreen(
     onClaimDailyBonus: () -> Unit,
     onRedeemReferral: (String) -> Unit,
     onCompleteSurvey: (SurveyTask, String, (Boolean) -> Unit) -> Unit,
-    onPrepareRewardedAd: ((String?, String?, String?, String?) -> Unit) -> Unit,\n    onRewardedAdCompleted: () -> Unit,
+    onPrepareRewardedAd: ((String?, String?, String?, String?) -> Unit) -> Unit,
+    onRewardedAdCompleted: () -> Unit,
     onSendGift: (UserProfile, GiftOption) -> Unit,
     onSubscribeCreator: (UserProfile, String, Double) -> Unit,
     onRequestPayout: (method: String, accountLabel: String, coins: Double) -> Unit,
@@ -309,7 +310,7 @@ fun MonetizationWalletScreen(
                                                     } else if (serverAdUnitId != BuildConfig.ADMOB_REWARDED_UNIT_ID) {
                                                         rewardedAdError = "Ad unit does not match the secure reward server configuration."
                                                     } else {
-                                                        val ssv = RewardedAdServerSideVerificationOptions.Builder()
+                                                        val ssv = ServerSideVerificationOptions.Builder()
                                                             .setUserId(userId)
                                                             .setCustomData(sessionId)
                                                             .build()
