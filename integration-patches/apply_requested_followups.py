@@ -995,3 +995,11 @@ patch_many("app/src/main/java/com/example/ui/DeerApp.kt", [
  '''onEditExtendedProfile = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv ->
                                     platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv)''', "profile creator route wiring")
 ])
+
+
+patch("app/src/main/java/com/example/ui/DeerApp.kt",
+'''onEditExtendedProfile = { h, n, b, a, cover, fb, ig, web, wa, biz, dat, priv ->
+                                    platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, web, wa, biz, dat, priv)''',
+'''onEditExtendedProfile = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv ->
+                                    platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv)''',
+"profile self route TikTok/Pinterest wiring")
