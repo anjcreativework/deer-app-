@@ -72,7 +72,41 @@ async function verifyAdmobSSV(url,env){
 }
 async function audit(env,uid,action,type,eid,details={}){await env.DB.prepare("INSERT INTO survey_audit_log(audit_id,actor_uid,action,entity_type,entity_id,created_at,details_json) VALUES(?,?,?,?,?,?,?)").bind(id(),uid,action,type,eid,Date.now(),JSON.stringify(details)).run();}
 export default {async fetch(req,env){const u=new URL(req.url),p=u.pathname;if(req.method==="OPTIONS")return new Response(null,{headers:CORS});
-if(p==="/health"&&req.method==="GET"){let sec=false,db=false;try{const sa=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON||"null");sec=sa?.project_id==="deer-android-new"&&!!sa?.private_key}catch{}try{await env.DB.prepare("SELECT uid FROM survey_admins LIMIT 1").first();db=true}catch{}return j({service:"DEER Survey Network API",status:sec&&db?"ready":"configuration-error",firebaseSecretConfigured:sec,databaseConfigured:db,adminApiEnabled:true,rewardClaimsEnabled:false,surveyCompletionsEnabled:false,cashPayoutsEnabled:false});}
+
+// Public delivery for product and community images. Uploads remain authenticated.
+if(p.startsWith("/media/")&&req.method==="GET"){
+ if(!env.MEDIA)return j({error:"MEDIA_STORAGE_NOT_CONFIGURED"},503);
+ let key;try{key=decodeURIComponent(p.slice("/media/".length))}catch{return j({error:"INVALID_MEDIA_KEY"},400)}
+ if(!key||key.includes("..")||key.includes("\\\\")||!(key.startsWith("marketplace/")||key.startsWith("communities/")))return j({error:"INVALID_MEDIA_KEY"},400);
+ const object=await env.MEDIA.get(key);
+ if(!object)return j({error:"MEDIA_NOT_FOUND"},404);
+ const headers=new Headers(CORS);object.writeHttpMetadata(headers);headers.set("ETag",object.httpEtag);
+ headers.set("Cache-Control","public, max-age=31536000, immutable");headers.set("X-Content-Type-Options","nosniff");
+ return new Response(object.body,{status:200,headers});
+}
+if(p==="/v1/media/upload"&&req.method==="POST"){
+ const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);
+ if(!env.MEDIA)return j({error:"MEDIA_STORAGE_NOT_CONFIGURED"},503);
+ const scope=u.searchParams.get("scope"),prefixes={"marketplace":"marketplace","community-cover":"communities","community-avatar":"communities"};
+ if(!Object.prototype.hasOwnProperty.call(prefixes,scope))return j({error:"INVALID_UPLOAD_SCOPE"},400);
+ const mime=(req.headers.get("Content-Type")||"").split(";")[0].trim().toLowerCase();
+ const extensions={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+ if(!Object.prototype.hasOwnProperty.call(extensions,mime))return j({error:"UNSUPPORTED_IMAGE_TYPE"},415);
+ const length=Number(req.headers.get("Content-Length")||0);
+ if(length>8*1024*1024)return j({error:"IMAGE_TOO_LARGE",maxBytes:8388608},413);
+ const bytes=await req.arrayBuffer();
+ if(bytes.byteLength===0||bytes.byteLength>8*1024*1024)return j({error:"INVALID_IMAGE_SIZE",maxBytes:8388608},413);
+ const folder=scope==="marketplace"?"marketplace":scope==="community-cover"?"covers":"avatars";
+ const key=scope==="marketplace"
+  ? "marketplace/"+user.localId+"/"+id()+"."+extensions[mime]
+  : "communities/"+user.localId+"/"+folder+"/"+id()+"."+extensions[mime];
+ try{
+  await env.MEDIA.put(key,bytes,{httpMetadata:{contentType:mime,cacheControl:"public, max-age=31536000, immutable"},customMetadata:{ownerUid:user.localId,scope}});
+ }catch(error){console.error("R2_MEDIA_UPLOAD_FAILED",String(error));return j({error:"MEDIA_UPLOAD_FAILED",message:"Could not save the image. Please try again."},503);}
+ const imageUrl=u.origin+"/media/"+key.split("/").map(encodeURIComponent).join("/");
+ return j({ok:true,key,url:imageUrl,contentType:mime,size:bytes.byteLength},201);
+}
+if(p==="/health"&&req.method==="GET"){let sec=false,db=false;try{const sa=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON||"null");sec=sa?.project_id==="deer-android-new"&&!!sa?.private_key}catch{}try{await env.DB.prepare("SELECT uid FROM survey_admins LIMIT 1").first();db=true}catch{}return j({service:"DEER Survey Network API",status:sec&&db?"ready":"configuration-error",firebaseSecretConfigured:sec,databaseConfigured:db,mediaStorageConfigured:!!env.MEDIA,adminApiEnabled:true,rewardClaimsEnabled:false,surveyCompletionsEnabled:false,cashPayoutsEnabled:false});}
 if(p==="/v1/admin/me"&&req.method==="GET"){try{const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);const a=await admin(env,user);if(!a)return j({error:"ADMIN_ACCESS_DENIED"},403);return j({uid:user.localId,role:a.role,status:a.status,permissions:a.role==="owner"?["clients:*","surveys:*","responses:read","payouts:*","admins:*","analytics:read"]:a.role==="admin"?["clients:manage","surveys:manage","responses:read","analytics:read"]:a.role==="reviewer"?["surveys:review","responses:read"]:["payouts:review"]});}catch{return j({error:"ADMIN_AUTH_UNAVAILABLE"},503)}}
 if(p.startsWith("/v1/admin/")){const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);const a=await admin(env,user);if(!a)return j({error:"ADMIN_ACCESS_DENIED"},403);const owner=a.role==="owner",manager=owner||a.role==="admin",reviewer=manager||a.role==="reviewer",finance=owner||a.role==="finance";
 if(p==="/v1/admin/overview"&&req.method==="GET"){if(!reviewer)return j({error:"FORBIDDEN"},403);const q=async(sql)=>((await env.DB.prepare(sql).first())?.n||0);return j({clients:await q("SELECT COUNT(*) n FROM survey_clients"),pendingClients:await q("SELECT COUNT(*) n FROM survey_clients WHERE status='pending'"),surveys:await q("SELECT COUNT(*) n FROM surveys"),pendingSurveys:await q("SELECT COUNT(*) n FROM surveys WHERE status='pending_review'"),responses:await q("SELECT COUNT(*) n FROM survey_responses"),verifiedResponses:await q("SELECT COUNT(*) n FROM survey_responses WHERE status='verified'"),pendingPayouts:await q("SELECT COUNT(*) n FROM survey_payout_requests WHERE status='pending'")});}
