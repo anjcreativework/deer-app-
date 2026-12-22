@@ -156,8 +156,8 @@ s = s.replace(
 print("Requested marketplace, monetization label and splash background changes applied.")
 
 
-// Enforce a 30-minute rewarded-ad cooldown in the client UI. The Cloudflare
-// Worker remains authoritative; this local timer only mirrors verified credits.
+# Enforce a 30-minute rewarded-ad cooldown in the client UI. The Cloudflare
+# Worker remains authoritative; this local timer only mirrors verified credits.
 wallet = "app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt"
 s = (root / wallet).read_text()
 def patch_rewarded(old_text, new_text, label):
