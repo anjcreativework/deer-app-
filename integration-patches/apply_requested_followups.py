@@ -1402,3 +1402,13 @@ new = """      allow update: if request.auth != null &&
 if old in rs:
     rules.write_text(rs.replace(old, new, 1), encoding="utf-8")
     print("Enabled owner approval/rejection of private group join requests")
+
+
+rules = Path("firestore.rules")
+rs = rules.read_text(encoding="utf-8")
+old = """        request.resource.data.rewardCoins >= 0;"""
+new = """        request.resource.data.rewardCoins >= 0 &&
+        get(/databases/$(database)/documents/surveys/$(request.resource.data.surveyId)).data.active == true;"""
+if old in rs:
+    rules.write_text(rs.replace(old, new, 1), encoding="utf-8")
+    print("Restricted survey submissions to currently active admin-published surveys")
