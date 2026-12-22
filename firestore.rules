@@ -63,6 +63,7 @@ service cloud.firestore {
              isOptionalString(data, 'socialWebsite', 200) &&
              isOptionalString(data, 'socialWhatsapp', 60) &&
              isOptionalString(data, 'socialSpotify', 200) &&
+             isOptionalString(data, 'socialLinkedIn', 200) &&
              isOptionalString(data, 'shopUrl', 300) &&
              (!('creatorBadge' in data) || data.creatorBadge is bool) &&
              (!('businessProfile' in data) || data.businessProfile is bool) &&
@@ -344,7 +345,7 @@ service cloud.firestore {
                        incoming().keys().hasAll(['userId', 'handle', 'displayName', 'verified', 'accountStatus', 'followersCount', 'followingCount', 'likesCount', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly([
                          'userId', 'handle', 'displayName', 'bio', 'avatarUrl', 'coverImageUrl', 'coverPreset', 'accentPreset',
-                         'socialFacebook', 'socialInstagram', 'socialTikTok', 'socialPinterest', 'socialWebsite', 'socialWhatsapp', 'socialSpotify', 'shopUrl',
+                         'socialFacebook', 'socialInstagram', 'socialTikTok', 'socialPinterest', 'socialWebsite', 'socialWhatsapp', 'socialSpotify', 'socialLinkedIn', 'shopUrl',
                          'creatorBadge', 'businessProfile', 'datingEnabled', 'profilePrivacy',
                          'referralCode', 'referredBy', 'qualifyingViews', 'monetizationSuspended',
                          'verified', 'accountStatus', 'followersCount', 'followingCount', 'likesCount',
