@@ -373,17 +373,31 @@ fun AdminControlCenterScreen(
                     var promotionPlatform by remember { mutableStateOf("Website") }
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Create Survey Task (${surveys.size} active)", style = MaterialTheme.typography.titleMedium)
-                            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(value = q, onValueChange = { q = it }, label = { Text("Question") }, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(value = opts, onValueChange = { opts = it }, label = { Text("Options (comma separated)") }, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(value = reward, onValueChange = { reward = it }, label = { Text("Reward coins") }, modifier = Modifier.fillMaxWidth())
-                            Button(onClick = {
-                                if (title.isNotBlank() && q.isNotBlank()) {
-                                    onCreateSurvey(title, q, q, opts, reward.toDoubleOrNull() ?: 5.0)
-                                    title = ""; q = ""
+                            Text("Create Survey / Promotion (${surveys.size} active)", style = MaterialTheme.typography.titleMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = taskType == "poll", onClick = { taskType = "poll" }, label = { Text("Poll") })
+                                FilterChip(selected = taskType == "promotion", onClick = { taskType = "promotion" }, label = { Text("App / Website Promotion") })
+                            }
+                            OutlinedTextField(value = title, onValueChange = { title = it.take(80) }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = q, onValueChange = { q = it.take(240) }, label = { Text(if (taskType == "poll") "Poll question" else "Promotion description") }, modifier = Modifier.fillMaxWidth())
+                            if (taskType == "poll") {
+                                OutlinedTextField(value = opts, onValueChange = { opts = it }, label = { Text("Poll options (comma separated, 2–6)") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = reward, onValueChange = { reward = it.filter { ch -> ch.isDigit() || ch == '.' }.take(6) }, label = { Text("Reward coins (admin review required)") }, modifier = Modifier.fillMaxWidth())
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("Website", "Android App", "iOS App").forEach { platform ->
+                                        FilterChip(selected = promotionPlatform == platform, onClick = { promotionPlatform = platform }, label = { Text(platform) })
+                                    }
                                 }
-                            }, modifier = Modifier.fillMaxWidth()) { Text("Publish Survey") }
+                                OutlinedTextField(value = promotionUrl, onValueChange = { promotionUrl = it.take(500) }, label = { Text("HTTPS promotion URL") }, modifier = Modifier.fillMaxWidth())
+                                Text("Promotions open the supplied link. Do not promise coins for visits or installs without a verified tracking provider.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Button(onClick = {
+                                if (title.isNotBlank() && q.isNotBlank() && (taskType == "poll" || promotionUrl.startsWith("https://", true))) {
+                                    onCreateSurvey(title, q, q, opts, reward.toDoubleOrNull() ?: 5.0, taskType, promotionUrl, promotionPlatform)
+                                    title = ""; q = ""; promotionUrl = ""
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text(if (taskType == "poll") "Publish Poll" else "Publish Promotion") }
                         }
                     }
                 }
