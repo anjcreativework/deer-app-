@@ -533,3 +533,35 @@ patch_many("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt
                                         Text("Coming soon")
                                     }""", "disable unverified rewarded ad claim")
 ])
+
+
+# Keep Profile as the final item in the bottom navigation.
+patch_many("app/src/main/java/com/example/ui/DeerApp.kt", [
+("""                        DeerTab.entries.forEach { tab ->
+                            val selected = currentTab == tab
+                            NavigationBarItem(""",
+ """                        DeerTab.entries.filter { it != DeerTab.PROFILE }.forEach { tab ->
+                            val selected = currentTab == tab
+                            NavigationBarItem(""", "render profile after posts and marketplace"),
+("""                        NavigationBarItem(
+                            selected = subRoute == SubRoute.Marketplace,
+                            onClick = { currentTab = DeerTab.FEED; subRoute = SubRoute.Marketplace },
+                            icon = { Icon(Icons.Filled.Storefront, contentDescription = "Marketplace") },
+                            label = { Text("Market", style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }""",
+ """                        NavigationBarItem(
+                            selected = subRoute == SubRoute.Marketplace,
+                            onClick = { currentTab = DeerTab.FEED; subRoute = SubRoute.Marketplace },
+                            icon = { Icon(Icons.Filled.Storefront, contentDescription = "Marketplace") },
+                            label = { Text("Market", style = MaterialTheme.typography.labelSmall) }
+                        )
+                        NavigationBarItem(
+                            selected = currentTab == DeerTab.PROFILE && subRoute == SubRoute.None,
+                            onClick = { currentTab = DeerTab.PROFILE; subRoute = SubRoute.None },
+                            icon = { Icon(Icons.Filled.Person, contentDescription = "Profile") },
+                            label = { Text("Profile", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.testTag("nav_profile")
+                        )
+                    }""", "place profile last in bottom navigation")
+])
