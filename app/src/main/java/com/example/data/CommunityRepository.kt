@@ -35,19 +35,26 @@ class CommunityRepository(private val db: FirebaseFirestore) {
         val memberRef = db.collection("community_memberships").document(ref.id + "_" + userId)
         val now = FieldValue.serverTimestamp()
         val batch = db.batch()
-        batch.set(ref, mapOf(
+        // Create the community first so the owner-membership rule can verify it
+        // as an existing owned document. If membership creation fails, roll back
+        // the new community to avoid leaving an unusable orphan page/group.
+        ref.set(mapOf(
             "ownerId" to userId, "ownerHandle" to profile.handle, "name" to cleanName,
             "description" to description.trim().take(1000), "type" to type, "privacy" to actualPrivacy,
             "category" to category.trim().take(40), "avatarUrl" to "", "coverImageUrl" to "",
             "memberCount" to if (type == "group") 1L else 0L,
             "followerCount" to if (type == "page") 1L else 0L,
             "status" to "active", "createdAt" to now, "updatedAt" to now
-        ))
-        batch.set(memberRef, mapOf(
-            "communityId" to ref.id, "userId" to userId, "role" to "owner",
-            "status" to "active", "createdAt" to now
-        ))
-        batch.commit().await()
+        )).await()
+        try {
+            memberRef.set(mapOf(
+                "communityId" to ref.id, "userId" to userId, "role" to "owner",
+                "status" to "active", "createdAt" to now
+            )).await()
+        } catch (membershipError: Exception) {
+            runCatching { ref.delete().await() }
+            throw membershipError
+        }
         Result.success(ref.id)
     } catch (e: Exception) { Result.failure(e) }
 
