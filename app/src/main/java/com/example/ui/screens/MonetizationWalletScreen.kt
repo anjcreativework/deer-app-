@@ -124,7 +124,7 @@ fun MonetizationWalletScreen(
     onEnsureReferralCode: ((String) -> Unit) -> Unit,
     onClaimDailyBonus: () -> Unit,
     onRedeemReferral: (String) -> Unit,
-    onCompleteSurvey: (SurveyTask, String, (Boolean) -> Unit) -> Unit,
+    onCompleteSurvey: (SurveyTask, String, (Boolean, String?) -> Unit) -> Unit,
     onPrepareRewardedAd: ((String?, String?, String?, String?) -> Unit) -> Unit,
     onRewardedAdCompleted: () -> Unit,
     onSendGift: (UserProfile, GiftOption) -> Unit,
@@ -673,6 +673,7 @@ fun MonetizationWalletScreen(
         }
         var selectedOption by remember(task.id) { mutableStateOf(surveyOptions.first()) }
         var submittingSurvey by remember(task.id) { mutableStateOf(false) }
+        var surveySubmitError by remember(task.id) { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { if (!submittingSurvey) activeSurvey = null }) {
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(24.dp)) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -680,6 +681,9 @@ fun MonetizationWalletScreen(
                     Text(task.question, style = MaterialTheme.typography.bodyMedium)
                     surveyOptions.forEach { opt ->
                         FilterChip(selected = selectedOption == opt, onClick = { selectedOption = opt }, label = { Text(opt) }, modifier = Modifier.fillMaxWidth())
+                    }
+                    if (!surveySubmitError.isNullOrBlank()) {
+                        Text(surveySubmitError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         OutlinedButton(onClick = { activeSurvey = null }, enabled = !submittingSurvey) { Text("Cancel") }
