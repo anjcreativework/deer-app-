@@ -199,10 +199,12 @@ class DeerPlatformViewModel(
         hashtagsRaw: String,
         taggedRaw: String,
         visibility: String,
-        onDone: () -> Unit = {}
+        onDone: () -> Unit = {},
+        communityId: String = "",
+        communityName: String = ""
     ) {
         viewModelScope.launch {
-            postsRepo.createPost(author, text, photoUris, posterPreset, hashtagsRaw, taggedRaw, visibility)
+            postsRepo.createPost(author, text, photoUris, posterPreset, hashtagsRaw, taggedRaw, visibility, communityId, communityName)
                 .onSuccess {
                     emitToast("Post published!")
                     onDone()

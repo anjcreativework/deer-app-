@@ -62,6 +62,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
 import com.example.data.CommerceAdminRepository
+import com.example.data.CommunityRepository
 import com.example.data.MonetizationRepository
 import com.example.data.SocialPostsRepository
 import com.example.data.SocialRepository
@@ -74,6 +75,7 @@ import com.example.ui.components.ReportDialog
 import com.example.ui.screens.AdminControlCenterScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CreatorToolsScreen
+import com.example.ui.screens.CommunitiesScreen
 import com.example.ui.screens.DatingScreen
 import com.example.ui.screens.FeedScreen
 import com.example.ui.screens.LiveHubScreen
@@ -112,6 +114,7 @@ private sealed interface SubRoute {
     data object CreatorTools : SubRoute
     data object Marketplace : SubRoute
     data object SocialFeed : SubRoute
+    data object Communities : SubRoute
     data object Monetization : SubRoute
     data object SurveyNetwork : SubRoute
     data object Dating : SubRoute
@@ -157,7 +160,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
                 val db = FirebaseFirestore.getInstance(app.getString(R.string.firestore_database_id))
-                DeerViewModel(SocialRepository(db), CommerceAdminRepository(db), user.uid)
+                DeerViewModel(SocialRepository(db), CommerceAdminRepository(db), CommunityRepository(db), user.uid)
             }
         }
     )
@@ -185,6 +188,8 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
     val feedVideos by vm.feedVideos.collectAsStateWithLifecycle()
     val myVideos by vm.myVideos.collectAsStateWithLifecycle()
     val activeProfiles by vm.activeProfiles.collectAsStateWithLifecycle()
+    val communities by vm.communities.collectAsStateWithLifecycle()
+    val myCommunityMemberships by vm.myCommunityMemberships.collectAsStateWithLifecycle()
     val followingIds by vm.followingIds.collectAsStateWithLifecycle()
     val likedIds by vm.likedVideoIds.collectAsStateWithLifecycle()
     val bookmarkedIds by vm.bookmarkedVideoIds.collectAsStateWithLifecycle()
@@ -415,6 +420,25 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 pendingReport = PendingReport("listing", it.id, null, it.title)
                             }
                         )
+                        SubRoute.Communities -> CommunitiesScreen(
+                            currentUser = safeProfile,
+                            communities = communities,
+                            memberships = myCommunityMemberships,
+                            posts = posts,
+                            onBack = { subRoute = SubRoute.SocialFeed },
+                            onCreate = { name, desc, type, privacy, category ->
+                                vm.createCommunity(safeProfile, name, desc, type, privacy, category)
+                            },
+                            onJoin = { vm.joinCommunity(it) },
+                            onLeave = { vm.leaveCommunity(it) },
+                            onUpdate = { space, name, desc, category, privacy ->
+                                vm.updateCommunity(space, name, desc, category, privacy)
+                            },
+                            onCreatePost = { space, text ->
+                                platformVm.createPost(safeProfile, text, emptyList(), "", "", "", "public",
+                                    communityId = space.id, communityName = space.name)
+                            }
+                        )
                         SubRoute.SocialFeed -> SocialFeedScreen(
                             currentUser = safeProfile,
                             posts = posts,
@@ -444,6 +468,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 pendingReport = PendingReport("post", it.id, null, it.text.take(80))
                             },
                             onOpenProfile = { subRoute = SubRoute.CreatorProfile(it) },
+                            onOpenCommunities = { subRoute = SubRoute.Communities },
                             onOpenRewardedAd = { subRoute = SubRoute.Monetization }
                         )
                         SubRoute.Monetization -> MonetizationWalletScreen(
