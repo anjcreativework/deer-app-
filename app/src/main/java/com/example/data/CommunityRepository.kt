@@ -83,6 +83,27 @@ class CommunityRepository(private val db: FirebaseFirestore) {
         Result.success(Unit)
     } catch (e: Exception) { Result.failure(e) }
 
+    suspend fun requestMonetization(space: CommunitySpace): Result<Unit> = try {
+        require(uid() == space.ownerId) { "Only the Page or Group owner can request monetization." }
+        require(space.monetizationStatus != "pending_review" && !space.monetizationEnabled) { "Monetization is already enabled or awaiting review." }
+        db.collection("communities").document(space.id).update(
+            mapOf("monetizationStatus" to "pending_review", "updatedAt" to FieldValue.serverTimestamp())
+        ).await()
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
+    suspend fun adminSetMonetization(space: CommunitySpace, enabled: Boolean): Result<Unit> = try {
+        require(uid().isNotBlank()) { "Please sign in." }
+        db.collection("communities").document(space.id).update(
+            mapOf(
+                "monetizationEnabled" to enabled,
+                "monetizationStatus" to if (enabled) "approved" else "rejected",
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
     suspend fun addCommunityAdmin(space: CommunitySpace, handle: String): Result<Unit> = try {
         val ownerUid = uid()
         require(space.ownerId == ownerUid) { "Only the Page or Group owner can add admins." }
