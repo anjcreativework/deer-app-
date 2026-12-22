@@ -869,3 +869,129 @@ if "match /communities/{communityId}" not in rs:
         raise SystemExit("Could not locate firestore.rules root closing brace")
     rules.write_text(rs[:pos] + "\n" + block + rs[pos:], encoding="utf-8")
     print("Added community and survey submission Firestore rules")
+
+
+# Profile social destinations and consistent brand-colored icon buttons.
+patch("app/src/main/java/com/example/data/DeerModels.kt",
+'''    val socialInstagram: String = "",
+    val socialWebsite: String = "",''',
+'''    val socialInstagram: String = "",
+    val socialTikTok: String = "",
+    val socialPinterest: String = "",
+    val socialWebsite: String = "",''', "profile TikTok/Pinterest fields")
+
+patch("app/src/main/java/com/example/data/SocialPostsRepository.kt",
+'''        socialFacebook: String,
+        socialInstagram: String,
+        socialWebsite: String,''',
+'''        socialFacebook: String,
+        socialInstagram: String,
+        socialTikTok: String,
+        socialPinterest: String,
+        socialWebsite: String,''', "profile repository TikTok/Pinterest args")
+patch("app/src/main/java/com/example/data/SocialPostsRepository.kt",
+'''                "socialFacebook" to socialFacebook.trim().take(200),
+                "socialInstagram" to socialInstagram.trim().take(200),
+                "socialWebsite" to socialWebsite.trim().take(200),''',
+'''                "socialFacebook" to socialFacebook.trim().take(200),
+                "socialInstagram" to socialInstagram.trim().take(200),
+                "socialTikTok" to socialTikTok.trim().take(200),
+                "socialPinterest" to socialPinterest.trim().take(200),
+                "socialWebsite" to socialWebsite.trim().take(200),''', "save new social destinations")
+
+patch("app/src/main/java/com/example/ui/DeerPlatformViewModel.kt",
+'''        socialFacebook: String,
+        socialInstagram: String,
+        socialWebsite: String,''',
+'''        socialFacebook: String,
+        socialInstagram: String,
+        socialTikTok: String,
+        socialPinterest: String,
+        socialWebsite: String,''', "profile viewmodel social args")
+patch("app/src/main/java/com/example/ui/DeerPlatformViewModel.kt",
+'''                socialFacebook, socialInstagram, socialWebsite, socialWhatsapp,
+                businessProfile, datingEnabled, profilePrivacy''',
+'''                socialFacebook, socialInstagram, socialTikTok, socialPinterest, socialWebsite, socialWhatsapp,
+                businessProfile, datingEnabled, profilePrivacy''', "forward social fields")
+
+patch_many("app/src/main/java/com/example/ui/screens/SearchAndProfileScreens.kt", [
+('''        fb: String,
+        ig: String,
+        web: String,''',
+ '''        fb: String,
+        ig: String,
+        tiktok: String,
+        pinterest: String,
+        web: String,''', "profile extended callback"),
+('''    ) -> Unit = { h, n, b, a, _, _, _, _, _, _, _, _ -> onEditProfile(h, n, b, a) },''',
+ '''    ) -> Unit = { h, n, b, a, _, _, _, _, _, _, _, _, _, _ -> onEditProfile(h, n, b, a) },''', "profile callback defaults"),
+('''            "instagram" -> if (value.startsWith("http", true)) value else "https://www.instagram.com/" + value.removePrefix("@")
+            "website"''',
+ '''            "instagram" -> if (value.startsWith("http", true)) value else "https://www.instagram.com/" + value.removePrefix("@")
+            "tiktok" -> if (value.startsWith("http", true)) value else "https://www.tiktok.com/@" + value.removePrefix("@")
+            "pinterest" -> if (value.startsWith("http", true)) value else "https://www.pinterest.com/" + value.removePrefix("@")
+            "website"''', "profile TikTok/Pinterest URL resolution"),
+('''                    profile.socialInstagram.takeIf { it.isNotBlank() }?.let { Triple("IG: " + it, "instagram", it) },
+                    profile.socialWebsite.takeIf { it.isNotBlank() }?.let { Triple("Web: " + it, "website", it) },''',
+ '''                    profile.socialInstagram.takeIf { it.isNotBlank() }?.let { Triple("◎", "instagram", it) },
+                    profile.socialTikTok.takeIf { it.isNotBlank() }?.let { Triple("♪", "tiktok", it) },
+                    profile.socialPinterest.takeIf { it.isNotBlank() }?.let { Triple("P", "pinterest", it) },
+                    profile.socialWebsite.takeIf { it.isNotBlank() }?.let { Triple("↗", "website", it) },''', "profile new social icon entries"),
+('''profile.socialFacebook.takeIf { it.isNotBlank() }?.let { Triple("FB: " + it, "facebook", it) },''',
+ '''profile.socialFacebook.takeIf { it.isNotBlank() }?.let { Triple("f", "facebook", it) },''', "Facebook icon glyph"),
+('''profile.socialWhatsapp.takeIf { it.isNotBlank() }?.let { Triple("WA: " + it, "whatsapp", it) }''',
+ '''profile.socialWhatsapp.takeIf { it.isNotBlank() }?.let { Triple("◉", "whatsapp", it) }''', "WhatsApp icon glyph"),
+('''                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(links) { (label, kind, value) ->
+                            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.clickable { openProfileLink(value, kind) }) {
+                                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
+                    }''',
+ '''                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        links.forEach { (label, kind, value) ->
+                            val brandColor = when (kind) {
+                                "facebook" -> Color(0xFF1877F2)
+                                "instagram" -> Color(0xFFE1306C)
+                                "tiktok" -> Color(0xFF25F4EE)
+                                "pinterest" -> Color(0xFFE60023)
+                                "whatsapp" -> Color(0xFF25D366)
+                                else -> MaterialTheme.colorScheme.primary
+                            }
+                            Surface(color = brandColor.copy(alpha = 0.14f), shape = androidx.compose.foundation.shape.CircleShape,
+                                modifier = Modifier.size(40.dp).clickable { openProfileLink(value, kind) }) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(label, color = brandColor, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                }
+                            }
+                        }
+                    }''', "uniform clickable social icon buttons"),
+('''                OutlinedTextField(value = ig, onValueChange = { ig = it.take(150) }, label = { Text("Instagram Handle") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = web,''',
+ '''                OutlinedTextField(value = ig, onValueChange = { ig = it.take(150) }, label = { Text("Instagram URL / Handle") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = tiktok, onValueChange = { tiktok = it.take(150) }, label = { Text("TikTok URL / Handle") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = pinterest, onValueChange = { pinterest = it.take(150) }, label = { Text("Pinterest URL / Handle") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = web,''', "profile TikTok/Pinterest fields UI"),
+('''    var ig by remember { mutableStateOf(profile.socialInstagram) }
+    var web by remember { mutableStateOf(profile.socialWebsite) }''',
+ '''    var ig by remember { mutableStateOf(profile.socialInstagram) }
+    var tiktok by remember { mutableStateOf(profile.socialTikTok) }
+    var pinterest by remember { mutableStateOf(profile.socialPinterest) }
+    var web by remember { mutableStateOf(profile.socialWebsite) }''', "profile TikTok/Pinterest state"),
+('''onSave(handle, name, bio, accent, cover, fb, ig, web, wa, business, dating, privacy)''',
+ '''onSave(handle, name, bio, accent, cover, fb, ig, tiktok, pinterest, web, wa, business, dating, privacy)''', "profile save new social fields"),
+('''onSave: (String, String, String, String, String, String, String, String, String, Boolean, Boolean, String) -> Unit''',
+ '''onSave: (String, String, String, String, String, String, String, String, String, String, String, Boolean, Boolean, String) -> Unit''', "profile dialog callback signature"),
+('''onSave = { h, n, b, a, cover, fb, ig, web, wa, biz, dat, priv ->
+                onEditExtendedProfile(h, n, b, a, cover, fb, ig, web, wa, biz, dat, priv)''',
+ '''onSave = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv ->
+                onEditExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv)''', "profile dialog forward new fields")
+])
+
+patch_many("app/src/main/java/com/example/ui/DeerApp.kt", [
+('''onEditExtendedProfile = { h, n, b, a, cover, fb, ig, web, wa, biz, dat, priv ->
+                                    platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, web, wa, biz, dat, priv)''',
+ '''onEditExtendedProfile = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv ->
+                                    platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv)''', "profile creator route wiring")
+])
