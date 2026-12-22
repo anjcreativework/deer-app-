@@ -303,6 +303,7 @@ class SocialPostsRepository(private val db: FirebaseFirestore) {
         socialPinterest: String,
         socialWebsite: String,
         socialWhatsapp: String,
+        shopUrl: String,
         businessProfile: Boolean,
         datingEnabled: Boolean,
         profilePrivacy: String
@@ -321,6 +322,7 @@ class SocialPostsRepository(private val db: FirebaseFirestore) {
                 "socialPinterest" to socialPinterest.trim().take(200),
                 "socialWebsite" to socialWebsite.trim().take(200),
                 "socialWhatsapp" to socialWhatsapp.trim().take(60),
+                "shopUrl" to shopUrl.trim().take(300),
                 "businessProfile" to businessProfile,
                 "datingEnabled" to datingEnabled,
                 "profilePrivacy" to profilePrivacy,
