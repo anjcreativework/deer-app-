@@ -1178,3 +1178,14 @@ ensure_import("app/src/main/java/com/example/ui/DeerApp.kt",
 ensure_import("app/src/main/java/com/example/ui/DeerApp.kt",
               "import androidx.compose.ui.unit.dp",
               "import androidx.compose.ui.unit.sp")
+
+
+# Admin account bypasses creator eligibility/suspension gates; admin can access ad controls.
+patch("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt",
+'''                                if (profile.monetizationSuspended) {''',
+'''                                if (profile.monetizationSuspended && !isAdmin) {''',
+"admin monetization suspension bypass")
+patch("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt",
+'''                    if (adConfig.adsEnabled && adConfig.rewardedEnabled) {''',
+'''                    if (isAdmin || (adConfig.adsEnabled && adConfig.rewardedEnabled)) {''',
+"admin sees rewarded ad feature controls")
