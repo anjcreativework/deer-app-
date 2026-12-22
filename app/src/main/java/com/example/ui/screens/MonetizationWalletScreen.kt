@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -65,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.data.AdConfig
+import com.example.BuildConfig
 import com.example.data.CoinTransaction
 import com.example.data.DEFAULT_GIFT_CATALOG
 import com.example.data.FanSubscription
@@ -90,6 +95,10 @@ import com.example.data.formatCoins
 import com.example.ui.components.GlassCard
 import com.example.ui.components.MetricPill
 import kotlinx.coroutines.delay
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 
 @Composable
 fun MonetizationWalletScreen(
@@ -112,7 +121,7 @@ fun MonetizationWalletScreen(
     onEnsureReferralCode: ((String) -> Unit) -> Unit,
     onClaimDailyBonus: () -> Unit,
     onRedeemReferral: (String) -> Unit,
-    onCompleteSurvey: (SurveyTask, String) -> Unit,
+    onCompleteSurvey: (SurveyTask, String, (Boolean) -> Unit) -> Unit,
     onClaimRewardedAd: () -> Unit,
     onSendGift: (UserProfile, GiftOption) -> Unit,
     onSubscribeCreator: (UserProfile, String, Double) -> Unit,
@@ -126,6 +135,27 @@ fun MonetizationWalletScreen(
     BackHandler { onBack() }
 
     val clipboard = LocalClipboardManager.current
+    val adContext = LocalContext.current
+    var rewardedAd by remember { mutableStateOf<RewardedAd?>(null) }
+    var rewardedAdLoading by remember { mutableStateOf(false) }
+    var rewardedAdError by remember { mutableStateOf<String?>(null) }
+    fun loadRewardedAd() {
+        if (rewardedAdLoading || rewardedAd != null) return
+        rewardedAdLoading = true
+        rewardedAdError = null
+        RewardedAd.load(adContext, BuildConfig.ADMOB_REWARDED_UNIT_ID, AdRequest.Builder().build(),
+            object : RewardedAdLoadCallback() {
+                override fun onAdLoaded(ad: RewardedAd) {
+                    rewardedAd = ad
+                    rewardedAdLoading = false
+                }
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    rewardedAd = null
+                    rewardedAdLoading = false
+                    rewardedAdError = error.message
+                }
+            })
+    }
     var tab by remember { mutableIntStateOf(0) } // 0=Earn & Monetize, 1=Wallet & Payouts
     var referralCode by remember(profile.referralCode) {
         mutableStateOf(profile.referralCode.ifBlank { "DEER-${profile.userId.take(6).uppercase()}" })
@@ -141,6 +171,9 @@ fun MonetizationWalletScreen(
         mutableStateOf(allProfiles.firstOrNull { it.userId != profile.userId })
     }
 
+    LaunchedEffect(adConfig.adsEnabled, adConfig.rewardedEnabled, isAdmin) {
+        if (isAdmin || (adConfig.adsEnabled && adConfig.rewardedEnabled)) loadRewardedAd()
+    }
     LaunchedEffect(Unit) {
         onEnsureReferralCode { code -> referralCode = code }
         onLoadSecureWallet { balance, error ->
@@ -247,10 +280,27 @@ fun MonetizationWalletScreen(
                                     Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(36.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text("Rewarded Video Ad", style = MaterialTheme.typography.titleMedium)
-                                        Text("Rewarded ads are being prepared. Coins will be added only after a verified ad watch.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Watch a short video. Rewards are credited only after DEER server-side verification.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (rewardedAdError != null) Text("Ad unavailable: " + rewardedAdError, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                                     }
-                                    OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.testTag("claim_rewarded_ad_button")) {
-                                        Text("Coming soon")
+                                    OutlinedButton(
+                                        onClick = {
+                                            val activity = adContext.findActivity()
+                                            val ad = rewardedAd
+                                            if (activity != null && ad != null) {
+                                                rewardedAd = null
+                                                ad.show(activity) {
+                                                    onClaimRewardedAd()
+                                                    loadRewardedAd()
+                                                }
+                                            } else {
+                                                loadRewardedAd()
+                                            }
+                                        },
+                                        enabled = !rewardedAdLoading && rewardedAd != null,
+                                        modifier = Modifier.testTag("claim_rewarded_ad_button")
+                                    ) {
+                                        Text(if (rewardedAdLoading) "Loading…" else "Watch video")
                                     }
                                 }
                             }
@@ -537,7 +587,8 @@ fun MonetizationWalletScreen(
 
     activeSurvey?.let { task ->
         var selectedOption by remember { mutableStateOf(task.options.firstOrNull() ?: "Yes") }
-        Dialog(onDismissRequest = { activeSurvey = null }) {
+        var submittingSurvey by remember(task.id) { mutableStateOf(false) }
+        Dialog(onDismissRequest = { if (!submittingSurvey) activeSurvey = null }) {
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(24.dp)) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(task.title, style = MaterialTheme.typography.titleLarge)
@@ -546,10 +597,20 @@ fun MonetizationWalletScreen(
                         FilterChip(selected = selectedOption == opt, onClick = { selectedOption = opt }, label = { Text(opt) }, modifier = Modifier.fillMaxWidth())
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        OutlinedButton(onClick = { activeSurvey = null }) { Text("Cancel") }
+                        OutlinedButton(onClick = { activeSurvey = null }, enabled = !submittingSurvey) { Text("Cancel") }
                         Spacer(Modifier.width(8.dp))
-                        Button(onClick = { onCompleteSurvey(task, selectedOption); activeSurvey = null }) {
-                            Text("Claim +${formatCoins(task.rewardCoins)}")
+                        Button(
+                            onClick = {
+                                submittingSurvey = true
+                                onCompleteSurvey(task, selectedOption) { success ->
+                                    submittingSurvey = false
+                                    if (success) activeSurvey = null
+                                }
+                            },
+                            enabled = !submittingSurvey
+                        ) {
+                            if (submittingSurvey) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            else Text("Submit for review")
                         }
                     }
                 }
@@ -690,4 +751,11 @@ fun MonetizationWalletScreen(
             }
         }
     }
+}
+
+ 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

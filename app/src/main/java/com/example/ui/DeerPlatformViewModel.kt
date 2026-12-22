@@ -359,11 +359,17 @@ class DeerPlatformViewModel(
         }
     }
 
-    fun completeSurvey(task: SurveyTask, answer: String) {
+    fun completeSurvey(task: SurveyTask, answer: String, onResult: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
             monetizationRepo.completeSurvey(task, answer)
-                .onSuccess { emitToast("Survey submitted successfully. Reward is pending verification.") }
-                .onFailure { emitToast(friendlyError(it, "Could not complete survey")) }
+                .onSuccess {
+                    emitToast("Survey submitted. Reward is pending verification.")
+                    onResult(true)
+                }
+                .onFailure {
+                    emitToast(friendlyError(it, "Could not submit survey"))
+                    onResult(false)
+                }
         }
     }
 
@@ -371,7 +377,7 @@ class DeerPlatformViewModel(
         viewModelScope.launch {
             monetizationRepo.claimRewardedAd()
                 .onSuccess { emitToast("+1.50 coins rewarded video bonus!") }
-                .onFailure { emitToast(friendlyError(it, "Reward claim unavailable")) }
+                .onFailure { emitToast(friendlyError(it, "Ad watched. Secure reward verification is not configured yet; no coins were credited.")) }
         }
     }
 
