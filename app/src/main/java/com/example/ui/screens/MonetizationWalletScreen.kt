@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.net.Uri
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -498,13 +499,18 @@ fun MonetizationWalletScreen(
                     } else {
                         items(surveys, key = { it.id }) { task ->
                             val existingClaim = mySurveyClaims.firstOrNull { it.surveyId == task.id }
-                            val alreadySubmitted = existingClaim != null
-                            GlassCard(modifier = Modifier.fillMaxWidth(), onClick = { if (!alreadySubmitted) activeSurvey = task }) {
+                            val isPromotion = task.taskType == "promotion"
+                            val alreadySubmitted = !isPromotion && existingClaim != null
+                            GlassCard(modifier = Modifier.fillMaxWidth(), onClick = {
+                                if (isPromotion) runCatching { adContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(task.promotionUrl))) }
+                                else if (!alreadySubmitted) activeSurvey = task
+                            }) {
                                 Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(task.title, style = MaterialTheme.typography.titleMedium)
                                         Text(task.description.ifBlank { task.question }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                                        if (isPromotion) Text(task.promotionPlatform.ifBlank { "Promotion" } + " · Open link", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                         if (alreadySubmitted) Text(
                                             if (existingClaim?.status == "approved") "Completed · Reward approved"
                                             else if (existingClaim?.status == "rejected") "Rejected · Contact support"
@@ -514,7 +520,7 @@ fun MonetizationWalletScreen(
                                         )
                                     }
                                     Surface(color = if (alreadySubmitted) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp)) {
-                                        Text(if (alreadySubmitted) "Locked" else "+${formatCoins(task.rewardCoins)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                        Text(if (isPromotion) "Visit" else if (alreadySubmitted) "Locked" else "+${formatCoins(task.rewardCoins)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                                     }
                                 }
                             }
