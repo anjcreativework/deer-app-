@@ -1,8 +1,6 @@
 package com.example.data
 
 import android.net.Uri
-import com.google.firebase.storage.FirebaseStorage
-import java.util.UUID
 
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -70,11 +68,10 @@ class CommunityRepository(private val db: FirebaseFirestore) {
     suspend fun uploadCommunityImage(space: CommunitySpace, uri: Uri, isCover: Boolean): Result<Unit> = try {
         val userId = uid()
         require(space.ownerId == userId) { "Only the owner can update this Page or Group image." }
-        val suffix = if (isCover) "cover" else "avatar"
-        val imageRef = FirebaseStorage.getInstance().reference
-            .child("communities/" + userId + "/" + space.id + "_" + suffix + "_" + UUID.randomUUID().toString() + ".jpg")
-        imageRef.putFile(uri).await()
-        val downloadUrl = imageRef.downloadUrl.await().toString()
+        val downloadUrl = CloudflareMediaUploader.upload(
+            uri,
+            if (isCover) "community-cover" else "community-avatar"
+        )
         db.collection("communities").document(space.id).update(
             mapOf(
                 (if (isCover) "coverImageUrl" else "avatarUrl") to downloadUrl,
