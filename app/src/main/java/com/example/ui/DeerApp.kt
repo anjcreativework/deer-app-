@@ -202,6 +202,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
     val notifications by vm.notifications.collectAsStateWithLifecycle()
     val marketplaceItems by vm.marketplaceItems.collectAsStateWithLifecycle()
     val myOrders by vm.myOrders.collectAsStateWithLifecycle()
+    val sellerOrders by vm.sellerOrders.collectAsStateWithLifecycle()
     val platformConfig by vm.platformConfig.collectAsStateWithLifecycle()
     val adminReports by vm.adminReports.collectAsStateWithLifecycle()
     val adminProfiles by vm.adminProfiles.collectAsStateWithLifecycle()
@@ -415,6 +416,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                         SubRoute.Marketplace -> MarketplaceScreen(
                             items = marketplaceItems,
                             myOrders = myOrders,
+                            sellerOrders = sellerOrders,
                             currentUserId = user.uid,
                             marketplaceEnabled = platformConfig.marketplaceEnabled,
                             onBack = { currentTab = DeerTab.FEED; subRoute = SubRoute.None },
