@@ -1132,3 +1132,17 @@ patch("app/src/main/java/com/example/ui/DeerApp.kt",
 '''label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },''',
 '''label = { Text(tab.label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },''',
 "fit Discover bottom navigation label")
+
+
+patch("app/src/main/java/com/example/ui/screens/SocialFeedScreen.kt",
+"import androidx.compose.ui.Alignment\n",
+"import androidx.compose.ui.Alignment\nimport androidx.compose.ui.graphics.Color\n",
+"WhatsApp link button color import")
+patch("app/src/main/java/com/example/ui/DeerApp.kt",
+"import androidx.compose.ui.platform.testTag\n",
+"import androidx.compose.ui.platform.testTag\nimport androidx.compose.ui.text.style.TextOverflow\n",
+"navigation label overflow import")
+patch("app/src/main/java/com/example/ui/DeerApp.kt",
+"import androidx.compose.ui.unit.dp\n",
+"import androidx.compose.ui.unit.dp\nimport androidx.compose.ui.unit.sp\n",
+"navigation label size import")
