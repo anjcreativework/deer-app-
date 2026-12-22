@@ -1304,3 +1304,64 @@ patch("app/src/main/java/com/example/ui/DeerPlatformViewModel.kt",
 '''                .onFailure { emitToast(friendlyError(it, "Reward claim unavailable")) }''',
 '''                .onFailure { emitToast(friendlyError(it, "Ad watched. Secure reward verification is not configured yet; no coins were credited.")) }''',
 "clear rewarded ad server verification status")
+
+
+patch("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt",
+"onCompleteSurvey: (SurveyTask, String) -> Unit,",
+"onCompleteSurvey: (SurveyTask, String, (Boolean) -> Unit) -> Unit,",
+"survey submit result callback")
+patch("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt",
+'''        var selectedOption by remember { mutableStateOf(task.options.firstOrNull() ?: "Yes") }
+        Dialog(onDismissRequest = { activeSurvey = null }) {''',
+'''        var selectedOption by remember { mutableStateOf(task.options.firstOrNull() ?: "Yes") }
+        var submittingSurvey by remember(task.id) { mutableStateOf(false) }
+        Dialog(onDismissRequest = { if (!submittingSurvey) activeSurvey = null }) {''',
+"survey dialog submit state")
+patch("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt",
+'''                        OutlinedButton(onClick = { activeSurvey = null }) { Text("Cancel") }
+                        Spacer(Modifier.width(8.dp))
+                        Button(onClick = { onCompleteSurvey(task, selectedOption); activeSurvey = null }) {
+                            Text("Claim +${formatCoins(task.rewardCoins)}")
+                        }''',
+'''                        OutlinedButton(onClick = { activeSurvey = null }, enabled = !submittingSurvey) { Text("Cancel") }
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                submittingSurvey = true
+                                onCompleteSurvey(task, selectedOption) { success ->
+                                    submittingSurvey = false
+                                    if (success) activeSurvey = null
+                                }
+                            },
+                            enabled = !submittingSurvey
+                        ) {
+                            if (submittingSurvey) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            else Text("Submit for review")
+                        }''',
+"keep survey dialog open until save succeeds")
+patch("app/src/main/java/com/example/ui/DeerPlatformViewModel.kt",
+'''    fun completeSurvey(task: SurveyTask, answer: String) {
+        viewModelScope.launch {
+            monetizationRepo.completeSurvey(task, answer)
+                .onSuccess { emitToast("+${task.rewardCoins} coins earned from survey!") }
+                .onFailure { emitToast(friendlyError(it, "Could not complete survey")) }
+        }
+    }''',
+'''    fun completeSurvey(task: SurveyTask, answer: String, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            monetizationRepo.completeSurvey(task, answer)
+                .onSuccess {
+                    emitToast("Survey submitted. Reward is pending verification.")
+                    onResult(true)
+                }
+                .onFailure {
+                    emitToast(friendlyError(it, "Could not submit survey"))
+                    onResult(false)
+                }
+        }
+    }''',
+"survey save result and honest pending message")
+patch("app/src/main/java/com/example/ui/DeerApp.kt",
+'''onCompleteSurvey = { task, ans -> platformVm.completeSurvey(task, ans) },''',
+'''onCompleteSurvey = { task, ans, result -> platformVm.completeSurvey(task, ans, result) },''',
+"wire survey submission result")
