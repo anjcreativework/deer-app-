@@ -112,7 +112,7 @@ class CommunityRepository(private val db: FirebaseFirestore) {
         require(space.ownerId == ownerUid) { "Only the Page or Group owner can add admins." }
         val cleanHandle = handle.trim().removePrefix("@").lowercase().take(30)
         require(cleanHandle.length >= 2) { "Enter a valid DEER username." }
-        val matches = db.collection("user_profiles").whereEqualTo("handle", cleanHandle).limit(2).get().await()
+        val matches = db.collection("user_profiles").whereEqualTo("accountStatus", "active").whereEqualTo("handle", cleanHandle).limit(2).get().await()
         require(matches.documents.size == 1) { "No unique user was found for @$cleanHandle." }
         val targetUid = matches.documents.first().getString("userId").orEmpty()
         require(targetUid.isNotBlank() && targetUid != ownerUid) { "Choose another DEER user." }
