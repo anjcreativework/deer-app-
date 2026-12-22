@@ -429,7 +429,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             posts = posts,
                             onBack = { subRoute = SubRoute.SocialFeed },
                             onCreate = { name, desc, type, privacy, category ->
-                                vm.createCommunity(safeProfile, name, desc, type, privacy, category)
+                                vm.createCommunity(safeProfile, name, desc, type, privacy, category, onResult)
                             },
                             onJoin = { vm.joinCommunity(it) },
                             onLeave = { vm.leaveCommunity(it) },
