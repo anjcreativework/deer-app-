@@ -19,7 +19,7 @@ object CloudflareMediaUploader {
     private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
     suspend fun upload(uri: Uri, scope: String): String = withContext(Dispatchers.IO) {
-        require(scope in setOf("marketplace", "community-cover", "community-avatar")) {
+        require(scope in setOf("marketplace", "community-cover", "community-avatar", "community-post")) {
             "Unsupported image upload type."
         }
         val user = Firebase.auth.currentUser
