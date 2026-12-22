@@ -734,23 +734,35 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
             logAdminAction(admin, "update_ad_config", "ad_config", "main", "Updated AdMob placement rules")
         }
 
-    suspend fun adminCreateSurvey(admin: UserProfile, title: String, desc: String, question: String, optionsCsv: String, reward: Double): Result<Unit> =
-        runWrite(OperationType.CREATE, "surveys") {
-            val opts = optionsCsv.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(6)
-            val ref = db.collection("surveys").document()
-            ref.set(
-                mapOf(
-                    "title" to title.trim().take(80),
-                    "description" to desc.trim().take(240),
-                    "question" to question.trim().take(200),
-                    "options" to if (opts.isEmpty()) listOf("Yes", "No") else opts,
-                    "rewardCoins" to reward.coerceIn(0.5, 500.0),
-                    "active" to true,
-                    "createdAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
-            logAdminAction(admin, "create_survey", "survey", ref.id, title)
+    suspend fun adminCreateSurvey(
+        admin: UserProfile, title: String, desc: String, question: String, optionsCsv: String,
+        reward: Double, taskType: String = "poll", promotionUrl: String = "", promotionPlatform: String = ""
+    ): Result<Unit> = runWrite(OperationType.CREATE, "surveys") {
+        require(taskType in listOf("poll", "promotion")) { "Choose Poll or Promotion." }
+        val cleanUrl = promotionUrl.trim()
+        if (taskType == "promotion") {
+            require(cleanUrl.startsWith("https://", true)) { "Promotion link must use HTTPS." }
+            require(cleanUrl.length <= 500) { "Promotion link is too long." }
         }
+        val opts = optionsCsv.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(6)
+        if (taskType == "poll") require(question.trim().isNotBlank() && opts.size >= 2) { "Polls need a question and at least two options." }
+        val ref = db.collection("surveys").document()
+        ref.set(
+            mapOf(
+                "title" to title.trim().take(80),
+                "description" to desc.trim().take(240),
+                "question" to question.trim().take(200),
+                "options" to if (opts.isEmpty()) listOf("Yes", "No") else opts,
+                "rewardCoins" to if (taskType == "poll") reward.coerceIn(0.5, 500.0) else 0.0,
+                "taskType" to taskType,
+                "promotionUrl" to if (taskType == "promotion") cleanUrl else "",
+                "promotionPlatform" to promotionPlatform.trim().take(40),
+                "active" to true,
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+        logAdminAction(admin, "create_${taskType}", "survey", ref.id, title)
+    }
 
     suspend fun adminReviewSurveyClaim(admin: UserProfile, claim: SurveyClaim, decision: String): Result<Unit> =
         runWrite(OperationType.UPDATE, "survey_claims/${claim.id}") {
