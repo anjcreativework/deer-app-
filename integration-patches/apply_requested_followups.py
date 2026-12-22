@@ -791,7 +791,7 @@ patch("app/src/main/java/com/example/data/MonetizationRepository.kt",
     }''', "save survey response pending review")
 
 patch("app/src/main/java/com/example/ui/DeerPlatformViewModel.kt",
-'''                .onSuccess { emitToast("+${task.rewardCoins} coins earned from survey!") }''',
+'''                .onSuccess { emitToast("Survey submitted. Reward is pending verification.") }''',
 '''                .onSuccess { emitToast("Survey submitted successfully. Reward is pending verification.") }''',
 "survey pending review success message")
 
