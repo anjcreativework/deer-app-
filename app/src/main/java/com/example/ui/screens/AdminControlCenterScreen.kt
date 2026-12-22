@@ -330,8 +330,50 @@ fun AdminControlCenterScreen(
                             if (k.status == "verified") {
                                 Text("✓ KYC VERIFIED", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
                             } else {
+                                var showRejectDialog by remember(k.userId) { mutableStateOf(false) }
+                                var rejectReason by remember(k.userId) { mutableStateOf("Document is unclear or unreadable") }
+                                if (showRejectDialog) {
+                                    androidx.compose.material3.AlertDialog(
+                                        onDismissRequest = { showRejectDialog = false },
+                                        title = { Text("Reject KYC application") },
+                                        text = {
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Text("Select a rejection reason. The user will see this reason.")
+                                                listOf(
+                                                    "Document is unclear or unreadable",
+                                                    "Expired identity document",
+                                                    "Name does not match the submitted ID",
+                                                    "ID number does not match the document",
+                                                    "Front or back side is missing",
+                                                    "Document appears altered or invalid",
+                                                    "Selfie does not match the ID photo",
+                                                    "Document type is not accepted",
+                                                    "Duplicate ID already used by another account",
+                                                    "Other — contact DEER Support"
+                                                ).forEach { reason ->
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        androidx.compose.material3.RadioButton(
+                                                            selected = rejectReason == reason,
+                                                            onClick = { rejectReason = reason }
+                                                        )
+                                                        Text(reason, style = MaterialTheme.typography.bodyMedium)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        confirmButton = {
+                                            Button(onClick = {
+                                                onReviewKyc(k, "rejected", rejectReason)
+                                                showRejectDialog = false
+                                            }) { Text("Confirm Reject") }
+                                        },
+                                        dismissButton = {
+                                            OutlinedButton(onClick = { showRejectDialog = false }) { Text("Cancel") }
+                                        }
+                                    )
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = { onReviewKyc(k, "rejected", "Document mismatch") }) { Text("Reject") }
+                                    OutlinedButton(onClick = { showRejectDialog = true }) { Text("Reject") }
                                     Button(onClick = { onReviewKyc(k, "verified", "Identity verified") }) { Text("Verify") }
                                 }
                             }
