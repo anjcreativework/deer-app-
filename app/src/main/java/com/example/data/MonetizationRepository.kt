@@ -136,6 +136,13 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
             .map { snap -> snap.toObjects(SurveyTask::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
             .catch { if (it is CancellationException) throw it; emit(emptyList()) }
 
+    fun observeMySurveyClaims(uid: String): Flow<List<SurveyClaim>> =
+        db.collection("survey_claims")
+            .whereEqualTo("userId", uid)
+            .snapshots()
+            .map { snap -> snap.toObjects(SurveyClaim::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
     fun observeMySubscriptions(uid: String): Flow<List<FanSubscription>> =
         db.collection("subscriptions")
             .whereEqualTo("subscriberId", uid)
