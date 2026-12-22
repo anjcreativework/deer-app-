@@ -77,7 +77,7 @@ class CommunityRepository(private val db: FirebaseFirestore) {
         val downloadUrl = imageRef.downloadUrl.await().toString()
         db.collection("communities").document(space.id).update(
             mapOf(
-                if (isCover) "coverImageUrl" else "avatarUrl" to downloadUrl,
+                (if (isCover) "coverImageUrl" else "avatarUrl") to downloadUrl,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
         ).await()
