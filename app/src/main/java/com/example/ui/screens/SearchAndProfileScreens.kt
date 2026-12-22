@@ -549,13 +549,13 @@ fun ProfileScreen(
                     // Keep the social links in their existing profile position.
                     // One shared monochrome style is used for every supported platform,
                     // including links added to this list in future updates.
-                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         links.forEach { (iconRes, kind, value) ->
                             Surface(
                                 color = Color(0xFF1C1C1E),
                                 shape = CircleShape,
                                 border = BorderStroke(1.dp, Color(0xFF303036)),
-                                modifier = Modifier.size(36.dp).clickable { openProfileLink(value, kind) }
+                                modifier = Modifier.size(28.dp).clickable { openProfileLink(value, kind) }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     when {
@@ -563,9 +563,9 @@ fun ProfileScreen(
                                             painter = painterResource(iconRes),
                                             contentDescription = kind,
                                             colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White),
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(14.dp)
                                         )
-                                        kind == "shop" -> Icon(Icons.Filled.Storefront, contentDescription = "Creator shop", tint = Color.White, modifier = Modifier.size(18.dp))
+                                        kind == "shop" -> Icon(Icons.Filled.Storefront, contentDescription = "Creator shop", tint = Color.White, modifier = Modifier.size(14.dp))
                                         kind == "linkedin" -> Text("in", color = Color.White, fontWeight = FontWeight.Bold)
                                         else -> Text("↗", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                     }
