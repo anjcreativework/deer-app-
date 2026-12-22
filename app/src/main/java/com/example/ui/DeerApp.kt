@@ -621,8 +621,8 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 videos = if (sub.userId == user.uid) myVideos else targetVideos,
                                 onBack = { subRoute = SubRoute.None },
                                 onEditProfile = { h, n, b, a -> vm.saveProfile(h, n, b, a) },
-                                onEditExtendedProfile = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, linkedin, shop, biz, dat, priv ->
-                                    platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, linkedin, shop, biz, dat, priv)
+                                onEditExtendedProfile = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, linkedin, x, shop, biz, dat, priv ->
+                                    platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, linkedin, x, shop, biz, dat, priv)
                                 },
                                 onToggleFollow = { vm.toggleFollow(target.userId, target.handle, target.displayName) },
                                 onToggleBlock = { platformVm.toggleBlockUser(target.userId, target.handle) },
