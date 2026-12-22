@@ -364,7 +364,7 @@ service cloud.firestore {
          incoming().accountStatus == existing().accountStatus &&
          incoming().diff(existing()).affectedKeys().hasOnly([
            'handle', 'displayName', 'bio', 'avatarUrl', 'coverPreset', 'accentPreset',
-           'socialFacebook', 'socialInstagram', 'socialTikTok', 'socialPinterest', 'socialWebsite', 'socialWhatsapp', 'socialSpotify', 'shopUrl',
+           'socialFacebook', 'socialInstagram', 'socialTikTok', 'socialPinterest', 'socialWebsite', 'socialWhatsapp', 'socialSpotify', 'socialLinkedIn', 'shopUrl',
            'businessProfile', 'datingEnabled', 'profilePrivacy', 'referralCode', 'updatedAt'
          ])) ||
         (incoming().userId == existing().userId &&
