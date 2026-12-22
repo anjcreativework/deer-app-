@@ -349,7 +349,7 @@ fun ProfileScreen(
         spotify: String,
         linkedin: String,
         x: String,
-        shopUrl:
+        shopUrl: String,
         business: Boolean,
         dating: Boolean,
         privacy: String
