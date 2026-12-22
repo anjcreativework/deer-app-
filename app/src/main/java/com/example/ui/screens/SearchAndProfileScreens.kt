@@ -352,7 +352,7 @@ fun ProfileScreen(
         business: Boolean,
         dating: Boolean,
         privacy: String
-    ) -> Unit = { h, n, b, a, _, _, _, _, _, _, _, _, _, _, _, _ , _ -> onEditProfile(h, n, b, a) },
+    ) -> Unit = { h, n, b, a, cover, fb, ig, tiktok, pinterest, web, wa, spotify, linkedin, shop, business, dating, privacy -> onEditProfile(h, n, b, a) },
     onToggleFollow: () -> Unit,
     onToggleBlock: () -> Unit = {},
     onMessageUser: () -> Unit,
