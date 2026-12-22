@@ -113,6 +113,10 @@ class DeerPlatformViewModel(
         .catch { e -> handleStreamError("surveys", e); emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
+    val mySurveyClaims: StateFlow<List<SurveyClaim>> = monetizationRepo.observeMySurveyClaims(currentUserId)
+        .catch { e -> handleStreamError("mySurveyClaims", e); emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
     val mySubscriptions: StateFlow<List<FanSubscription>> = monetizationRepo.observeMySubscriptions(currentUserId)
         .catch { e -> handleStreamError("subscriptions", e); emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
