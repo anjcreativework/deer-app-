@@ -345,11 +345,12 @@ fun ProfileScreen(
         pinterest: String,
         web: String,
         wa: String,
+        spotify: String,
         shopUrl: String,
         business: Boolean,
         dating: Boolean,
         privacy: String
-    ) -> Unit = { h, n, b, a, _, _, _, _, _, _, _, _, _, _, _ -> onEditProfile(h, n, b, a) },
+    ) -> Unit = { h, n, b, a, _, _, _, _, _, _, _, _, _, _, _, _ -> onEditProfile(h, n, b, a) },
     onToggleFollow: () -> Unit,
     onToggleBlock: () -> Unit = {},
     onMessageUser: () -> Unit,
@@ -536,6 +537,7 @@ fun ProfileScreen(
                     profile.socialPinterest.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_pinterest, "pinterest", it) },
                     profile.socialWebsite.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_website, "website", it) },
                     profile.socialWhatsapp.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_whatsapp, "whatsapp", it) },
+                    profile.socialSpotify.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_spotify, "spotify", it) },
                     profile.shopUrl.takeIf { it.isNotBlank() }?.let { Triple(-1, "shop", it) }
                 )
                 if (links.isNotEmpty()) {
@@ -547,18 +549,19 @@ fun ProfileScreen(
                                 "tiktok" -> Color(0xFF111111)
                                 "pinterest" -> Color(0xFFE60023)
                                 "whatsapp" -> Color(0xFF25D366)
+                                "spotify" -> Color(0xFF1DB954)
                                 "shop" -> Color(0xFF6C3CEB)
                                 "website" -> Color(0xFF334155)
                                 else -> MaterialTheme.colorScheme.primary
                             }
-                            Surface(color = brandColor, shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.size(44.dp).clickable { openProfileLink(value, kind) }) {
+                            Surface(color = brandColor, shape = CircleShape,
+                                modifier = Modifier.size(36.dp).clickable { openProfileLink(value, kind) }) {
                                 Box(contentAlignment = Alignment.Center) {
                                     when {
                                         iconRes > 0 -> Image(
                                             painter = painterResource(iconRes),
                                             contentDescription = kind,
-                                            modifier = Modifier.size(22.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                         kind == "shop" -> Icon(Icons.Filled.Storefront, contentDescription = "Creator shop", tint = Color.White, modifier = Modifier.size(23.dp))
                                         else -> Text("↗", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
@@ -784,8 +787,8 @@ fun ProfileScreen(
         EditProfileDialog(
             profile = profile,
             onDismiss = { showEditDialog = false },
-            onSave = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, shop, biz, dat, priv ->
-                onEditExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, shop, biz, dat, priv)
+            onSave = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, shop, biz, dat, priv ->
+                onEditExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, shop, biz, dat, priv)
                 showEditDialog = false
             }
         )
@@ -796,7 +799,7 @@ fun ProfileScreen(
 private fun EditProfileDialog(
     profile: UserProfile,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String, String, String, String, String, String, String, String, Boolean, Boolean, String) -> Unit
+    onSave: (String, String, String, String, String, String, String, String, String, String, String, String, String, Boolean, Boolean, String) -> Unit
 ) {
     var name by remember { mutableStateOf(profile.displayName) }
     var handle by remember { mutableStateOf(profile.handle) }
@@ -809,6 +812,7 @@ private fun EditProfileDialog(
     var pinterest by remember { mutableStateOf(profile.socialPinterest) }
     var web by remember { mutableStateOf(profile.socialWebsite) }
     var wa by remember { mutableStateOf(profile.socialWhatsapp) }
+    var spotify by remember { mutableStateOf(profile.socialSpotify) }
     var shop by remember { mutableStateOf(profile.shopUrl) }
     var business by remember { mutableStateOf(profile.businessProfile) }
     var dating by remember { mutableStateOf(profile.datingEnabled) }
@@ -840,6 +844,7 @@ private fun EditProfileDialog(
                 OutlinedTextField(value = pinterest, onValueChange = { pinterest = it.take(150) }, label = { Text("Pinterest URL / Handle") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = web, onValueChange = { web = it.take(150) }, label = { Text("Website") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = wa, onValueChange = { wa = it.take(40) }, label = { Text("WhatsApp Number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = spotify, onValueChange = { spotify = it.take(200) }, label = { Text("Spotify URL / Profile") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = shop, onValueChange = { shop = it.take(300) }, label = { Text("Own Shop URL") }, placeholder = { Text("https://your-shop.com") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
                 Text("Cover Theme", style = MaterialTheme.typography.labelSmall)
@@ -871,7 +876,7 @@ private fun EditProfileDialog(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                     Spacer(Modifier.width(8.dp))
-                    Button(onClick = { onSave(handle, name, bio, accent, cover, fb, ig, tiktok, pinterest, web, wa, shop, business, dating, privacy) }) {
+                    Button(onClick = { onSave(handle, name, bio, accent, cover, fb, ig, tiktok, pinterest, web, wa, spotify, shop, business, dating, privacy) }) {
                         Text("Save")
                     }
                 }
