@@ -154,3 +154,89 @@ s = s.replace(
 )
 (root / theme).write_text(s)
 print("Requested marketplace, monetization label and splash background changes applied.")
+
+
+// Enforce a 30-minute rewarded-ad cooldown in the client UI. The Cloudflare
+// Worker remains authoritative; this local timer only mirrors verified credits.
+wallet = "app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt"
+s = (root / wallet).read_text()
+def patch_rewarded(old_text, new_text, label):
+    global s
+    if new_text in s:
+        print("Already applied:", label)
+        return
+    if old_text not in s:
+        raise SystemExit("Rewarded cooldown patch anchor missing: " + label)
+    s = s.replace(old_text, new_text, 1)
+    print("Patched:", label)
+
+patch_rewarded(
+'''    var awaitingRewardVerification by remember { mutableStateOf(false) }
+    var rewardBalanceBefore by remember { mutableStateOf(0.0) }
+    var rewardedAdError by remember { mutableStateOf<String?>(null) }''',
+'''    var awaitingRewardVerification by remember { mutableStateOf(false) }
+    var rewardBalanceBefore by remember { mutableStateOf(0.0) }
+    val rewardedPrefs = remember { adContext.getSharedPreferences("deer_rewarded_ads", Context.MODE_PRIVATE) }
+    var rewardedCooldownUntil by remember { mutableStateOf(rewardedPrefs.getLong("cooldown_until", 0L)) }
+    var cooldownClock by remember { mutableStateOf(System.currentTimeMillis()) }
+    val rewardedCooldownRemaining = (rewardedCooldownUntil - cooldownClock).coerceAtLeast(0L)
+    var rewardedAdError by remember { mutableStateOf<String?>(null) }''',
+"persist 30-minute rewarded cooldown")
+patch_rewarded(
+'''    fun loadRewardedAd() {
+        if (rewardedAdLoading || rewardedAd != null) return''',
+'''    fun loadRewardedAd() {
+        if (rewardedAdLoading || rewardedAd != null || rewardedCooldownUntil > System.currentTimeMillis()) return''',
+"do not preload during rewarded cooldown")
+patch_rewarded(
+'''    LaunchedEffect(adConfig.adsEnabled, adConfig.rewardedEnabled, isAdmin) {
+        if (isAdmin || (adConfig.adsEnabled && adConfig.rewardedEnabled)) loadRewardedAd()
+    }''',
+'''    LaunchedEffect(adConfig.adsEnabled, adConfig.rewardedEnabled, isAdmin) {
+        if ((isAdmin || (adConfig.adsEnabled && adConfig.rewardedEnabled)) &&
+            rewardedCooldownUntil <= System.currentTimeMillis()) loadRewardedAd()
+    }
+    LaunchedEffect(rewardedCooldownUntil) {
+        while (rewardedCooldownUntil > System.currentTimeMillis()) {
+            cooldownClock = System.currentTimeMillis()
+            delay(1000)
+        }
+        cooldownClock = System.currentTimeMillis()
+        if (rewardedCooldownUntil > 0L) {
+            rewardedCooldownUntil = 0L
+            rewardedPrefs.edit().remove("cooldown_until").apply()
+            loadRewardedAd()
+        }
+    }''',
+"restore and tick rewarded cooldown")
+patch_rewarded(
+'''                                                                            if (balance > rewardBalanceBefore) awaitingRewardVerification = false''',
+'''                                                                            if (balance > rewardBalanceBefore) {
+                                                                                awaitingRewardVerification = false
+                                                                                val cooldownUntil = System.currentTimeMillis() + 30L * 60L * 1000L
+                                                                                rewardedCooldownUntil = cooldownUntil
+                                                                                rewardedPrefs.edit().putLong("cooldown_until", cooldownUntil).apply()
+                                                                            }''',
+"start cooldown only after verified wallet credit")
+patch_rewarded(
+'''                                        if (rewardedAdError != null) Text("Ad unavailable: " + rewardedAdError, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)''',
+'''                                        if (rewardedCooldownRemaining > 0L) {
+                                            val totalSeconds = (rewardedCooldownRemaining + 999L) / 1000L
+                                            val minutes = totalSeconds / 60L
+                                            val seconds = totalSeconds % 60L
+                                            Text("Next rewarded video in %02d:%02d".format(minutes, seconds),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary)
+                                        }
+                                        if (rewardedAdError != null) Text("Ad unavailable: " + rewardedAdError, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)''',
+"show rewarded cooldown countdown")
+patch_rewarded(
+'''enabled = !rewardedAdLoading && !preparingRewardedAd && !awaitingRewardVerification && rewardedAd != null,''',
+'''enabled = rewardedCooldownRemaining <= 0L && !rewardedAdLoading && !preparingRewardedAd && !awaitingRewardVerification && rewardedAd != null,''',
+"disable rewarded button during cooldown")
+patch_rewarded(
+'''Text(when { preparingRewardedAd -> "Preparing…"; awaitingRewardVerification -> "Verifying…"; rewardedAdLoading -> "Loading…"; else -> "Watch video" })''',
+'''Text(when { rewardedCooldownRemaining > 0L -> "Available in %02d:%02d".format(rewardedCooldownRemaining / 60000L, (rewardedCooldownRemaining / 1000L) % 60L); preparingRewardedAd -> "Preparing…"; awaitingRewardVerification -> "Verifying…"; rewardedAdLoading -> "Loading…"; else -> "Watch video" })''',
+"show remaining cooldown on rewarded button")
+(root / wallet).write_text(s)
+print("Rewarded-video 30-minute cooldown UI patch applied.")
