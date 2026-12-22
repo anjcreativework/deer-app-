@@ -450,6 +450,10 @@ private fun CreateListingDialog(
     var currencyMenuExpanded by remember { mutableStateOf(false) }
     val currencies = remember { Currency.getAvailableCurrencies().filter { it.currencyCode.length == 3 }.sortedBy { it.currencyCode } }
     var preset by remember { mutableStateOf("holo_deer") }
+    var imageUri by remember { mutableStateOf<Uri?>(null) }
+    var location by remember { mutableStateOf("") }
+    var contact by remember { mutableStateOf("") }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { imageUri = it }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
