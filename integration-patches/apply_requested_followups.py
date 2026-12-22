@@ -1466,7 +1466,7 @@ patch("app/src/main/java/com/example/ui/DeerPlatformViewModel.kt",
 wallet_path = "app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt"
 ensure_import(wallet_path, "import androidx.compose.runtime.remember", "import androidx.compose.runtime.rememberCoroutineScope")
 ensure_import(wallet_path, "import kotlinx.coroutines.delay", "import kotlinx.coroutines.launch")
-ensure_import(wallet_path, "import com.google.android.gms.ads.rewarded.RewardedAd", "import com.google.android.gms.ads.rewarded.RewardedAdServerSideVerificationOptions")
+ensure_import(wallet_path, "import com.google.android.gms.ads.rewarded.RewardedAd", "import com.google.android.gms.ads.rewarded.ServerSideVerificationOptions")
 patch(wallet_path,
 '''    onClaimRewardedAd: () -> Unit,''',
 '''    onPrepareRewardedAd: ((String?, String?, String?, String?) -> Unit) -> Unit,
@@ -1517,7 +1517,7 @@ patch(wallet_path,
                                                     } else if (serverAdUnitId != BuildConfig.ADMOB_REWARDED_UNIT_ID) {
                                                         rewardedAdError = "Ad unit does not match the secure reward server configuration."
                                                     } else {
-                                                        val ssv = RewardedAdServerSideVerificationOptions.Builder()
+                                                        val ssv = ServerSideVerificationOptions.Builder()
                                                             .setUserId(userId)
                                                             .setCustomData(sessionId)
                                                             .build()
