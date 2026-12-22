@@ -368,6 +368,7 @@ private fun SocialPostCard(
     onBlock: () -> Unit,
     onReport: () -> Unit
 ) {
+    val shareContext = LocalContext.current
     var menuExpanded by remember { mutableStateOf(false) }
 
     GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -539,8 +540,8 @@ private fun SocialPostCard(
                         onShare()
                         val shareText = buildString {
                             append(post.authorName.ifBlank { "@${post.authorHandle}" })
-                            if (post.text.isNotBlank()) append("\\n").append(post.text)
-                            append("\\nShared from DEER")
+                            if (post.text.isNotBlank()) append("\n").append(post.text)
+                            append("\nShared from DEER")
                         }
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
