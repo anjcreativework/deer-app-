@@ -106,7 +106,7 @@ patch("app/src/main/java/com/example/data/MonetizationRepository.kt",'''        
         idBackImage: Uri?
     ): Result<Unit> = runWrite(OperationType.WRITE, "kyc_verifications") {''',"KYC repository dual signature")
 patch("app/src/main/java/com/example/data/MonetizationRepository.kt",'''        require(idImage != null) { "Please upload a clear photo of your government-issued ID." }
-        val imageRef = FirebaseStorage.getInstance().reference.child("kyc_documents/$uid/id_front_\${System.currentTimeMillis()}.jpg")
+        val imageRef = FirebaseStorage.getInstance().reference.child("kyc_documents/$uid/id_front_${System.currentTimeMillis()}.jpg")
         val upload = imageRef.putFile(idImage).await()
         val uploadedSize = upload.metadata?.sizeBytes ?: 0L
         require(uploadedSize in 1L..(8L * 1024L * 1024L)) { "ID photo must be larger than 0 bytes and no more than 8 MB." }
