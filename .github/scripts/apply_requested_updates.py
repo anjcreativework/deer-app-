@@ -65,7 +65,8 @@ screen = "app/src/main/java/com/example/ui/screens/CreatorMarketplaceAdminScreen
 s = (root / screen).read_text()
 s = s.replace("import androidx.compose.material3.FilterChip\n", "import androidx.compose.material3.FilterChip\nimport androidx.compose.material3.DropdownMenu\nimport androidx.compose.material3.DropdownMenuItem\n", 1)
 s = s.replace("import androidx.compose.foundation.layout.height\n", "import androidx.compose.foundation.layout.height\nimport androidx.compose.foundation.layout.heightIn\n", 1)
-s = s.replace("import com.example.data.formatPrice\n", "import com.example.data.formatPrice\nimport java.util.Currency\n", 1)
+if "import java.util.Currency" not in s:
+    s = s.replace("import com.example.data.formatPrice\n", "import com.example.data.formatPrice\nimport java.util.Currency\n", 1)
 s = s.replace(
     "onCreateListing: (title: String, desc: String, category: String, price: Double, preset: String) -> Unit,",
     "onCreateListing: (title: String, desc: String, category: String, price: Double, currencyCode: String, preset: String) -> Unit,",
