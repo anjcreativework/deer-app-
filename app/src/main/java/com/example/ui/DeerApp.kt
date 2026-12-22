@@ -594,7 +594,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             onSaveAdConfig = { platformVm.saveAdConfig(safeProfile, it) },
                             onReviewPayout = { p, s, n -> platformVm.adminReviewPayout(safeProfile, p, s, n) },
                             onReviewKyc = { k, s, n -> platformVm.adminReviewKyc(safeProfile, k, s, n) },
-                            onCreateSurvey = { t, d, q, o, r -> platformVm.adminCreateSurvey(safeProfile, t, d, q, o, r) },
+                            onCreateSurvey = { t, d, q, o, r, kind, url, platform -> platformVm.adminCreateSurvey(safeProfile, t, d, q, o, r, kind, url, platform) },
                             onReviewSurveyClaim = { claim, decision -> platformVm.adminReviewSurveyClaim(safeProfile, claim, decision) },
                             onEndLive = { platformVm.endLiveSession(it) },
                             onAddSticker = { l, c, sym, k -> platformVm.adminAddSticker(safeProfile, l, c, sym, k) },
