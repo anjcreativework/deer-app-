@@ -134,6 +134,20 @@ class DeerViewModel(
             }.onFailure { emitToast(friendlyError(it, "Could not join community")) }
         }
     }
+    fun requestCommunityMonetization(space: CommunitySpace) {
+        viewModelScope.launch {
+            communityRepo.requestMonetization(space)
+                .onSuccess { emitToast("Monetization request sent for review") }
+                .onFailure { emitToast(friendlyError(it, "Could not request monetization")) }
+        }
+    }
+    fun adminSetCommunityMonetization(space: CommunitySpace, enabled: Boolean) {
+        viewModelScope.launch {
+            communityRepo.adminSetMonetization(space, enabled)
+                .onSuccess { emitToast(if (enabled) "Community monetization approved" else "Community monetization rejected") }
+                .onFailure { emitToast(friendlyError(it, "Could not update community monetization")) }
+        }
+    }
     fun addCommunityAdmin(space: CommunitySpace, handle: String) {
         viewModelScope.launch {
             communityRepo.addCommunityAdmin(space, handle)
