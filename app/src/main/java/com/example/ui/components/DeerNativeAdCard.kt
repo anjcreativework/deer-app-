@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -26,6 +27,7 @@ import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdLoader
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.nativead.AdChoicesView
 import com.google.android.gms.ads.nativead.MediaView
 import com.google.android.gms.ads.nativead.NativeAd
 import com.google.android.gms.ads.nativead.NativeAdView
@@ -106,8 +108,10 @@ private fun createNativeAdView(context: android.content.Context): NativeAdView {
         setTextColor(AndroidColor.LTGRAY)
         setPadding(px(8), 0, 0, 0)
     }
+    val adChoices = AdChoicesView(context)
     top.addView(adLabel)
-    top.addView(advertiser)
+    top.addView(advertiser, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    top.addView(adChoices)
     card.addView(top)
 
     val media = MediaView(context).apply {
@@ -152,9 +156,10 @@ private fun createNativeAdView(context: android.content.Context): NativeAdView {
         marginStart = px(12)
     })
     card.addView(bottom)
-    root.addView(card, NativeAdView.LayoutParams(
+    root.addView(card, FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
     ))
+    root.adChoicesView = adChoices
     root.mediaView = media
     root.headlineView = headline
     root.bodyView = body
