@@ -65,7 +65,8 @@ fun CommunitiesScreen(
     onUpdate: (CommunitySpace, String, String, String, String) -> Unit,
     onUploadImage: (CommunitySpace, android.net.Uri, Boolean) -> Unit,
     onCreatePost: (CommunitySpace, String, List<Uri>, Uri?) -> Unit,
-    onAddAdmin: (CommunitySpace, String) -> Unit = { _, _ -> }
+    onAddAdmin: (CommunitySpace, String) -> Unit = { _, _ -> },
+    onRequestMonetization: (CommunitySpace) -> Unit = {}
 ) {
     BackHandler { onBack() }
     var selectedId by remember { mutableStateOf<String?>(null) }
@@ -186,6 +187,15 @@ fun CommunitiesScreen(
                                 if (selected.ownerId == currentUser.userId) {
                                     Text("You are the owner. You can edit this community.", color = MaterialTheme.colorScheme.primary)
                                     TextButton(onClick = { adminHandle = ""; showAddAdmin = true }) { Text("Add Group / Page admin") }
+                                    TextButton(onClick = { onRequestMonetization(selected) }, enabled = !selected.monetizationEnabled && selected.monetizationStatus != "pending_review") {
+                                        Text(when (selected.monetizationStatus) {
+                                            "pending_review" -> "Monetization pending review"
+                                            "approved" -> "Monetization enabled"
+                                            "rejected" -> "Request monetization again"
+                                            else -> "Request monetization"
+                                        })
+                                    }
+                                    if (selected.monetizationEnabled) Text("Community monetization is enabled.", color = MaterialTheme.colorScheme.primary)
                                 }
                                 when {
                                     membership?.status == "pending" -> Text("Join request pending approval.", color = MaterialTheme.colorScheme.secondary)
