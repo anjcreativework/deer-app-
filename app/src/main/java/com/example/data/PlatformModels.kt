@@ -20,6 +20,7 @@ data class SocialPost(
     val communityName: String = "",
     val text: String = "",
     val photoUris: List<String> = emptyList(),
+    val videoUri: String = "",
     val posterPreset: String = "",
     val affiliateUrl: String = "",
     val whatsappNumber: String = "",
