@@ -183,6 +183,9 @@ service cloud.firestore {
              data.priceCents is int && data.priceCents >= 0 && data.priceCents <= 10000000 &&
              data.posterPreset in ['cyber_city', 'drift_tunnel', 'holo_deer', 'auth_hero'] &&
              data.status in ['active', 'paused', 'removed'] &&
+             isOptionalString(data, 'imageUrl', 1000) &&
+             isOptionalString(data, 'location', 100) &&
+             isOptionalString(data, 'contactNumber', 20) &&
              data.ordersCount is int && data.ordersCount >= 0 &&
              data.createdAt is timestamp &&
              isValidTimestamp(data.updatedAt);
@@ -842,7 +845,7 @@ service cloud.firestore {
          incoming().sellerId == existing().sellerId &&
          incoming().createdAt == existing().createdAt &&
          incoming().status in ['active', 'paused'] &&
-         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'priceCents', 'status', 'updatedAt'])) ||
+         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'priceCents', 'imageUrl', 'location', 'contactNumber', 'status', 'updatedAt'])) ||
         (existing().status == 'active' &&
          incoming().sellerId == existing().sellerId &&
          incoming().createdAt == existing().createdAt &&
