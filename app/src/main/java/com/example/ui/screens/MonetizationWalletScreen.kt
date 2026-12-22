@@ -297,22 +297,26 @@ fun MonetizationWalletScreen(
                     if (isAdmin || (adConfig.adsEnabled && adConfig.rewardedEnabled)) {
                         item {
                             GlassCard(modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(36.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(36.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("Rewarded Video Ad", style = MaterialTheme.typography.titleMedium)
-                                        Text("Watch a short video. Rewards are credited only after DEER server-side verification.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Rewarded video", style = MaterialTheme.typography.titleMedium)
+                                        Text("One verified reward every 30 minutes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         if (rewardedCooldownRemaining > 0L) {
                                             val totalSeconds = (rewardedCooldownRemaining + 999L) / 1000L
                                             val minutes = totalSeconds / 60L
                                             val seconds = totalSeconds % 60L
-                                            Text("Next rewarded video in %02d:%02d".format(minutes, seconds),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary)
+                                            Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f), shape = RoundedCornerShape(10.dp)) {
+                                                Text("Next video in  %02d:%02d".format(minutes, seconds),
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.primary)
+                                            }
                                         }
                                         if (rewardedAdError != null) Text("Ad unavailable: " + rewardedAdError, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                                     }
@@ -338,7 +342,7 @@ fun MonetizationWalletScreen(
                                                             val cooldownUntil = System.currentTimeMillis() + 30L * 60L * 1000L
                                                             rewardedCooldownUntil = cooldownUntil
                                                             rewardedPrefs.edit().putLong("cooldown_until", cooldownUntil).apply()
-                                                            rewardedAdError = "Test ad completed. No coins are credited in debug builds."
+                                                            rewardedAdError = null
                                                             loadRewardedAd()
                                                         }
                                                     } else if (serverAdUnitId != BuildConfig.ADMOB_REWARDED_UNIT_ID) {
@@ -389,7 +393,7 @@ fun MonetizationWalletScreen(
                                             }
                                         },
                                         enabled = rewardedCooldownRemaining <= 0L && !rewardedAdLoading && !preparingRewardedAd && !awaitingRewardVerification && rewardedAd != null,
-                                        modifier = Modifier.testTag("claim_rewarded_ad_button")
+                                        modifier = Modifier.fillMaxWidth().testTag("claim_rewarded_ad_button")
                                     ) {
                                         Text(when { rewardedCooldownRemaining > 0L -> "Available in %02d:%02d".format(rewardedCooldownRemaining / 60000L, (rewardedCooldownRemaining / 1000L) % 60L); preparingRewardedAd -> "Preparing…"; awaitingRewardVerification -> "Verifying…"; rewardedAdLoading -> "Loading…"; else -> "Watch video" })
                                     }
