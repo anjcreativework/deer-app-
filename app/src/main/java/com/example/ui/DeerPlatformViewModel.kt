@@ -360,16 +360,17 @@ class DeerPlatformViewModel(
         }
     }
 
-    fun completeSurvey(task: SurveyTask, answer: String, onResult: (Boolean) -> Unit = {}) {
+    fun completeSurvey(task: SurveyTask, answer: String, onResult: (Boolean, String?) -> Unit = { _, _ -> }) {
         viewModelScope.launch {
             monetizationRepo.completeSurvey(task, answer)
                 .onSuccess {
                     emitToast("Survey submitted. Reward is pending verification.")
-                    onResult(true)
+                    onResult(true, null)
                 }
                 .onFailure {
+                    val detail = it.message ?: "Could not submit survey."
                     emitToast(friendlyError(it, "Could not submit survey"))
-                    onResult(false)
+                    onResult(false, detail)
                 }
         }
     }
