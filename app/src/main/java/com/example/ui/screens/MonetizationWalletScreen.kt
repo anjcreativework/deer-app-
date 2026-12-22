@@ -668,14 +668,17 @@ fun MonetizationWalletScreen(
     }
 
     activeSurvey?.let { task ->
-        var selectedOption by remember { mutableStateOf(task.options.firstOrNull() ?: "Yes") }
+        val surveyOptions = remember(task.id, task.options) {
+            task.options.map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("Yes", "No") }
+        }
+        var selectedOption by remember(task.id) { mutableStateOf(surveyOptions.first()) }
         var submittingSurvey by remember(task.id) { mutableStateOf(false) }
         Dialog(onDismissRequest = { if (!submittingSurvey) activeSurvey = null }) {
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(24.dp)) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(task.title, style = MaterialTheme.typography.titleLarge)
                     Text(task.question, style = MaterialTheme.typography.bodyMedium)
-                    task.options.forEach { opt ->
+                    surveyOptions.forEach { opt ->
                         FilterChip(selected = selectedOption == opt, onClick = { selectedOption = opt }, label = { Text(opt) }, modifier = Modifier.fillMaxWidth())
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
