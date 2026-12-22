@@ -947,30 +947,44 @@ service cloud.firestore {
     }
 
     match /community_memberships/{membershipId} {
-      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow read: if request.auth != null && (
+        resource.data.userId == request.auth.uid ||
+        get(/databases/$(database)/documents/communities/$(resource.data.communityId)).data.ownerId == request.auth.uid
+      );
       allow create: if request.auth != null &&
-        request.resource.data.userId == request.auth.uid &&
         request.resource.data.communityId is string &&
-        request.resource.data.role in ['owner','member','follower'] &&
+        request.resource.data.role in ['owner','admin','member','follower'] &&
         request.resource.data.status in ['active','pending'] &&
         (
-          (request.resource.data.role == 'owner' &&
-            ((existsAfter(/databases/$(database)/documents/communities/$(request.resource.data.communityId)) &&
-              getAfter(/databases/$(database)/documents/communities/$(request.resource.data.communityId)).data.ownerId == request.auth.uid) ||
-             (exists(/databases/$(database)/documents/communities/$(request.resource.data.communityId)) &&
-              get(/databases/$(database)/documents/communities/$(request.resource.data.communityId)).data.ownerId == request.auth.uid))) ||
-          (request.resource.data.role in ['member','follower'] &&
-            get(/databases/$(database)/documents/communities/$(request.resource.data.communityId)).data.status == 'active' &&
+          (request.resource.data.userId == request.auth.uid &&
+            request.resource.data.role in ['owner','member','follower'] &&
             (
-              get(/databases/$(database)/documents/communities/$(request.resource.data.communityId)).data.privacy == 'public' ||
-              request.resource.data.status == 'pending'
-            ))
+              (request.resource.data.role == 'owner' &&
+                ((existsAfter(/databases/$(database)/documents/communities/$(request.resource.data.communityId)) &&
+                  getAfter(/databases/$(database)/documents/communities/$(request.resource.data.communityId)).data.ownerId == request.auth.uid) ||
+                 (exists(/databases/$(database)/documents/communities/$(request.resource.data.communityId)) &&
+                  get(/databases/$(database)/documents/communities/$(request.resource.data.communityId)).data.ownerId == request.auth.uid))) ||
+              (request.resource.data.role in ['member','follower'] &&
+                get(/databases/$(database)/documents/communities/$(request.resource.data.communityId)).data.status == 'active' &&
+                (get(/databases/$(database)/documents/communities/$(request.resource.data.communityId)).data.privacy == 'public' ||
+                 request.resource.data.status == 'pending'))
+            )
+          ) ||
+          (request.resource.data.role == 'admin' &&
+            request.resource.data.status == 'active' &&
+            request.resource.data.userId != request.auth.uid &&
+            get(/databases/$(database)/documents/communities/$(request.resource.data.communityId)).data.ownerId == request.auth.uid)
         );
       allow update: if request.auth != null &&
-        resource.data.userId == request.auth.uid &&
+        get(/databases/$(database)/documents/communities/$(resource.data.communityId)).data.ownerId == request.auth.uid &&
         request.resource.data.userId == resource.data.userId &&
-        request.resource.data.communityId == resource.data.communityId;
-      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
+        request.resource.data.communityId == resource.data.communityId &&
+        request.resource.data.role in ['admin','member','follower'] &&
+        request.resource.data.status in ['active','pending'];
+      allow delete: if request.auth != null && (
+        (resource.data.userId == request.auth.uid && resource.data.role != 'owner') ||
+        get(/databases/$(database)/documents/communities/$(resource.data.communityId)).data.ownerId == request.auth.uid
+      );
     }
 
     match /survey_claims/{claimId} {
