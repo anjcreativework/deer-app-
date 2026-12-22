@@ -110,11 +110,21 @@ class DeerViewModel(
         .catch { e -> handleStreamError("communityMemberships", e); emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    fun createCommunity(profile: UserProfile, name: String, description: String, type: String, privacy: String, category: String) {
+    fun createCommunity(
+        profile: UserProfile, name: String, description: String, type: String, privacy: String, category: String,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
+    ) {
         viewModelScope.launch {
             communityRepo.createSpace(profile, name, description, type, privacy, category)
-                .onSuccess { emitToast(type + " created successfully") }
-                .onFailure { emitToast(friendlyError(it, "Could not create community")) }
+                .onSuccess {
+                    emitToast(type + " created successfully")
+                    onResult(true, null)
+                }
+                .onFailure {
+                    val message = friendlyError(it, "Could not create community")
+                    emitToast(message)
+                    onResult(false, message)
+                }
         }
     }
     fun joinCommunity(space: CommunitySpace) {
