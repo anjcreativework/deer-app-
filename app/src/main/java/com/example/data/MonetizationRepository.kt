@@ -797,7 +797,7 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
                 ))
                 coins
             }.await()
-            logAdminAction(admin, "survey_${decision}", "survey_claim", claim.id, "User ${claim.userId}")
+            runCatching { logAdminAction(admin, "survey_${decision}", "survey_claim", claim.id, "User ${claim.userId}") }
         }
 
     suspend fun adminAddSticker(admin: UserProfile, label: String, category: String, symbol: String, kind: String): Result<Unit> =
