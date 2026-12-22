@@ -359,14 +359,15 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
     suspend fun completeSurvey(task: SurveyTask, answer: String): Result<Unit> = runWrite(OperationType.CREATE, "survey_claims") {
         val uid = requireUserId()
         require(task.active) { "This survey is no longer active." }
-        require(answer in task.options) { "Select one of the available answers." }
+        val allowedAnswers = task.options.map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("Yes", "No") }
+        require(answer.trim() in allowedAnswers) { "Select one of the available answers." }
         val claimId = uid + "_" + task.id
         val claimRef = db.collection("survey_claims").document(claimId)
         require(!claimRef.get().await().exists()) { "You have already submitted this survey." }
         claimRef.set(mapOf(
             "userId" to uid,
             "surveyId" to task.id,
-            "answer" to answer.take(500),
+            "answer" to answer.trim().take(500),
             "rewardCoins" to task.rewardCoins,
             "status" to "pending_review",
             "createdAt" to FieldValue.serverTimestamp()
