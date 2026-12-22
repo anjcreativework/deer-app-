@@ -36,6 +36,8 @@ class CommunityRepository(private val db: FirebaseFirestore) {
         require(type == "group" || type == "page") { "Choose Group or Page." }
         val actualPrivacy = if (type == "page") "public" else privacy
         val ref = db.collection("communities").document()
+        val baseSlug = cleanName.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(32).ifBlank { "community" }
+        val cleanSlug = baseSlug + "-" + ref.id.take(5)
         val memberRef = db.collection("community_memberships").document(ref.id + "_" + userId)
         val now = FieldValue.serverTimestamp()
         // Create the community first so the owner-membership rule can verify it
@@ -44,7 +46,7 @@ class CommunityRepository(private val db: FirebaseFirestore) {
         ref.set(mapOf(
             "ownerId" to userId, "ownerHandle" to profile.handle, "name" to cleanName,
             "description" to description.trim().take(1000), "type" to type, "privacy" to actualPrivacy,
-            "category" to category.trim().take(40), "avatarUrl" to "", "coverImageUrl" to "",
+            "category" to category.trim().take(40), "slug" to cleanSlug, "monetizationEnabled" to false, "monetizationStatus" to "not_eligible", "avatarUrl" to "", "coverImageUrl" to "",
             "memberCount" to if (type == "group") 1L else 0L,
             "followerCount" to if (type == "page") 1L else 0L,
             "status" to "active", "createdAt" to now, "updatedAt" to now
@@ -78,6 +80,28 @@ class CommunityRepository(private val db: FirebaseFirestore) {
                 "updatedAt" to FieldValue.serverTimestamp()
             )
         ).await()
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
+
+    suspend fun addCommunityAdmin(space: CommunitySpace, handle: String): Result<Unit> = try {
+        val ownerUid = uid()
+        require(space.ownerId == ownerUid) { "Only the Page or Group owner can add admins." }
+        val cleanHandle = handle.trim().removePrefix("@").lowercase().take(30)
+        require(cleanHandle.length >= 2) { "Enter a valid DEER username." }
+        val matches = db.collection("user_profiles").whereEqualTo("handle", cleanHandle).limit(2).get().await()
+        require(matches.documents.size == 1) { "No unique user was found for @$cleanHandle." }
+        val targetUid = matches.documents.first().getString("userId").orEmpty()
+        require(targetUid.isNotBlank() && targetUid != ownerUid) { "Choose another DEER user." }
+        val memberRef = db.collection("community_memberships").document(space.id + "_" + targetUid)
+        val existing = memberRef.get().await()
+        require(!existing.exists() || existing.getString("role") != "owner") { "The owner cannot be replaced." }
+        memberRef.set(mapOf(
+            "communityId" to space.id,
+            "userId" to targetUid,
+            "role" to "admin",
+            "status" to "active",
+            "createdAt" to FieldValue.serverTimestamp()
+        )).await()
         Result.success(Unit)
     } catch (e: Exception) { Result.failure(e) }
 
