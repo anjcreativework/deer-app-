@@ -20,12 +20,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Preserve Firebase configuration
-        run: cp app/google-services.json /tmp/deer-google-services.json
+      - name: Preserve current Android source and Firebase configuration
+        run: |
+          cp app/google-services.json /tmp/deer-google-services.json
+          cp -a app/src /tmp/deer-app-src
 
       - name: Extract Android project
         run: |
           unzip -o deer-dec-20-2026-8-49-41-pm.zip -d .
+          rm -rf app/src
+          cp -a /tmp/deer-app-src app/src
           cp integration-patches/SurveyNetworkScreen.kt app/src/main/java/com/example/ui/screens/SurveyNetworkScreen.kt
           mkdir -p app
           cp /tmp/deer-google-services.json app/google-services.json
