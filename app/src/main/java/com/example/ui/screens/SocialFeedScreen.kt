@@ -131,7 +131,6 @@ fun SocialFeedScreen(
     onBlockUser: (targetId: String, targetHandle: String) -> Unit,
     onReportPost: (SocialPost) -> Unit,
     onOpenProfile: (String) -> Unit,
-    onOpenCommunities: () -> Unit = {},
     onOpenRewardedAd: () -> Unit
 ) {
     BackHandler { onBack() }
@@ -185,7 +184,6 @@ fun SocialFeedScreen(
                     Text("Social Feed", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onOpenCommunities) { Text("Groups") }
                     FilterChip(
                         selected = !sortByPopular,
                         onClick = { sortByPopular = false },
