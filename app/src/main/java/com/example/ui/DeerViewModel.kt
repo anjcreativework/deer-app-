@@ -149,6 +149,14 @@ class DeerViewModel(
         }
     }
 
+    fun uploadCommunityImage(space: CommunitySpace, uri: Uri, isCover: Boolean) {
+        viewModelScope.launch {
+            communityRepo.uploadCommunityImage(space, uri, isCover)
+                .onSuccess { emitToast(if (isCover) "Community cover updated" else "Community photo updated") }
+                .onFailure { emitToast(friendlyError(it, "Could not upload community image")) }
+        }
+    }
+
     val following: StateFlow<List<FollowEdge>> = socialRepo.observeFollowing(currentUserId)
         .catch { e -> handleStreamError("following", e); emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
