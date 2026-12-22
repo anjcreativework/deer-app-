@@ -343,6 +343,11 @@ fun MonetizationWalletScreen(
                                                         rewardedAd = null
                                                         rewardBalanceBefore = secureWalletCoins ?: 0.0
                                                         ad.show(activity) {
+                                                            // Start the 30-minute cooldown as soon as the user finishes the ad.
+                                                            // Coin credit remains exclusively controlled by AdMob SSV verification.
+                                                            val cooldownUntil = System.currentTimeMillis() + 30L * 60L * 1000L
+                                                            rewardedCooldownUntil = cooldownUntil
+                                                            rewardedPrefs.edit().putLong("cooldown_until", cooldownUntil).apply()
                                                             awaitingRewardVerification = true
                                                             onRewardedAdCompleted()
                                                             adScope.launch {
@@ -354,9 +359,6 @@ fun MonetizationWalletScreen(
                                                                             secureWalletError = null
                                                                             if (balance > rewardBalanceBefore) {
                                                                                 awaitingRewardVerification = false
-                                                                                val cooldownUntil = System.currentTimeMillis() + 30L * 60L * 1000L
-                                                                                rewardedCooldownUntil = cooldownUntil
-                                                                                rewardedPrefs.edit().putLong("cooldown_until", cooldownUntil).apply()
                                                                             }
                                                                         } else if (!errorText.isNullOrBlank()) {
                                                                             secureWalletError = errorText
