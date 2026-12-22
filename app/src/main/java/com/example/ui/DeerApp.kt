@@ -234,6 +234,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
     val allKyc by platformVm.allKyc.collectAsStateWithLifecycle()
     val allAuditLogs by platformVm.allAuditLogs.collectAsStateWithLifecycle()
     val allWallets by platformVm.allWallets.collectAsStateWithLifecycle()
+    val allSurveyClaims by platformVm.allSurveyClaims.collectAsStateWithLifecycle()
 
     LaunchedEffect(isAdmin) {
         if (isAdmin) platformVm.startAdminStreams()
@@ -571,6 +572,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             payouts = allPayouts,
                             kycList = allKyc,
                             surveys = surveys,
+                            surveyClaims = allSurveyClaims,
                             liveSessions = liveSessions,
                             stickers = stickers,
                             marketplaceItems = marketplaceItems,
@@ -590,6 +592,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             onReviewPayout = { p, s, n -> platformVm.adminReviewPayout(safeProfile, p, s, n) },
                             onReviewKyc = { k, s, n -> platformVm.adminReviewKyc(safeProfile, k, s, n) },
                             onCreateSurvey = { t, d, q, o, r -> platformVm.adminCreateSurvey(safeProfile, t, d, q, o, r) },
+                            onReviewSurveyClaim = { claim, decision -> platformVm.adminReviewSurveyClaim(safeProfile, claim, decision) },
                             onEndLive = { platformVm.endLiveSession(it) },
                             onAddSticker = { l, c, sym, k -> platformVm.adminAddSticker(safeProfile, l, c, sym, k) },
                             onSavePlatformConfig = { a, u, m, mm -> vm.savePlatformConfig(a, u, m, mm) }
