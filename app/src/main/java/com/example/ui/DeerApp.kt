@@ -289,7 +289,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
                     ) {
-                        DeerTab.entries.forEach { tab ->
+                        DeerTab.entries.filter { it != DeerTab.PROFILE }.forEach { tab ->
                             val selected = currentTab == tab
                             NavigationBarItem(
                                 selected = selected,
@@ -329,6 +329,13 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             onClick = { currentTab = DeerTab.FEED; subRoute = SubRoute.Marketplace },
                             icon = { Icon(Icons.Filled.Storefront, contentDescription = "Marketplace") },
                             label = { Text("Market", style = MaterialTheme.typography.labelSmall) }
+                        )
+                        NavigationBarItem(
+                            selected = currentTab == DeerTab.PROFILE && subRoute == SubRoute.None,
+                            onClick = { currentTab = DeerTab.PROFILE; subRoute = SubRoute.None },
+                            icon = { Icon(Icons.Filled.Person, contentDescription = "Profile") },
+                            label = { Text("Profile", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.testTag("nav_profile")
                         )
                     }
                 }
