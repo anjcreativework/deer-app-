@@ -256,7 +256,8 @@ fun SearchDiscoverScreen(
                                 modifier = Modifier.fillMaxSize()
                             )
                             Box(
-                                modifier = Modifier                                    .fillMaxSize()
+                                modifier = Modifier
+                                    .fillMaxSize()
                                     .background(
                                         Brush.verticalGradient(listOf(Color.Transparent, DeerObsidian.copy(alpha = 0.88f)))
                                     )
@@ -495,7 +496,8 @@ fun ProfileScreen(
                                 color = DeerCyan,
                                 shape = RoundedCornerShape(50)
                             ) {
-                                Text("＋", color = Color.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), fontWeight = FontWeight.Bold)                            }
+                                Text("＋", color = Color.Black, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                     if (isSelf) {
@@ -641,7 +643,8 @@ fun ProfileScreen(
                                 Icon(Icons.Filled.LiveTv, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                                 Text("LIVE", style = MaterialTheme.typography.labelLarge)
                             }
-                        }                    }
+                        }
+                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GlassCard(onClick = onOpenMarketplace, modifier = Modifier.weight(1f)) {
                             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
