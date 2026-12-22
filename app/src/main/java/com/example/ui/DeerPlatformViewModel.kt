@@ -358,7 +358,7 @@ class DeerPlatformViewModel(
     fun completeSurvey(task: SurveyTask, answer: String) {
         viewModelScope.launch {
             monetizationRepo.completeSurvey(task, answer)
-                .onSuccess { emitToast("+${task.rewardCoins} coins earned from survey!") }
+                .onSuccess { emitToast("Survey submitted successfully. Reward is pending verification.") }
                 .onFailure { emitToast(friendlyError(it, "Could not complete survey")) }
         }
     }

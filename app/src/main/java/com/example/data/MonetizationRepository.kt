@@ -355,8 +355,22 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
 
     // Survey and rewarded-ad claims must be completed through verified backend
     // events (survey provider verification / AdMob SSV). Client-only claims are unsafe.
-    suspend fun completeSurvey(task: SurveyTask, answer: String): Result<Unit> =
-        Result.failure(IllegalStateException("Survey rewards are temporarily unavailable until server verification is enabled."))
+    suspend fun completeSurvey(task: SurveyTask, answer: String): Result<Unit> = runWrite(OperationType.CREATE, "survey_claims") {
+        val uid = requireUserId()
+        require(task.active) { "This survey is no longer active." }
+        require(answer in task.options) { "Select one of the available answers." }
+        val claimId = uid + "_" + task.id
+        val claimRef = db.collection("survey_claims").document(claimId)
+        require(!claimRef.get().await().exists()) { "You have already submitted this survey." }
+        claimRef.set(mapOf(
+            "userId" to uid,
+            "surveyId" to task.id,
+            "answer" to answer.take(500),
+            "rewardCoins" to task.rewardCoins,
+            "status" to "pending_review",
+            "createdAt" to FieldValue.serverTimestamp()
+        )).await()
+    }
 
     suspend fun claimRewardedAd(): Result<Unit> =
         Result.failure(IllegalStateException("Ad rewards are temporarily unavailable until AdMob server-side verification is enabled."))
