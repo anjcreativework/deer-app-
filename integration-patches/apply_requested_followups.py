@@ -1146,3 +1146,14 @@ patch("app/src/main/java/com/example/ui/DeerApp.kt",
 "import androidx.compose.ui.unit.dp\n",
 "import androidx.compose.ui.unit.dp\nimport androidx.compose.ui.unit.sp\n",
 "navigation label size import")
+
+
+p = Path("app/src/main/java/com/example/ui/DeerApp.kt")
+s = p.read_text(encoding="utf-8")
+old = "onEditExtendedProfile = { h, n, b, a, cover, fb, ig, web, wa, biz, dat, priv ->"
+new = "onEditExtendedProfile = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv ->"
+s = s.replace(old, new)
+s = s.replace("platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, web, wa, biz, dat, priv)",
+              "platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv)")
+p.write_text(s, encoding="utf-8")
+print("Ensured all DEER profile routes pass TikTok and Pinterest fields.")
