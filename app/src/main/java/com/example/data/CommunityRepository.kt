@@ -5,8 +5,6 @@ import android.net.Uri
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestoreException
-import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.snapshots
@@ -28,44 +26,6 @@ class CommunityRepository(private val db: FirebaseFirestore) {
         db.collection("community_memberships").whereEqualTo("userId", userId).snapshots()
             .map { it.toObjects(CommunityMembership::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
             .catch { throw it }
-
-    suspend fun createSpace(profile: UserProfile, name: String, description: String, type: String, privacy: String, category: String): Result<String> = try {
-        val userId = uid()
-        val cleanName = name.trim().take(60)
-        require(cleanName.length >= 3) { "Enter a name with at least 3 characters." }
-        require(type == "group" || type == "page") { "Choose Group or Page." }
-        val actualPrivacy = if (type == "page") "public" else privacy
-        val ref = db.collection("communities").document()
-        val baseSlug = cleanName.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(23).ifBlank { "community" }
-        val cleanSlug = baseSlug + "-" + ref.id.take(6)
-        val memberRef = db.collection("community_memberships").document(ref.id + "_" + userId)
-        val now = FieldValue.serverTimestamp()
-        // Create the community first so the owner-membership rule can verify it
-        // as an existing owned document. If membership creation fails, roll back
-        // the new community to avoid leaving an unusable orphan page/group.
-        ref.set(mapOf(
-            "ownerId" to userId, "ownerHandle" to profile.handle, "name" to cleanName,
-            "description" to description.trim().take(1000), "type" to type, "privacy" to actualPrivacy,
-            "category" to category.trim().take(40), "slug" to cleanSlug, "monetizationEnabled" to false, "monetizationStatus" to "not_eligible", "avatarUrl" to "", "coverImageUrl" to "",
-            "memberCount" to if (type == "group") 1L else 0L,
-            "followerCount" to if (type == "page") 1L else 0L,
-            "status" to "active", "createdAt" to now, "updatedAt" to now
-        )).await()
-        try {
-            memberRef.set(mapOf(
-                "communityId" to ref.id, "userId" to userId, "role" to "owner",
-                "status" to "active", "createdAt" to now
-            )).await()
-        } catch (membershipError: Exception) {
-            runCatching { ref.delete().await() }
-            throw membershipError
-        }
-        Result.success(ref.id)
-    } catch (e: Exception) {
-        val code = (e as? FirebaseFirestoreException)?.code
-        Log.e("CommunityRepository", "createSpace failed (Firestore code=$code)", e)
-        Result.failure(e)
-    }
 
     suspend fun uploadCommunityImage(space: CommunitySpace, uri: Uri, isCover: Boolean): Result<Unit> = try {
         val userId = uid()
