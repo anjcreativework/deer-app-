@@ -134,8 +134,38 @@ fun CommunitiesScreen(
                 LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
                         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(selected.description.ifBlank { "Add a description to tell people about this " + selected.type + "." })
+                            Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (selected.coverImageUrl.isNotBlank()) {
+                                    AsyncImage(model = selected.coverImageUrl, contentDescription = "Group or Page cover", contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxWidth().height(170.dp))
+                                } else {
+                                    androidx.compose.foundation.layout.Box(
+                                        Modifier.fillMaxWidth().height(150.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(if (selected.type == "page") Icons.Filled.Storefront else Icons.Filled.Groups,
+                                            contentDescription = null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    if (selected.avatarUrl.isNotBlank()) AsyncImage(model = selected.avatarUrl, contentDescription = "Community profile photo", contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(64.dp).clip(CircleShape))
+                                    else Icon(if (selected.type == "page") Icons.Filled.Storefront else Icons.Filled.Groups,
+                                        contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(58.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(selected.name, style = MaterialTheme.typography.titleLarge)
+                                        Text(selected.category + " · " + selected.type.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (selected.ownerId == currentUser.userId) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            TextButton(onClick = { coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Change cover") }
+                                            TextButton(onClick = { avatarPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Change photo") }
+                                        }
+                                    }
+                                    Text("About", style = MaterialTheme.typography.titleSmall)
+                                    Text(selected.description.ifBlank { "Add a description to tell people about this " + selected.type + "." })
                                 Text(selected.type.uppercase() + " · " + selected.privacy.uppercase() + " · " +
                                     (if (selected.type == "page") selected.followerCount.toString() + " followers" else selected.memberCount.toString() + " members"))
                                 if (selected.ownerId == currentUser.userId) Text("You are the owner. You can edit this community.", color = MaterialTheme.colorScheme.primary)
