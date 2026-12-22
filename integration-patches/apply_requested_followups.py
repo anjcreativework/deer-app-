@@ -864,7 +864,7 @@ if "match /communities/{communityId}" not in rs:
          request.auth.token.email == 'asampathdk@gmail.com');
     }
 """
-    pos = rs.rfind("\n}")
+    pos = rs.rfind("\n  }")
     if pos < 0:
         raise SystemExit("Could not locate firestore.rules root closing brace")
     rules.write_text(rs[:pos] + "\n" + block + rs[pos:], encoding="utf-8")
