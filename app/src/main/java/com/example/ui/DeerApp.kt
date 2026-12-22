@@ -420,7 +420,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             currentUserId = user.uid,
                             marketplaceEnabled = platformConfig.marketplaceEnabled,
                             onBack = { currentTab = DeerTab.FEED; subRoute = SubRoute.None },
-                            onCreateListing = { t, d, c, p, currency, pr, image, location, contact, quantity -> vm.createListing(t, d, c, p, currency, pr, image, location, contact, quantity) {} },
+                            onCreateListing = { t, d, c, p, currency, pr, images, location, contact, quantity -> vm.createListing(t, d, c, p, currency, pr, images, location, contact, quantity) {} },
                             onPlaceOrder = { vm.placeOrder(it) },
                             onReportListing = {
                                 pendingReport = PendingReport("listing", it.id, null, it.title)
