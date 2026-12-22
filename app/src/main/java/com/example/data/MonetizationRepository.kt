@@ -25,6 +25,7 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
 
     companion object {
         private const val DEER_REWARD_API = "https://deer-reward-api.asampathdk.workers.dev"
+        private const val DEER_KYC_API = "https://deer-kyc-api.asampathdk.workers.dev"
     }
 
     data class SecureWalletBalance(val balanceMilli: Long, val balanceCoins: Double)
@@ -544,7 +545,7 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
             require(bytes.isNotEmpty()) { "The selected ID photo is empty." }
             val token = auth.currentUser?.getIdToken(true)?.await()?.token
                 ?: throw IllegalStateException("Please sign in again to upload your ID.")
-            val url = URL("$DEER_REWARD_API/v1/kyc/upload?side=$side")
+            val url = URL("$DEER_KYC_API/v1/kyc/upload?side=$side")
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"; doOutput = true; connectTimeout = 20000; readTimeout = 30000
                 setFixedLengthStreamingMode(bytes.size)
