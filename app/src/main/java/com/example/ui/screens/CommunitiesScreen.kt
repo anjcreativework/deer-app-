@@ -4,8 +4,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
+import android.widget.MediaController
+import android.widget.VideoView
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -239,6 +242,17 @@ fun CommunitiesScreen(
                                     post.photoUris.forEach { imageUrl ->
                                         AsyncImage(model = imageUrl, contentDescription = "Community post image", contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(12.dp)))
+                                    }
+                                    if (post.videoUri.isNotBlank()) {
+                                        AndroidView(
+                                            factory = { context ->
+                                                VideoView(context).apply {
+                                                    setVideoURI(Uri.parse(post.videoUri))
+                                                    setMediaController(MediaController(context).also { controller -> controller.setAnchorView(this) })
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(12.dp))
+                                        )
                                     }
                                 }
                             }
