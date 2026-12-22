@@ -26,6 +26,7 @@ data class UserProfile(
     val socialPinterest: String = "",
     val socialWebsite: String = "",
     val socialWhatsapp: String = "",
+    val shopUrl: String = "",
     val creatorBadge: Boolean = false,
     val businessProfile: Boolean = false,
     val datingEnabled: Boolean = false,
