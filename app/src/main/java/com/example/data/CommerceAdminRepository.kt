@@ -285,7 +285,7 @@ class CommerceAdminRepository(private val db: FirebaseFirestore) {
         priceAmount: Double,
         currencyCode: String,
         posterPreset: String,
-        imageUri: Uri?,
+        imageUris: List<Uri>,
         location: String,
         contactNumber: String,
         stockQuantity: Long = 1L
@@ -299,9 +299,9 @@ class CommerceAdminRepository(private val db: FirebaseFirestore) {
         val cleanCurrency = runCatching { java.util.Currency.getInstance(currencyCode.uppercase()).currencyCode }.getOrElse { "LKR" }
         val fractionDigits = java.util.Currency.getInstance(cleanCurrency).defaultFractionDigits.coerceIn(0, 3)
         val minorUnits = (priceAmount * Math.pow(10.0, fractionDigits.toDouble())).toLong().coerceIn(0L, 10_000_000_000L)
-        val imageUrl = imageUri?.let { uri ->
-            CloudflareMediaUploader.upload(uri, "marketplace")
-        }.orEmpty()
+        require(imageUris.size <= 5) { "Upload up to 5 product photos." }
+        val imageUrls = imageUris.take(5).map { uri -> CloudflareMediaUploader.upload(uri, "marketplace") }
+        val imageUrl = imageUrls.firstOrNull().orEmpty()
         val cleanLocation = location.trim().take(100)
         val cleanContact = contactNumber.filter { it.isDigit() || it == '+' }.take(20)
         val ref = db.collection("marketplace_items").document()
@@ -317,6 +317,7 @@ class CommerceAdminRepository(private val db: FirebaseFirestore) {
                 "currencyCode" to cleanCurrency,
                 "posterPreset" to posterPreset,
                 "imageUrl" to imageUrl,
+                "imageUrls" to imageUrls,
                 "location" to cleanLocation,
                 "contactNumber" to cleanContact,
                 "status" to "active",
