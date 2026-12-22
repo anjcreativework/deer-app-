@@ -91,7 +91,7 @@ class SocialPostsRepository(private val db: FirebaseFirestore) {
             val role = membership.getString("role").orEmpty()
             if (communityType == "page") {
                 require(role == "owner" || role == "admin") { "Only Page owners and admins can publish as the Page." }
-                postAuthorName = community.getString("name").orEmpty().ifBlank { postAuthorName }
+                postAuthorName = community.getString("name").orEmpty().ifBlank { postAuthorName }.take(50)
                 postAuthorHandle = community.getString("slug").orEmpty().ifBlank { postAuthorHandle }
                 postAuthorAvatarUrl = community.getString("avatarUrl").orEmpty()
                 postAuthorType = "page"
