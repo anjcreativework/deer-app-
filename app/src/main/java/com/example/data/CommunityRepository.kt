@@ -69,7 +69,10 @@ class CommunityRepository(private val db: FirebaseFirestore) {
 
     suspend fun uploadCommunityImage(space: CommunitySpace, uri: Uri, isCover: Boolean): Result<Unit> = try {
         val userId = uid()
-        require(space.ownerId == userId) { "Only the owner can update this Page or Group image." }
+        val membership = db.collection("community_memberships").document(space.id + "_" + userId).get().await()
+        require(space.ownerId == userId || (membership.exists() && membership.getString("role") == "admin" && membership.getString("status") == "active")) {
+            "Only the Page or Group owner and admins can update community images."
+        }
         val downloadUrl = CloudflareMediaUploader.upload(
             uri,
             if (isCover) "community-cover" else "community-avatar"
