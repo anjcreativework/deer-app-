@@ -250,11 +250,13 @@ fun CreatorToolsScreen(
 fun MarketplaceScreen(
     items: List<MarketplaceItem>,
     myOrders: List<MarketplaceOrder>,
+    sellerOrders: List<MarketplaceOrder> = emptyList(),
     currentUserId: String,
     marketplaceEnabled: Boolean,
     onBack: () -> Unit = {},
     onCreateListing: (title: String, desc: String, category: String, price: Double, currencyCode: String, preset: String, image: Uri?, location: String, contact: String, stockQuantity: Long) -> Unit,
     onPlaceOrder: (MarketplaceItem) -> Unit,
+    onFulfillOrder: (MarketplaceOrder) -> Unit = {},
     onReportListing: (MarketplaceItem) -> Unit
 ) {
     BackHandler { onBack() }
@@ -314,11 +316,13 @@ fun MarketplaceScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = tab == "browse", onClick = { tab = "browse" }, label = { Text("Browse Drops") })
                 FilterChip(selected = tab == "orders", onClick = { tab = "orders" }, label = { Text("My Orders (${myOrders.size})") })
+                FilterChip(selected = tab == "sales", onClick = { tab = "sales" }, label = { Text("Sales (${sellerOrders.size})") })
             }
         }
 
-        if (tab == "orders") {
-            if (myOrders.isEmpty()) {
+        if (tab == "orders" || tab == "sales") {
+            val displayOrders = if (tab == "sales") sellerOrders else myOrders
+            if (displayOrders.isEmpty()) {
                 item {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
@@ -332,7 +336,7 @@ fun MarketplaceScreen(
                     }
                 }
             } else {
-                items(myOrders, key = { it.id }) { ord ->
+                items(displayOrders, key = { it.id }) { ord ->
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.padding(14.dp),
@@ -341,9 +345,14 @@ fun MarketplaceScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(ord.itemTitle, style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
-                                Text("Seller @${ord.sellerHandle} · ${ord.status.uppercase()}", style = MaterialTheme.typography.labelSmall, color = DeerCyan)
+                                Text(if (tab == "sales") "Buyer @${ord.buyerHandle} · ${ord.status.uppercase()}" else "Seller @${ord.sellerHandle} · ${ord.status.uppercase()}", style = MaterialTheme.typography.labelSmall, color = DeerCyan)
                             }
-                            Text(formatPrice(ord.priceCents, ord.currencyCode), style = MaterialTheme.typography.titleMedium, color = DeerEmerald)
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(formatPrice(ord.priceCents, ord.currencyCode), style = MaterialTheme.typography.titleMedium, color = DeerEmerald)
+                                if (tab == "sales" && ord.status == "requested") {
+                                    TextButton(onClick = { onFulfillOrder(ord) }) { Text("Mark sold") }
+                                }
+                            }
                         }
                     }
                 }
