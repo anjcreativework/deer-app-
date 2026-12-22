@@ -361,9 +361,11 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
         require(task.active) { "This survey is no longer active." }
         val allowedAnswers = task.options.map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("Yes", "No") }
         require(answer.trim() in allowedAnswers) { "Select one of the available answers." }
+        // Deterministic document ID + create-only Firestore rules prevent duplicate
+        // submissions. Avoid a preflight GET on a missing document, which Firestore
+        // correctly denies when the user may only read their own existing claims.
         val claimId = uid + "_" + task.id
         val claimRef = db.collection("survey_claims").document(claimId)
-        require(!claimRef.get().await().exists()) { "You have already submitted this survey." }
         claimRef.set(mapOf(
             "userId" to uid,
             "surveyId" to task.id,
