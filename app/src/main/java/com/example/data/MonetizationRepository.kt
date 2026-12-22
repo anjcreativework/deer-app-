@@ -524,7 +524,7 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
         val requiresBackSide = docType == "national_id"
         require(!requiresBackSide || idBackImage != null) { "Please upload the BACK side of your National ID." }
         suspend fun uploadIdSide(uri: Uri, side: String): String = withContext(Dispatchers.IO) {
-            val resolver = com.google.firebase.Firebase.app.applicationContext.contentResolver
+            val resolver = com.google.firebase.FirebaseApp.getInstance().applicationContext.contentResolver
             val mime = resolver.getType(uri)?.lowercase(Locale.US)
                 ?: throw IllegalArgumentException("Choose a JPG, PNG or WebP ID image.")
             require(mime in listOf("image/jpeg", "image/png", "image/webp")) { "Upload ID photos as JPG, PNG or WebP." }
