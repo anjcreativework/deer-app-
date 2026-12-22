@@ -126,6 +126,10 @@ data class SurveyClaim(
     val surveyId: String = "",
     val answer: String = "",
     val rewardCoins: Double = 0.0,
+    val status: String = "pending_review",
+    val reviewedBy: String = "",
+    val adminNote: String = "",
+    @ServerTimestamp val reviewedAt: Timestamp? = null,
     @ServerTimestamp val createdAt: Timestamp? = null
 )
 
