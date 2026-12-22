@@ -195,6 +195,7 @@ data class MarketplaceItem(
     val currencyCode: String = "USD",
     val posterPreset: String = "cyber_city",
     val imageUrl: String = "",
+    val imageUrls: List<String> = emptyList(),
     val location: String = "",
     val contactNumber: String = "",
     val status: String = "active",
