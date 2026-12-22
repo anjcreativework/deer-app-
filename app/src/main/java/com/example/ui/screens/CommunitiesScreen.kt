@@ -92,6 +92,9 @@ fun CommunitiesScreen(
         val space = selected
         if (uri != null && space != null && space.ownerId == currentUser.userId) onUploadImage(space, uri, false)
     }
+    val postImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { uris ->
+        postImages = uris.take(5)
+    }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
