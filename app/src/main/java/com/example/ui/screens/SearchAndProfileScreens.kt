@@ -344,10 +344,11 @@ fun ProfileScreen(
         pinterest: String,
         web: String,
         wa: String,
+        shopUrl: String,
         business: Boolean,
         dating: Boolean,
         privacy: String
-    ) -> Unit = { h, n, b, a, _, _, _, _, _, _, _, _, _, _ -> onEditProfile(h, n, b, a) },
+    ) -> Unit = { h, n, b, a, _, _, _, _, _, _, _, _, _, _, _ -> onEditProfile(h, n, b, a) },
     onToggleFollow: () -> Unit,
     onToggleBlock: () -> Unit = {},
     onMessageUser: () -> Unit,
@@ -381,7 +382,7 @@ fun ProfileScreen(
             "instagram" -> if (value.startsWith("http", true)) value else "https://www.instagram.com/" + value.removePrefix("@")
             "tiktok" -> if (value.startsWith("http", true)) value else "https://www.tiktok.com/@" + value.removePrefix("@")
             "pinterest" -> if (value.startsWith("http", true)) value else "https://www.pinterest.com/" + value.removePrefix("@")
-            "website" -> if (value.startsWith("http", true)) value else "https://" + value
+            "website", "shop" -> if (value.startsWith("http", true)) value else "https://" + value
             else -> "https://wa.me/" + value.filter { it.isDigit() }
         }
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(destination))) }
@@ -533,7 +534,8 @@ fun ProfileScreen(
                     profile.socialTikTok.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_tiktok, "tiktok", it) },
                     profile.socialPinterest.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_pinterest, "pinterest", it) },
                     profile.socialWebsite.takeIf { it.isNotBlank() }?.let { Triple(0, "website", it) },
-                    profile.socialWhatsapp.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_whatsapp, "whatsapp", it) }
+                    profile.socialWhatsapp.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_whatsapp, "whatsapp", it) },
+                    profile.shopUrl.takeIf { it.isNotBlank() }?.let { Triple(-1, "shop", it) }
                 )
                 if (links.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -544,19 +546,20 @@ fun ProfileScreen(
                                 "tiktok" -> Color(0xFF111111)
                                 "pinterest" -> Color(0xFFE60023)
                                 "whatsapp" -> Color(0xFF25D366)
+                                "shop" -> Color(0xFF6C3CEB)
                                 else -> MaterialTheme.colorScheme.primary
                             }
-                            Surface(color = brandColor.copy(alpha = 0.14f), shape = androidx.compose.foundation.shape.CircleShape,
-                                modifier = Modifier.size(40.dp).clickable { openProfileLink(value, kind) }) {
+                            Surface(color = brandColor, shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.size(44.dp).clickable { openProfileLink(value, kind) }) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    if (iconRes != 0) {
-                                        Image(
+                                    when {
+                                        iconRes > 0 -> Image(
                                             painter = painterResource(iconRes),
                                             contentDescription = kind,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(22.dp)
                                         )
-                                    } else {
-                                        Text("↗", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        kind == "shop" -> Icon(Icons.Filled.Storefront, contentDescription = "Creator shop", tint = Color.White, modifier = Modifier.size(23.dp))
+                                        else -> Text("↗", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                     }
                                 }
                             }
@@ -779,8 +782,8 @@ fun ProfileScreen(
         EditProfileDialog(
             profile = profile,
             onDismiss = { showEditDialog = false },
-            onSave = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv ->
-                onEditExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, biz, dat, priv)
+            onSave = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, shop, biz, dat, priv ->
+                onEditExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, shop, biz, dat, priv)
                 showEditDialog = false
             }
         )
@@ -791,7 +794,7 @@ fun ProfileScreen(
 private fun EditProfileDialog(
     profile: UserProfile,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, String, String, String, String, String, String, String, Boolean, Boolean, String) -> Unit
+    onSave: (String, String, String, String, String, String, String, String, String, String, String, String, Boolean, Boolean, String) -> Unit
 ) {
     var name by remember { mutableStateOf(profile.displayName) }
     var handle by remember { mutableStateOf(profile.handle) }
@@ -804,6 +807,7 @@ private fun EditProfileDialog(
     var pinterest by remember { mutableStateOf(profile.socialPinterest) }
     var web by remember { mutableStateOf(profile.socialWebsite) }
     var wa by remember { mutableStateOf(profile.socialWhatsapp) }
+    var shop by remember { mutableStateOf(profile.shopUrl) }
     var business by remember { mutableStateOf(profile.businessProfile) }
     var dating by remember { mutableStateOf(profile.datingEnabled) }
     var privacy by remember { mutableStateOf(profile.profilePrivacy) }
@@ -834,6 +838,7 @@ private fun EditProfileDialog(
                 OutlinedTextField(value = pinterest, onValueChange = { pinterest = it.take(150) }, label = { Text("Pinterest URL / Handle") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = web, onValueChange = { web = it.take(150) }, label = { Text("Website") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = wa, onValueChange = { wa = it.take(40) }, label = { Text("WhatsApp Number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = shop, onValueChange = { shop = it.take(300) }, label = { Text("Own Shop URL") }, placeholder = { Text("https://your-shop.com") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
                 Text("Cover Theme", style = MaterialTheme.typography.labelSmall)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -864,7 +869,7 @@ private fun EditProfileDialog(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                     Spacer(Modifier.width(8.dp))
-                    Button(onClick = { onSave(handle, name, bio, accent, cover, fb, ig, tiktok, pinterest, web, wa, business, dating, privacy) }) {
+                    Button(onClick = { onSave(handle, name, bio, accent, cover, fb, ig, tiktok, pinterest, web, wa, shop, business, dating, privacy) }) {
                         Text("Save")
                     }
                 }
