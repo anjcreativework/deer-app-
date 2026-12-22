@@ -372,12 +372,17 @@ fun MarketplaceScreen(
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column {
                             Box(modifier = Modifier.fillMaxWidth().height(150.dp)) {
-                                Image(
-                                    painter = painterResource(posterDrawableForPreset(item.posterPreset)),
-                                    contentDescription = item.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                                if (item.imageUrl.isNotBlank()) {
+                                    AsyncImage(model = item.imageUrl, contentDescription = item.title, contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize())
+                                } else {
+                                    Image(
+                                        painter = painterResource(posterDrawableForPreset(item.posterPreset)),
+                                        contentDescription = item.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
                                 Surface(
                                     color = DeerObsidian.copy(alpha = 0.8f),
                                     shape = RoundedCornerShape(12.dp),
@@ -402,7 +407,9 @@ fun MarketplaceScreen(
                             }
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(item.title, style = MaterialTheme.typography.titleLarge, color = DeerTextPrimary)
-                                Text(item.description, style = MaterialTheme.typography.bodyMedium, color = DeerTextSecondary, maxLines = 2)
+                                Text(item.description, style = MaterialTheme.typography.bodyMedium, color = DeerTextSecondary, maxLines = 3)
+                                if (item.location.isNotBlank()) Text("Location · " + item.location, style = MaterialTheme.typography.labelMedium, color = DeerTextSecondary)
+                                if (item.contactNumber.isNotBlank()) Text("Contact · " + item.contactNumber, style = MaterialTheme.typography.labelMedium, color = DeerCyan)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
