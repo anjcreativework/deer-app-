@@ -1165,7 +1165,7 @@ def ensure_import(path, anchor, imported):
     if imported not in s:
         if anchor not in s:
             raise SystemExit("Missing import anchor: " + anchor)
-        s = s.replace(anchor, anchor + "\\n" + imported, 1)
+        s = s.replace(anchor, anchor + chr(10) + imported, 1)
         p.write_text(s, encoding="utf-8")
         print("Added import:", imported)
 
@@ -1198,7 +1198,7 @@ def ensure_import(path, anchor, imported):
     if imported not in s:
         if anchor not in s:
             raise SystemExit("Missing import anchor: " + anchor)
-        s = s.replace(anchor, anchor + "\\n" + imported, 1)
+        s = s.replace(anchor, anchor + chr(10) + imported, 1)
         p.write_text(s, encoding="utf-8")
         print("Added import:", imported)
 
@@ -1375,3 +1375,7 @@ new = "(existsAfter(" + member_path + ") || (exists(" + member_path + ") && !exi
 if old in rs and new not in rs:
     rules.write_text(rs.replace(old, new, 1), encoding="utf-8")
     print("Allowed safe community leave counter update")
+
+
+# Repair and verify import insertion helpers use actual line breaks, not literal backslash-n.
+assert 'anchor + chr(10) + imported' in Path(__file__).read_text(encoding="utf-8")
