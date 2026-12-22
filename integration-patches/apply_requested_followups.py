@@ -565,3 +565,205 @@ patch_many("app/src/main/java/com/example/ui/DeerApp.kt", [
                         )
                     }""", "place profile last in bottom navigation")
 ])
+
+
+# Groups and Pages foundation.
+patch_many("app/src/main/java/com/example/data/DeerModels.kt", [
+("""@Keep
+@IgnoreExtraProperties
+data class UserPrivate(""",
+ """@Keep
+@IgnoreExtraProperties
+data class CommunitySpace(
+    @DocumentId val id: String = "",
+    val ownerId: String = "",
+    val ownerHandle: String = "",
+    val name: String = "",
+    val description: String = "",
+    val type: String = "group",
+    val privacy: String = "public",
+    val category: String = "Community",
+    val avatarUrl: String = "",
+    val coverImageUrl: String = "",
+    val memberCount: Long = 0L,
+    val followerCount: Long = 0L,
+    val status: String = "active",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class CommunityMembership(
+    @DocumentId val id: String = "",
+    val communityId: String = "",
+    val userId: String = "",
+    val role: String = "member",
+    val status: String = "active",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class UserPrivate(""", "community data models")
+])
+patch_many("app/src/main/java/com/example/data/PlatformModels.kt", [
+("""    val authorCreatorBadge: Boolean = false,
+    val text: String = """,
+ """    val authorCreatorBadge: Boolean = false,
+    val communityId: String = "",
+    val communityName: String = "",
+    val text: String = """, "community post fields")
+])
+patch_many("app/src/main/java/com/example/data/SocialPostsRepository.kt", [
+("""        taggedRaw: String,
+        visibility: String
+    ): Result<String>""",
+ """        taggedRaw: String,
+        visibility: String,
+        communityId: String = "",
+        communityName: String = ""
+    ): Result<String>""", "optional community post parameters"),
+("""                "authorCreatorBadge" to author.creatorBadge,
+                "text" to cleanText,""",
+ """                "authorCreatorBadge" to author.creatorBadge,
+                "communityId" to communityId,
+                "communityName" to communityName,
+                "text" to cleanText,""", "write community post metadata")
+])
+patch_many("app/src/main/java/com/example/ui/DeerPlatformViewModel.kt", [
+("""        visibility: String,
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            postsRepo.createPost(author, text, photoUris, posterPreset, hashtagsRaw, taggedRaw, visibility)""",
+ """        visibility: String,
+        onDone: () -> Unit = {},
+        communityId: String = "",
+        communityName: String = ""
+    ) {
+        viewModelScope.launch {
+            postsRepo.createPost(author, text, photoUris, posterPreset, hashtagsRaw, taggedRaw, visibility, communityId, communityName)""", "support community posts")
+])
+patch_many("app/src/main/java/com/example/ui/DeerViewModel.kt", [
+("""import com.example.data.CommerceAdminRepository
+""",
+ """import com.example.data.CommerceAdminRepository
+import com.example.data.CommunityRepository
+import com.example.data.CommunitySpace
+import com.example.data.CommunityMembership
+""", "community viewmodel imports"),
+("""    private val commerceRepo: CommerceAdminRepository,
+    val currentUserId: String""",
+ """    private val commerceRepo: CommerceAdminRepository,
+    private val communityRepo: CommunityRepository,
+    val currentUserId: String""", "inject community repository"),
+("""    val following: StateFlow<List<FollowEdge>> = socialRepo.observeFollowing(currentUserId)""",
+ """    val communities: StateFlow<List<CommunitySpace>> = communityRepo.observeSpaces()
+        .catch { e -> handleStreamError("communities", e); emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val myCommunityMemberships: StateFlow<List<CommunityMembership>> = communityRepo.observeMemberships(currentUserId)
+        .catch { e -> handleStreamError("communityMemberships", e); emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    fun createCommunity(profile: UserProfile, name: String, description: String, type: String, privacy: String, category: String) {
+        viewModelScope.launch {
+            communityRepo.createSpace(profile, name, description, type, privacy, category)
+                .onSuccess { emitToast(type + " created successfully") }
+                .onFailure { emitToast(friendlyError(it, "Could not create community")) }
+        }
+    }
+    fun joinCommunity(space: CommunitySpace) {
+        viewModelScope.launch {
+            communityRepo.joinSpace(space).onSuccess { state ->
+                emitToast(if (state == "pending") "Join request sent to group admins" else if (space.type == "page") "Page followed" else "Joined group")
+            }.onFailure { emitToast(friendlyError(it, "Could not join community")) }
+        }
+    }
+    fun leaveCommunity(space: CommunitySpace) {
+        viewModelScope.launch {
+            communityRepo.leaveSpace(space).onSuccess {
+                emitToast(if (space.type == "page") "Page unfollowed" else "You left the group")
+            }.onFailure { emitToast(friendlyError(it, "Could not leave community")) }
+        }
+    }
+    fun updateCommunity(space: CommunitySpace, name: String, description: String, category: String, privacy: String) {
+        viewModelScope.launch {
+            communityRepo.updateSpace(space, name, description, category, privacy)
+                .onSuccess { emitToast("Community updated") }
+                .onFailure { emitToast(friendlyError(it, "Could not update community")) }
+        }
+    }
+
+    val following: StateFlow<List<FollowEdge>> = socialRepo.observeFollowing(currentUserId)""", "community state and actions")
+])
+patch_many("app/src/main/java/com/example/ui/DeerApp.kt", [
+("""import com.example.data.CommerceAdminRepository
+""",
+ """import com.example.data.CommerceAdminRepository
+import com.example.data.CommunityRepository
+""", "community repository import"),
+("""import com.example.ui.screens.CreatorToolsScreen
+""",
+ """import com.example.ui.screens.CreatorToolsScreen
+import com.example.ui.screens.CommunitiesScreen
+""", "community screen import"),
+("""    data object SocialFeed : SubRoute
+    data object Monetization""",
+ """    data object SocialFeed : SubRoute
+    data object Communities : SubRoute
+    data object Monetization""", "community route"),
+("""DeerViewModel(SocialRepository(db), CommerceAdminRepository(db), user.uid)""",
+ """DeerViewModel(SocialRepository(db), CommerceAdminRepository(db), CommunityRepository(db), user.uid)""", "inject community repository"),
+("""    val activeProfiles by vm.activeProfiles.collectAsStateWithLifecycle()
+""",
+ """    val activeProfiles by vm.activeProfiles.collectAsStateWithLifecycle()
+    val communities by vm.communities.collectAsStateWithLifecycle()
+    val myCommunityMemberships by vm.myCommunityMemberships.collectAsStateWithLifecycle()
+""", "collect community state"),
+("""                        SubRoute.SocialFeed -> SocialFeedScreen(
+                            currentUser = safeProfile,""",
+ """                        SubRoute.Communities -> CommunitiesScreen(
+                            currentUser = safeProfile,
+                            communities = communities,
+                            memberships = myCommunityMemberships,
+                            posts = posts,
+                            onBack = { subRoute = SubRoute.SocialFeed },
+                            onCreate = { name, desc, type, privacy, category ->
+                                vm.createCommunity(safeProfile, name, desc, type, privacy, category)
+                            },
+                            onJoin = { vm.joinCommunity(it) },
+                            onLeave = { vm.leaveCommunity(it) },
+                            onUpdate = { space, name, desc, category, privacy ->
+                                vm.updateCommunity(space, name, desc, category, privacy)
+                            },
+                            onCreatePost = { space, text ->
+                                platformVm.createPost(safeProfile, text, emptyList(), "", "", "", "public",
+                                    communityId = space.id, communityName = space.name)
+                            }
+                        )
+                        SubRoute.SocialFeed -> SocialFeedScreen(
+                            currentUser = safeProfile,""", "community route screen"),
+("""                            onOpenProfile = { subRoute = SubRoute.CreatorProfile(it) },
+                            onOpenRewardedAd = { subRoute = SubRoute.Monetization }""",
+ """                            onOpenProfile = { subRoute = SubRoute.CreatorProfile(it) },
+                            onOpenCommunities = { subRoute = SubRoute.Communities },
+                            onOpenRewardedAd = { subRoute = SubRoute.Monetization }""", "open communities from posts")
+])
+patch_many("app/src/main/java/com/example/ui/screens/SocialFeedScreen.kt", [
+("""    onOpenProfile: (String) -> Unit,
+    onOpenRewardedAd: () -> Unit""",
+ """    onOpenProfile: (String) -> Unit,
+    onOpenCommunities: () -> Unit = {},
+    onOpenRewardedAd: () -> Unit""", "community navigation callback"),
+("""                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(end = 8.dp)) {
+                    FilterChip(""",
+ """                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onOpenCommunities) { Text("Groups") }
+                    FilterChip(""", "groups entry point in social feed")
+])
+
+Path('app/src/main/java/com/example/data/CommunityRepository.kt').write_text("package com.example.data\n\nimport com.google.firebase.Firebase\nimport com.google.firebase.auth.auth\nimport com.google.firebase.firestore.FieldValue\nimport com.google.firebase.firestore.FirebaseFirestore\nimport com.google.firebase.firestore.DocumentSnapshot\nimport com.google.firebase.firestore.snapshots\nimport kotlinx.coroutines.flow.Flow\nimport kotlinx.coroutines.flow.catch\nimport kotlinx.coroutines.flow.map\nimport kotlinx.coroutines.tasks.await\n\nclass CommunityRepository(private val db: FirebaseFirestore) {\n    private val auth get() = Firebase.auth\n    private fun uid(): String = auth.currentUser?.uid ?: throw IllegalStateException(\"Please sign in to continue.\")\n\n    fun observeSpaces(): Flow<List<CommunitySpace>> =\n        db.collection(\"communities\").whereEqualTo(\"status\", \"active\").snapshots()\n            .map { it.toObjects(CommunitySpace::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE).sortedByDescending { c -> c.updatedAt?.seconds ?: c.createdAt?.seconds ?: 0L } }\n            .catch { throw it }\n\n    fun observeMemberships(userId: String): Flow<List<CommunityMembership>> =\n        db.collection(\"community_memberships\").whereEqualTo(\"userId\", userId).snapshots()\n            .map { it.toObjects(CommunityMembership::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }\n            .catch { throw it }\n\n    suspend fun createSpace(profile: UserProfile, name: String, description: String, type: String, privacy: String, category: String): Result<String> = try {\n        val userId = uid()\n        val cleanName = name.trim().take(60)\n        require(cleanName.length >= 3) { \"Enter a name with at least 3 characters.\" }\n        require(type == \"group\" || type == \"page\") { \"Choose Group or Page.\" }\n        val actualPrivacy = if (type == \"page\") \"public\" else privacy\n        val ref = db.collection(\"communities\").document()\n        val memberRef = db.collection(\"community_memberships\").document(ref.id + \"_\" + userId)\n        val now = FieldValue.serverTimestamp()\n        val batch = db.batch()\n        batch.set(ref, mapOf(\n            \"ownerId\" to userId, \"ownerHandle\" to profile.handle, \"name\" to cleanName,\n            \"description\" to description.trim().take(1000), \"type\" to type, \"privacy\" to actualPrivacy,\n            \"category\" to category.trim().take(40), \"avatarUrl\" to \"\", \"coverImageUrl\" to \"\",\n            \"memberCount\" to if (type == \"group\") 1L else 0L,\n            \"followerCount\" to if (type == \"page\") 1L else 0L,\n            \"status\" to \"active\", \"createdAt\" to now, \"updatedAt\" to now\n        ))\n        batch.set(memberRef, mapOf(\n            \"communityId\" to ref.id, \"userId\" to userId, \"role\" to \"owner\",\n            \"status\" to \"active\", \"createdAt\" to now\n        ))\n        batch.commit().await()\n        Result.success(ref.id)\n    } catch (e: Exception) { Result.failure(e) }\n\n    suspend fun joinSpace(space: CommunitySpace): Result<String> = try {\n        val userId = uid()\n        val ref = db.collection(\"community_memberships\").document(space.id + \"_\" + userId)\n        val existing = ref.get().await()\n        if (existing.exists() && (existing.getString(\"status\") == \"active\" || existing.getString(\"status\") == \"pending\")) {\n            Result.success(existing.getString(\"status\") ?: \"active\")\n        } else {\n            val pending = space.type == \"group\" && space.privacy == \"private\"\n            val role = if (space.type == \"page\") \"follower\" else \"member\"\n            val batch = db.batch()\n            batch.set(ref, mapOf(\"communityId\" to space.id, \"userId\" to userId, \"role\" to role,\n                \"status\" to if (pending) \"pending\" else \"active\", \"createdAt\" to FieldValue.serverTimestamp()))\n            if (!pending) {\n                val field = if (space.type == \"page\") \"followerCount\" else \"memberCount\"\n                batch.update(db.collection(\"communities\").document(space.id), field, FieldValue.increment(1))\n            }\n            batch.commit().await()\n            Result.success(if (pending) \"pending\" else \"active\")\n        }\n    } catch (e: Exception) { Result.failure(e) }\n\n    suspend fun leaveSpace(space: CommunitySpace): Result<Unit> = try {\n        val userId = uid()\n        val ref = db.collection(\"community_memberships\").document(space.id + \"_\" + userId)\n        val snap = ref.get().await()\n        if (snap.exists() && snap.getString(\"role\") != \"owner\" && snap.getString(\"status\") == \"active\") {\n            val field = if (space.type == \"page\") \"followerCount\" else \"memberCount\"\n            val batch = db.batch()\n            batch.delete(ref)\n            batch.update(db.collection(\"communities\").document(space.id), field, FieldValue.increment(-1))\n            batch.commit().await()\n        }\n        Result.success(Unit)\n    } catch (e: Exception) { Result.failure(e) }\n\n    suspend fun updateSpace(space: CommunitySpace, name: String, description: String, category: String, privacy: String): Result<Unit> = try {\n        require(uid() == space.ownerId) { \"Only the owner can edit this community.\" }\n        require(name.trim().length >= 3) { \"Community name is too short.\" }\n        db.collection(\"communities\").document(space.id).update(\n            mapOf(\"name\" to name.trim().take(60), \"description\" to description.trim().take(1000),\n                \"category\" to category.trim().take(40), \"privacy\" to if (space.type == \"page\") \"public\" else privacy,\n                \"updatedAt\" to FieldValue.serverTimestamp())\n        ).await()\n        Result.success(Unit)\n    } catch (e: Exception) { Result.failure(e) }\n}\n", encoding='utf-8')
+Path('app/src/main/java/com/example/ui/screens/CommunitiesScreen.kt').write_text("package com.example.ui.screens\n\nimport androidx.activity.compose.BackHandler\nimport androidx.compose.foundation.clickable\nimport androidx.compose.foundation.layout.Arrangement\nimport androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.layout.Row\nimport androidx.compose.foundation.layout.fillMaxSize\nimport androidx.compose.foundation.layout.fillMaxWidth\nimport androidx.compose.foundation.layout.padding\nimport androidx.compose.foundation.lazy.LazyColumn\nimport androidx.compose.foundation.lazy.items\nimport androidx.compose.foundation.shape.RoundedCornerShape\nimport androidx.compose.material.icons.Icons\nimport androidx.compose.material.icons.automirrored.filled.ArrowBack\nimport androidx.compose.material.icons.filled.Groups\nimport androidx.compose.material.icons.filled.Storefront\nimport androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.Button\nimport androidx.compose.material3.Card\nimport androidx.compose.material3.CardDefaults\nimport androidx.compose.material3.FilterChip\nimport androidx.compose.material3.Icon\nimport androidx.compose.material3.IconButton\nimport androidx.compose.material3.MaterialTheme\nimport androidx.compose.material3.OutlinedTextField\nimport androidx.compose.material3.Scaffold\nimport androidx.compose.material3.Text\nimport androidx.compose.material3.TextButton\nimport androidx.compose.runtime.Composable\nimport androidx.compose.runtime.getValue\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.remember\nimport androidx.compose.runtime.setValue\nimport androidx.compose.ui.Alignment\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.unit.dp\nimport com.example.data.CommunityMembership\nimport com.example.data.CommunitySpace\nimport com.example.data.SocialPost\nimport com.example.data.UserProfile\n\n@Composable\nfun CommunitiesScreen(\n    currentUser: UserProfile,\n    communities: List<CommunitySpace>,\n    memberships: List<CommunityMembership>,\n    posts: List<SocialPost>,\n    onBack: () -> Unit,\n    onCreate: (String, String, String, String, String) -> Unit,\n    onJoin: (CommunitySpace) -> Unit,\n    onLeave: (CommunitySpace) -> Unit,\n    onUpdate: (CommunitySpace, String, String, String, String) -> Unit,\n    onCreatePost: (CommunitySpace, String) -> Unit\n) {\n    BackHandler { onBack() }\n    var selectedId by remember { mutableStateOf<String?>(null) }\n    var showCreate by remember { mutableStateOf(false) }\n    var showEdit by remember { mutableStateOf(false) }\n    var name by remember { mutableStateOf(\"\") }\n    var description by remember { mutableStateOf(\"\") }\n    var category by remember { mutableStateOf(\"Community\") }\n    var type by remember { mutableStateOf(\"group\") }\n    var privacy by remember { mutableStateOf(\"public\") }\n    var postText by remember { mutableStateOf(\"\") }\n    val selected = communities.firstOrNull { it.id == selectedId }\n    val membership = selected?.let { space -> memberships.firstOrNull { it.communityId == space.id } }\n\n    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->\n        Column(Modifier.fillMaxSize().padding(padding)) {\n            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {\n                IconButton(onClick = { if (selected != null) selectedId = null else onBack() }) {\n                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = \"Back\")\n                }\n                Text(if (selected == null) \"Groups & Pages\" else selected.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))\n                if (selected == null) TextButton(onClick = { name = \"\"; description = \"\"; category = \"Community\"; type = \"group\"; privacy = \"public\"; showCreate = true }) { Text(\"Create +\") }\n                else if (selected.ownerId == currentUser.userId) TextButton(onClick = {\n                    name = selected.name; description = selected.description; category = selected.category; privacy = selected.privacy; showEdit = true\n                }) { Text(\"Edit\") }\n            }\n\n            if (selected == null) {\n                Text(\"Discover communities, join groups and follow pages.\", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))\n                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {\n                    items(communities, key = { it.id }) { space ->\n                        Card(modifier = Modifier.fillMaxWidth().clickable { selectedId = space.id }, shape = RoundedCornerShape(18.dp),\n                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {\n                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {\n                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n                                    Icon(if (space.type == \"group\") Icons.Filled.Groups else Icons.Filled.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.primary)\n                                    Text(space.name, style = MaterialTheme.typography.titleMedium)\n                                }\n                                Text(space.description.ifBlank { \"No description yet.\" }, color = MaterialTheme.colorScheme.onSurfaceVariant)\n                                Text(space.type.uppercase() + \" · \" + space.privacy.uppercase() + \" · \" +\n                                    (if (space.type == \"page\") space.followerCount.toString() + \" followers\" else space.memberCount.toString() + \" members\"),\n                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)\n                            }\n                        }\n                    }\n                    if (communities.isEmpty()) item { Text(\"No communities yet. Create the first Group or Page.\", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }\n                }\n            } else {\n                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {\n                    item {\n                        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {\n                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n                                Text(selected.description.ifBlank { \"Add a description to tell people about this \" + selected.type + \".\" })\n                                Text(selected.type.uppercase() + \" · \" + selected.privacy.uppercase() + \" · \" +\n                                    (if (selected.type == \"page\") selected.followerCount.toString() + \" followers\" else selected.memberCount.toString() + \" members\"))\n                                if (selected.ownerId == currentUser.userId) Text(\"You are the owner. You can edit this community.\", color = MaterialTheme.colorScheme.primary)\n                                when {\n                                    membership?.status == \"pending\" -> Text(\"Join request pending approval.\", color = MaterialTheme.colorScheme.secondary)\n                                    membership?.status == \"active\" && membership.role == \"owner\" -> Text(\"Owner access enabled.\", color = MaterialTheme.colorScheme.primary)\n                                    membership?.status == \"active\" -> Text(if (selected.type == \"page\") \"You follow this Page.\" else \"You are a member of this Group.\")\n                                    else -> Button(onClick = { onJoin(selected) }, modifier = Modifier.fillMaxWidth()) {\n                                        Text(if (selected.type == \"page\") \"Follow Page\" else if (selected.privacy == \"private\") \"Request to Join\" else \"Join Group\")\n                                    }\n                                }\n                                if (membership?.status == \"active\" && membership.role != \"owner\") TextButton(onClick = { onLeave(selected) }) {\n                                    Text(if (selected.type == \"page\") \"Unfollow Page\" else \"Leave Group\")\n                                }\n                            }\n                        }\n                    }\n                    if (selected.privacy == \"public\" && membership?.status == \"active\") {\n                        item {\n                            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {\n                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n                                    OutlinedTextField(postText, { postText = it }, modifier = Modifier.fillMaxWidth(), label = { Text(\"Write a post to \" + selected.name) })\n                                    Button(onClick = { if (postText.isNotBlank()) { onCreatePost(selected, postText.trim()); postText = \"\" } },\n                                        enabled = postText.isNotBlank(), modifier = Modifier.align(Alignment.End)) { Text(\"Publish\") }\n                                }\n                            }\n                        }\n                        val spacePosts = posts.filter { it.communityId == selected.id }.sortedByDescending { it.createdAt?.seconds ?: 0L }\n                        items(spacePosts, key = { it.id }) { post ->\n                            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {\n                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {\n                                    Text(post.authorName, style = MaterialTheme.typography.titleSmall)\n                                    if (post.text.isNotBlank()) Text(post.text)\n                                    if (post.photoUris.isNotEmpty()) Text(post.photoUris.size.toString() + \" photo attachment(s)\", color = MaterialTheme.colorScheme.secondary)\n                                }\n                            }\n                        }\n                        if (spacePosts.isEmpty()) item { Text(\"No posts in this community yet.\", color = MaterialTheme.colorScheme.onSurfaceVariant) }\n                    } else if (selected.privacy == \"private\") {\n                        item { Text(\"Private group content is visible to approved members only.\", color = MaterialTheme.colorScheme.onSurfaceVariant) }\n                    }\n                }\n            }\n        }\n    }\n\n    if (showCreate || showEdit) {\n        val editing = showEdit\n        AlertDialog(\n            onDismissRequest = { showCreate = false; showEdit = false },\n            title = { Text(if (editing) \"Edit community\" else \"Create a Group or Page\") },\n            text = {\n                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n                    if (!editing) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n                        FilterChip(selected = type == \"group\", onClick = { type = \"group\" }, label = { Text(\"Group\") })\n                        FilterChip(selected = type == \"page\", onClick = { type = \"page\"; privacy = \"public\" }, label = { Text(\"Page\") })\n                    }\n                    OutlinedTextField(name, { name = it }, label = { Text(\"Name\") }, singleLine = true)\n                    OutlinedTextField(description, { description = it }, label = { Text(\"Description\") }, minLines = 2)\n                    OutlinedTextField(category, { category = it }, label = { Text(\"Category\") }, singleLine = true)\n                    if (type == \"group\") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n                        FilterChip(selected = privacy == \"public\", onClick = { privacy = \"public\" }, label = { Text(\"Public\") })\n                        FilterChip(selected = privacy == \"private\", onClick = { privacy = \"private\" }, label = { Text(\"Private\") })\n                    } else Text(\"Pages are public and can be followed by anyone.\", color = MaterialTheme.colorScheme.onSurfaceVariant)\n                }\n            },\n            confirmButton = {\n                Button(onClick = {\n                    if (editing && selected != null) onUpdate(selected, name, description, category, privacy)\n                    else onCreate(name, description, type, privacy, category)\n                    showCreate = false; showEdit = false\n                }, enabled = name.trim().length >= 3) { Text(if (editing) \"Save changes\" else \"Create\") }\n            },\n            dismissButton = { TextButton(onClick = { showCreate = false; showEdit = false }) { Text(\"Cancel\") } }\n        )\n    }\n}\n", encoding='utf-8')
+print("Groups and Pages features added.")
