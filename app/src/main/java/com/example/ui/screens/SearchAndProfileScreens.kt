@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -533,12 +534,12 @@ fun ProfileScreen(
                     profile.socialInstagram.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_instagram, "instagram", it) },
                     profile.socialTikTok.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_tiktok, "tiktok", it) },
                     profile.socialPinterest.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_pinterest, "pinterest", it) },
-                    profile.socialWebsite.takeIf { it.isNotBlank() }?.let { Triple(0, "website", it) },
+                    profile.socialWebsite.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_website, "website", it) },
                     profile.socialWhatsapp.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_whatsapp, "whatsapp", it) },
                     profile.shopUrl.takeIf { it.isNotBlank() }?.let { Triple(-1, "shop", it) }
                 )
                 if (links.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         links.forEach { (iconRes, kind, value) ->
                             val brandColor = when (kind) {
                                 "facebook" -> Color(0xFF1877F2)
@@ -547,6 +548,7 @@ fun ProfileScreen(
                                 "pinterest" -> Color(0xFFE60023)
                                 "whatsapp" -> Color(0xFF25D366)
                                 "shop" -> Color(0xFF6C3CEB)
+                                "website" -> Color(0xFF334155)
                                 else -> MaterialTheme.colorScheme.primary
                             }
                             Surface(color = brandColor, shape = RoundedCornerShape(14.dp),
