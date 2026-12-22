@@ -953,14 +953,8 @@ service cloud.firestore {
     }
     match /communities/{communityId} {
       allow read: if request.auth != null && resource.data.status == 'active';
-      allow create: if request.auth != null &&
-        request.resource.data.ownerId == request.auth.uid &&
-        request.resource.data.status == 'active' &&
-        request.resource.data.name is string &&
-        request.resource.data.name.size() >= 3 &&
-        request.resource.data.name.size() <= 60 &&
-        request.resource.data.type in ['group', 'page'] &&
-        request.resource.data.privacy in ['public', 'private'];
+      // Group and Page creation is disabled. Existing communities remain readable and manageable.
+      allow create: if false;
       allow update: if request.auth != null && (
         resource.data.ownerId == request.auth.uid ||
         (exists(/databases/$(database)/documents/community_memberships/$(communityId + '_' + request.auth.uid)) &&
