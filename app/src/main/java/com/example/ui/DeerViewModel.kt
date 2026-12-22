@@ -134,6 +134,13 @@ class DeerViewModel(
             }.onFailure { emitToast(friendlyError(it, "Could not join community")) }
         }
     }
+    fun addCommunityAdmin(space: CommunitySpace, handle: String) {
+        viewModelScope.launch {
+            communityRepo.addCommunityAdmin(space, handle)
+                .onSuccess { emitToast("Community admin added") }
+                .onFailure { emitToast(friendlyError(it, "Could not add community admin")) }
+        }
+    }
     fun leaveCommunity(space: CommunitySpace) {
         viewModelScope.launch {
             communityRepo.leaveSpace(space).onSuccess {
