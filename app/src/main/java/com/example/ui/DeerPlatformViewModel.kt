@@ -569,11 +569,14 @@ class DeerPlatformViewModel(
         }
     }
 
-    fun adminCreateSurvey(admin: UserProfile, title: String, desc: String, question: String, optionsCsv: String, reward: Double) {
+    fun adminCreateSurvey(
+        admin: UserProfile, title: String, desc: String, question: String, optionsCsv: String, reward: Double,
+        taskType: String = "poll", promotionUrl: String = "", promotionPlatform: String = ""
+    ) {
         viewModelScope.launch {
-            monetizationRepo.adminCreateSurvey(admin, title, desc, question, optionsCsv, reward)
-                .onSuccess { emitToast("Survey task created") }
-                .onFailure { emitToast(friendlyError(it, "Could not create survey")) }
+            monetizationRepo.adminCreateSurvey(admin, title, desc, question, optionsCsv, reward, taskType, promotionUrl, promotionPlatform)
+                .onSuccess { emitToast(if (taskType == "promotion") "Promotion task published" else "Poll published") }
+                .onFailure { emitToast(friendlyError(it, "Could not create survey task")) }
         }
     }
 
