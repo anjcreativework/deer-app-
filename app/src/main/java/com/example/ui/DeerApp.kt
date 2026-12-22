@@ -439,10 +439,10 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 vm.updateCommunity(space, name, desc, category, privacy)
                             },
                             onUploadImage = { space, uri, isCover -> vm.uploadCommunityImage(space, uri, isCover) },
-                            onCreatePost = { space, text ->
-                                platformVm.createPost(safeProfile, text, emptyList(), "", "", "", "public",
-                                    communityId = space.id, communityName = space.name)
-                            }
+                            onCreatePost = { space, text, imageUris ->
+                                platformVm.createCommunityPost(safeProfile, space, text, imageUris)
+                            },
+                            onAddAdmin = { space, handle -> vm.addCommunityAdmin(space, handle) }
                         )
                         SubRoute.SocialFeed -> SocialFeedScreen(
                             currentUser = safeProfile,
