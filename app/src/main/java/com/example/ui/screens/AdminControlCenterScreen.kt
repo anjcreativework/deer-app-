@@ -51,6 +51,7 @@ import com.example.data.PlatformConfig
 import com.example.data.SocialPost
 import com.example.data.StickerItem
 import com.example.data.SurveyTask
+import com.example.data.SurveyClaim
 import com.example.data.UserProfile
 import com.example.data.VideoPost
 import com.example.data.Wallet
@@ -80,6 +81,7 @@ fun AdminControlCenterScreen(
     payouts: List<PayoutRequest>,
     kycList: List<KycVerification>,
     surveys: List<SurveyTask>,
+    surveyClaims: List<SurveyClaim>,
     liveSessions: List<LiveSession>,
     stickers: List<StickerItem>,
     marketplaceItems: List<MarketplaceItem>,
@@ -99,6 +101,7 @@ fun AdminControlCenterScreen(
     onReviewPayout: (PayoutRequest, String, String) -> Unit,
     onReviewKyc: (KycVerification, String, String) -> Unit,
     onCreateSurvey: (title: String, desc: String, q: String, optionsCsv: String, reward: Double) -> Unit,
+    onReviewSurveyClaim: (SurveyClaim, String) -> Unit,
     onEndLive: (String) -> Unit,
     onAddSticker: (label: String, category: String, symbol: String, kind: String) -> Unit,
     onSavePlatformConfig: (announcement: String, uploads: Boolean, market: Boolean, maint: Boolean) -> Unit
@@ -337,6 +340,30 @@ fun AdminControlCenterScreen(
                     }
                 }
                 "Surveys" -> item {
+                    val pendingClaims = surveyClaims.filter { it.status == "pending_review" }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Manual survey approvals", style = MaterialTheme.typography.titleMedium)
+                                Text("${pendingClaims.size} submissions awaiting review. Coins are credited only after approval.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        pendingClaims.forEach { claim ->
+                            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("Survey submission", style = MaterialTheme.typography.titleSmall)
+                                    Text("User: ${claim.userId}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Survey: ${claim.surveyId}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Answer: ${claim.answer}", style = MaterialTheme.typography.bodyMedium)
+                                    Text("Reward: ${formatCoins(claim.rewardCoins)} coins", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = { onReviewSurveyClaim(claim, "rejected") }, modifier = Modifier.weight(1f)) { Text("Reject") }
+                                        Button(onClick = { onReviewSurveyClaim(claim, "approved") }, modifier = Modifier.weight(1f)) { Text("Approve & credit") }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     var title by remember { mutableStateOf("") }
                     var q by remember { mutableStateOf("") }
                     var opts by remember { mutableStateOf("Daily, Weekly, Monthly") }
