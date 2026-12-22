@@ -201,6 +201,7 @@ data class MarketplaceItem(
     val stockQuantity: Long = 1L,
     val soldCount: Long = 0L,
     val reservedCount: Long = 0L,
+    val lastFulfilledOrderId: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
