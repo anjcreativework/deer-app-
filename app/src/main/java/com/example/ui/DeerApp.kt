@@ -218,6 +218,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
     val transactions by platformVm.transactions.collectAsStateWithLifecycle()
     val referrals by platformVm.referrals.collectAsStateWithLifecycle()
     val surveys by platformVm.surveys.collectAsStateWithLifecycle()
+    val mySurveyClaims by platformVm.mySurveyClaims.collectAsStateWithLifecycle()
     val mySubscriptions by platformVm.mySubscriptions.collectAsStateWithLifecycle()
     val gifts by platformVm.gifts.collectAsStateWithLifecycle()
     val myPayouts by platformVm.myPayouts.collectAsStateWithLifecycle()
@@ -484,6 +485,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             transactions = transactions,
                             referrals = referrals,
                             surveys = surveys,
+                            mySurveyClaims = mySurveyClaims,
                             subscriptions = mySubscriptions,
                             giftsReceived = gifts,
                             payouts = myPayouts,
