@@ -691,9 +691,10 @@ fun MonetizationWalletScreen(
                         Button(
                             onClick = {
                                 submittingSurvey = true
-                                onCompleteSurvey(task, selectedOption) { success ->
+                                surveySubmitError = null
+                                onCompleteSurvey(task, selectedOption) { success, error ->
                                     submittingSurvey = false
-                                    if (success) activeSurvey = null
+                                    if (success) activeSurvey = null else surveySubmitError = error
                                 }
                             },
                             enabled = !submittingSurvey
