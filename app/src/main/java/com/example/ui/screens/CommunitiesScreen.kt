@@ -62,7 +62,6 @@ fun CommunitiesScreen(
     memberships: List<CommunityMembership>,
     posts: List<SocialPost>,
     onBack: () -> Unit,
-    onCreate: (String, String, String, String, String, (Boolean, String?) -> Unit) -> Unit,
     onJoin: (CommunitySpace) -> Unit,
     onLeave: (CommunitySpace) -> Unit,
     onUpdate: (CommunitySpace, String, String, String, String) -> Unit,
@@ -73,20 +72,16 @@ fun CommunitiesScreen(
 ) {
     BackHandler { onBack() }
     var selectedId by remember { mutableStateOf<String?>(null) }
-    var showCreate by remember { mutableStateOf(false) }
     var showEdit by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Community") }
-    var type by remember { mutableStateOf("group") }
     var privacy by remember { mutableStateOf("public") }
     var postText by remember { mutableStateOf("") }
     var postImages by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var postVideo by remember { mutableStateOf<Uri?>(null) }
     var showAddAdmin by remember { mutableStateOf(false) }
     var adminHandle by remember { mutableStateOf("") }
-    var creating by remember { mutableStateOf(false) }
-    var createError by remember { mutableStateOf<String?>(null) }
     val selected = communities.firstOrNull { it.id == selectedId }
     val membership = selected?.let { space -> memberships.firstOrNull { it.communityId == space.id } }
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -111,8 +106,7 @@ fun CommunitiesScreen(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
                 Text(if (selected == null) "Groups & Pages" else selected.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                if (selected == null) TextButton(onClick = { name = ""; description = ""; category = "Community"; type = "group"; privacy = "public"; createError = null; showCreate = true }) { Text("Create +") }
-                else if (selected.ownerId == currentUser.userId) TextButton(onClick = {
+                if (selected != null && selected.ownerId == currentUser.userId) TextButton(onClick = {
                     name = selected.name; description = selected.description; category = selected.category; privacy = selected.privacy; showEdit = true
                 }) { Text("Edit") }
             }
@@ -146,7 +140,7 @@ fun CommunitiesScreen(
                             }
                         }
                     }
-                    if (communities.isEmpty()) item { Text("No communities yet. Create the first Group or Page.", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (communities.isEmpty()) item { Text("No Groups or Pages are available yet.", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             } else {
                 LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -283,17 +277,12 @@ fun CommunitiesScreen(
         )
     }
 
-    if (showCreate || showEdit) {
-        val editing = showEdit
+    if (showEdit && selected != null) {
         AlertDialog(
-            onDismissRequest = { showCreate = false; showEdit = false },
-            title = { Text(if (editing) "Edit community" else "Create a Group or Page") },
+            onDismissRequest = { showEdit = false },
+            title = { Text("Edit community") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!editing) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = type == "group", onClick = { type = "group" }, label = { Text("Group") })
-                        FilterChip(selected = type == "page", onClick = { type = "page"; privacy = "public" }, label = { Text("Page") })
-                    }
                     OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
                     OutlinedTextField(description, { description = it }, label = { Text("Description") }, minLines = 2)
                     Text("Category", style = MaterialTheme.typography.labelMedium)
@@ -302,8 +291,7 @@ fun CommunitiesScreen(
                             FilterChip(selected = category == item, onClick = { category = item }, label = { Text(item) })
                         }
                     }
-                    if (!createError.isNullOrBlank()) Text(createError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    if (type == "group") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (selected.type == "group") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = privacy == "public", onClick = { privacy = "public" }, label = { Text("Public") })
                         FilterChip(selected = privacy == "private", onClick = { privacy = "private" }, label = { Text("Private") })
                     } else Text("Pages are public and can be followed by anyone.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -311,23 +299,13 @@ fun CommunitiesScreen(
             },
             confirmButton = {
                 Button(onClick = {
-                    if (editing && selected != null) {
-                        onUpdate(selected, name, description, category, privacy)
-                        showEdit = false
-                    } else {
-                        creating = true
-                        createError = null
-                        onCreate(name, description, type, privacy, category) { success, error ->
-                            creating = false
-                            if (success) showCreate = false else createError = error ?: "Could not create community. Please try again."
-                        }
-                    }
-                }, enabled = name.trim().length >= 3 && !creating) {
-                    if (creating) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Text(if (editing) "Save changes" else "Create")
+                    onUpdate(selected, name, description, category, privacy)
+                    showEdit = false
+                }, enabled = name.trim().length >= 3) {
+                    Text("Save changes")
                 }
             },
-            dismissButton = { TextButton(onClick = { if (!creating) { showCreate = false; showEdit = false } }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showEdit = false }) { Text("Cancel") } }
         )
     }
 }
