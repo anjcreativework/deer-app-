@@ -619,9 +619,16 @@ fun MonetizationWalletScreen(
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.primary
                                     )
+                                } else if (kyc?.status == "rejected") {
+                                    Text("KYC REJECTED", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+                                    Text(
+                                        "Reason: ${kyc.reviewerNote.ifBlank { "Please contact DEER Support for details." }}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 } else {
                                     Text(
-                                        "KYC status: ${when (kyc?.status) { "pending" -> "Under review"; "rejected" -> "Action required"; else -> "Not submitted" }}",
+                                        "KYC status: ${when (kyc?.status) { "pending" -> "Under review"; else -> "Not submitted" }}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
