@@ -134,7 +134,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f app/src/main/java/com/example app/src/main/res app/src/main/AndroidManifest.xml app/build.gradle.kts firebase.json firestore.rules storage.rules
+          git add -f app/src/main/java/com/example app/src/main/res app/src/main/AndroidManifest.xml app/build.gradle.kts firebase.json storage.rules
           if git diff --cached --quiet; then
             echo "No new source changes to commit"
           else
