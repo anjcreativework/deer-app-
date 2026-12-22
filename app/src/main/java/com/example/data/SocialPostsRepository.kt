@@ -76,6 +76,28 @@ class SocialPostsRepository(private val db: FirebaseFirestore) {
         whatsappNumber: String = ""
     ): Result<String> = runWrite(OperationType.CREATE, "posts") {
         val uid = requireUserId()
+        var postAuthorName = author.displayName.ifBlank { "Deer Creator" }
+        var postAuthorHandle = author.handle.ifBlank { "deer.creator" }
+        var postAuthorType = "profile"
+        if (communityId.isNotBlank()) {
+            val community = db.collection("communities").document(communityId).get().await()
+            require(community.exists() && community.getString("status") == "active") { "This Group or Page is unavailable." }
+            val ownerId = community.getString("ownerId").orEmpty()
+            val communityType = community.getString("type").orEmpty()
+            val membership = db.collection("community_memberships").document(communityId + "_" + uid).get().await()
+            require(membership.exists() && membership.getString("status") == "active") { "Join this Group or follow this Page before publishing." }
+            val role = membership.getString("role").orEmpty()
+            if (communityType == "page") {
+                require(role == "owner" || role == "admin") { "Only Page owners and admins can publish as the Page." }
+                postAuthorName = community.getString("name").orEmpty().ifBlank { postAuthorName }
+                postAuthorHandle = community.getString("slug").orEmpty().ifBlank { postAuthorHandle }
+                postAuthorType = "page"
+            } else {
+                require(role in listOf("owner", "admin", "member")) { "Only active Group members can publish." }
+                postAuthorType = "group"
+            }
+            require(ownerId.isNotBlank()) { "Community owner is missing." }
+        }
         val cleanText = text.trim().take(2000)
         require(cleanText.isNotEmpty() || photoUris.isNotEmpty() || posterPreset.isNotBlank()) {
             "Write something or attach a photo."
@@ -100,8 +122,9 @@ class SocialPostsRepository(private val db: FirebaseFirestore) {
         ref.set(
             mapOf(
                 "authorId" to uid,
-                "authorHandle" to author.handle.ifBlank { "deer.creator" },
-                "authorName" to author.displayName.ifBlank { "Deer Creator" },
+                "authorHandle" to postAuthorHandle,
+                "authorName" to postAuthorName,
+                "authorType" to postAuthorType,
                 "authorVerified" to author.verified,
                 "authorCreatorBadge" to author.creatorBadge,
                 "communityId" to communityId,
