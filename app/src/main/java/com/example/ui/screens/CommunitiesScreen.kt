@@ -233,6 +233,23 @@ fun CommunitiesScreen(
         }
     }
 
+    if (showAddAdmin && selected != null) {
+        AlertDialog(
+            onDismissRequest = { showAddAdmin = false },
+            title = { Text("Add community admin") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Enter the DEER username of the person you want to add as an admin.")
+                    OutlinedTextField(value = adminHandle, onValueChange = { adminHandle = it.removePrefix("@").take(30) }, label = { Text("Username") }, prefix = { Text("@") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { onAddAdmin(selected, adminHandle); showAddAdmin = false }) { Text("Add admin") }
+            },
+            dismissButton = { TextButton(onClick = { showAddAdmin = false }) { Text("Cancel") } }
+        )
+    }
+
     if (showCreate || showEdit) {
         val editing = showEdit
         AlertDialog(
@@ -246,7 +263,12 @@ fun CommunitiesScreen(
                     }
                     OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
                     OutlinedTextField(description, { description = it }, label = { Text("Description") }, minLines = 2)
-                    OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
+                    Text("Category", style = MaterialTheme.typography.labelMedium)
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf("Community", "Technology", "Business", "Education", "Entertainment", "Gaming", "Health", "Travel", "Music", "Sports", "Lifestyle", "News", "Shopping", "Other")) { item ->
+                            FilterChip(selected = category == item, onClick = { category = item }, label = { Text(item) })
+                        }
+                    }
                     if (!createError.isNullOrBlank()) Text(createError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     if (type == "group") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = privacy == "public", onClick = { privacy = "public" }, label = { Text("Public") })
