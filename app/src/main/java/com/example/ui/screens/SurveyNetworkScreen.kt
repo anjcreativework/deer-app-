@@ -93,7 +93,7 @@ private fun JSONArray.toSurveyItems(): List<SurveyApiItem> = (0 until length()).
 }
 
 @Composable
-fun SurveyNetworkScreen(isOwner: Boolean, onBack: () -> Unit) {
+fun SurveyNetworkScreen(isOwner: Boolean, onBack: () -> Unit, onOpenAdminSurveyTools: () -> Unit = {}) {
     BackHandler(onBack = onBack)
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(false) }
@@ -151,6 +151,7 @@ fun SurveyNetworkScreen(isOwner: Boolean, onBack: () -> Unit) {
         if (loading) CircularProgressIndicator()
         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         if (isOwner) {
+            OutlinedButton(onClick = onOpenAdminSurveyTools, modifier = Modifier.fillMaxWidth()) { Text("Open Survey Management") }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Survey network overview", style = MaterialTheme.typography.titleMedium)

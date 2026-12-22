@@ -424,6 +424,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                         )
                         SubRoute.Monetization -> MonetizationWalletScreen(
                             profile = safeProfile,
+                            isAdmin = isAdmin,
                             allProfiles = activeProfiles,
                             wallet = wallet,
                             transactions = transactions,
@@ -450,13 +451,16 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             onRequestBankPayout = { holder, bank, branch, number, coins, done ->
                                 platformVm.requestBankPayout(holder, bank, branch, number, coins, done)
                             },
-                            onSubmitKyc = { fn, ph, dt, l4, co, ok, image, result -> platformVm.submitKyc(safeProfile, fn, ph, dt, l4, co, ok, image, result) },
+                            onSubmitKyc = { fn, ph, dt, l4, co, ok, front, back, result ->
+                                platformVm.submitKyc(safeProfile, fn, ph, dt, l4, co, ok, front, back, result)
+                            },
                             onOpenLive = { subRoute = SubRoute.Live },
                             onOpenSurveyNetwork = { subRoute = SubRoute.SurveyNetwork }
                         )
                         SubRoute.SurveyNetwork -> SurveyNetworkScreen(
                             isOwner = isAdmin || user.uid == "hJVbmbL6kaRGMu4QGcu9DqwBoIv1",
-                            onBack = { subRoute = SubRoute.None }
+                            onBack = { subRoute = SubRoute.None },
+                            onOpenAdminSurveyTools = { if (isAdmin) subRoute = SubRoute.Admin }
                         )
                         SubRoute.Dating -> DatingScreen(
                             selfProfile = safeProfile,
@@ -578,6 +582,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 videos = feedVideos,
                                 currentUserId = user.uid,
                                 profiles = activeProfiles,
+                                liveCreatorIds = liveSessions.map { it.hostId }.toSet(),
                                 followingIds = followingIds,
                                 likedIds = likedIds,
                                 bookmarkedIds = bookmarkedIds,

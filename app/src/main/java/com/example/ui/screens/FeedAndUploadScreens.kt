@@ -115,6 +115,7 @@ fun FeedScreen(
     videos: List<VideoPost>,
     currentUserId: String,
     profiles: List<UserProfile>,
+    liveCreatorIds: Set<String>,
     followingIds: Set<String>,
     likedIds: Set<String>,
     bookmarkedIds: Set<String>,
@@ -162,6 +163,7 @@ fun FeedScreen(
                 VideoReelPage(
                     video = video,
                     creatorAvatarUrl = creatorAvatarById[video.creatorId].orEmpty(),
+                    isLive = video.creatorId in liveCreatorIds,
                     isSelf = video.creatorId == currentUserId,
                     isFollowing = video.creatorId in followingIds,
                     isLiked = video.id in likedIds,
@@ -241,6 +243,7 @@ private fun FeedTopTab(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun VideoReelPage(
     video: VideoPost,
     creatorAvatarUrl: String,
+    isLive: Boolean,
     isSelf: Boolean,
     isFollowing: Boolean,
     isLiked: Boolean,
@@ -353,6 +356,14 @@ private fun VideoReelPage(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(contentAlignment = Alignment.BottomCenter) {
+                if (isLive) {
+                    Surface(color = Color(0xFFE53935), shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.align(Alignment.TopCenter)) {
+                        Text("LIVE", color = Color.White,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    }
+                }
                 if (creatorAvatarUrl.isNotBlank()) {
                     AsyncImage(
                         model = creatorAvatarUrl,

@@ -94,6 +94,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun MonetizationWalletScreen(
     profile: UserProfile,
+    isAdmin: Boolean = false,
     allProfiles: List<UserProfile>,
     wallet: Wallet,
     transactions: List<CoinTransaction>,
@@ -118,7 +119,7 @@ fun MonetizationWalletScreen(
     onRequestPayout: (method: String, accountLabel: String, coins: Double) -> Unit,
     onLoadSecureWallet: ((Double?, String?) -> Unit) -> Unit,
     onRequestBankPayout: (holder: String, bank: String, branch: String, accountNumber: String, coins: Double, onDone: () -> Unit) -> Unit,
-    onSubmitKyc: (fullName: String, phone: String, docType: String, last4: String, country: String, selfieOk: Boolean, idImage: Uri?, onResult: (Boolean) -> Unit) -> Unit,
+    onSubmitKyc: (fullName: String, phone: String, docType: String, last4: String, country: String, selfieOk: Boolean, frontImage: Uri?, backImage: Uri?, onResult: (Boolean) -> Unit) -> Unit,
     onOpenLive: () -> Unit,
     onOpenSurveyNetwork: () -> Unit
 ) {
@@ -155,10 +156,17 @@ fun MonetizationWalletScreen(
         }
     }
 
-    val videoEligible = profile.followersCount >= config.minFollowersVideo &&
-        profile.qualifyingViews >= config.minViewsVideo &&
-        !profile.monetizationSuspended
-    val liveEligible = profile.followersCount >= config.minFollowersLive
+    val videoEligible = isAdmin || (
+        config.monetizationGlobalEnabled &&
+            profile.followersCount >= config.minFollowersVideo &&
+            profile.qualifyingViews >= config.minViewsVideo &&
+            !profile.monetizationSuspended
+        )
+    val liveEligible = isAdmin || (
+        config.monetizationGlobalEnabled &&
+            profile.followersCount >= config.minFollowersLive &&
+            !profile.monetizationSuspended
+        )
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -556,15 +564,17 @@ fun MonetizationWalletScreen(
         var last4 by remember { mutableStateOf(kyc?.idLastFour ?: "") }
         var country by remember { mutableStateOf(kyc?.country ?: "") }
         var selfieOk by remember { mutableStateOf(kyc?.selfieConfirmed ?: false) }
-        var idImageUri by remember { mutableStateOf<Uri?>(null) }
+        var idFrontImageUri by remember { mutableStateOf<Uri?>(null) }
+        var idBackImageUri by remember { mutableStateOf<Uri?>(null) }
         var submitting by remember { mutableStateOf(false) }
-        val idImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> idImageUri = uri }
+        val idFrontImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> idFrontImageUri = uri }
+        val idBackImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> idBackImageUri = uri }
 
         Dialog(onDismissRequest = { showKycDialog = false }) {
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(24.dp)) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("DEER Identity Verification", style = MaterialTheme.typography.titleLarge)
-                    Text("Verify your identity to request withdrawals. Upload the front of your own valid government ID. Your document is stored in restricted Firebase Storage and reviewed by DEER staff.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Verify your identity to request withdrawals. Upload clear photos of both sides of your own valid government ID. Your document is stored in restricted Firebase Storage and reviewed by DEER staff.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Legal Full Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Mobile Number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -573,8 +583,13 @@ fun MonetizationWalletScreen(
                         }
                     }
                     OutlinedTextField(value = last4, onValueChange = { last4 = it.filter { c -> c.isDigit() }.take(4) }, label = { Text("Last 4 digits of ID (reference only)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedButton(onClick = { idImagePicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text(if (idImageUri == null) "Upload ID photo (front side)" else "ID photo selected ✓") }
-                    Text("Accepted: clear JPG or PNG photo. Do not upload someone else’s ID.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { idFrontImagePicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (idFrontImageUri == null) "Upload ID photo — FRONT side" else "Front side selected ✓")
+                    }
+                    OutlinedButton(onClick = { idBackImagePicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (idBackImageUri == null) "Upload ID photo — BACK side" else "Back side selected ✓")
+                    }
+                    Text("Both sides are required. Accepted: clear JPG, PNG or WebP images, up to 8 MB each. Do not upload someone else’s ID.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(value = country, onValueChange = { country = it }, label = { Text("Country") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = selfieOk, onCheckedChange = { selfieOk = it })
@@ -586,12 +601,12 @@ fun MonetizationWalletScreen(
                         Button(
                             onClick = {
                                 submitting = true
-                                onSubmitKyc(fullName, phone, docType, last4, country, selfieOk, idImageUri) { success ->
+                                onSubmitKyc(fullName, phone, docType, last4, country, selfieOk, idFrontImageUri, idBackImageUri) { success ->
                                     submitting = false
                                     if (success) showKycDialog = false
                                 }
                             },
-                            enabled = !submitting && fullName.trim().length >= 3 && phone.trim().length >= 7 && last4.length == 4 && country.isNotBlank() && selfieOk && idImageUri != null
+                            enabled = !submitting && fullName.trim().length >= 3 && phone.trim().length >= 7 && last4.length == 4 && country.isNotBlank() && selfieOk && idFrontImageUri != null && idBackImageUri != null
                         ) {
                             if (submitting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Submit for review")
                         }

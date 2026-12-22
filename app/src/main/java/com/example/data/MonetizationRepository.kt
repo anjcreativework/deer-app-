@@ -464,7 +464,8 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
         idLastFour: String,
         country: String,
         selfieConfirmed: Boolean,
-        idImage: Uri?
+        idFrontImage: Uri?,
+        idBackImage: Uri?
     ): Result<Unit> = runWrite(OperationType.WRITE, "kyc_verifications") {
         val uid = requireUserId()
         require(fullName.trim().length >= 3) { "Enter your full legal name as shown on the ID." }
@@ -472,14 +473,20 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
         require(idLastFour.filter { it.isDigit() }.length == 4) { "Enter the last 4 digits of your ID." }
         require(country.trim().isNotBlank()) { "Enter your country." }
         require(selfieConfirmed) { "Please confirm that the ID belongs to you." }
-        require(idImage != null) { "Please upload a clear photo of your government-issued ID." }
-        val imageRef = FirebaseStorage.getInstance().reference.child("kyc_documents/$uid/id_front_${System.currentTimeMillis()}.jpg")
-        val upload = imageRef.putFile(idImage).await()
-        val uploadedSize = upload.metadata?.sizeBytes ?: 0L
-        require(uploadedSize in 1L..(8L * 1024L * 1024L)) { "ID photo must be larger than 0 bytes and no more than 8 MB." }
-        val contentType = upload.metadata?.contentType.orEmpty()
-        require(contentType in listOf("image/jpeg", "image/png", "image/webp")) { "Upload the ID as a JPG, PNG or WebP image." }
-        val idDocumentUrl = imageRef.downloadUrl.await().toString()
+        require(idFrontImage != null) { "Please upload the FRONT side of your government-issued ID." }
+        require(idBackImage != null) { "Please upload the BACK side of your government-issued ID." }
+        suspend fun uploadIdSide(uri: Uri, side: String): String {
+            val objectPath = "kyc_documents/" + uid + "/id_" + side + "_" + System.currentTimeMillis() + ".jpg"
+            val imageRef = FirebaseStorage.getInstance().reference.child(objectPath)
+            val upload = imageRef.putFile(uri).await()
+            val uploadedSize = upload.metadata?.sizeBytes ?: 0L
+            require(uploadedSize in 1L..(8L * 1024L * 1024L)) { "Each ID photo must be larger than 0 bytes and no more than 8 MB." }
+            val contentType = upload.metadata?.contentType.orEmpty()
+            require(contentType in listOf("image/jpeg", "image/png", "image/webp")) { "Upload both ID sides as JPG, PNG or WebP images." }
+            return imageRef.downloadUrl.await().toString()
+        }
+        val idDocumentUrl = uploadIdSide(idFrontImage, "front")
+        val idBackDocumentUrl = uploadIdSide(idBackImage, "back")
         db.collection("kyc_verifications").document(uid).set(
             mapOf(
                 "userId" to uid,
@@ -490,6 +497,7 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
                 "idDocumentType" to docType,
                 "idLastFour" to idLastFour.filter { it.isDigit() }.take(4),
                 "idDocumentUrl" to idDocumentUrl,
+                "idBackDocumentUrl" to idBackDocumentUrl,
                 "selfieConfirmed" to selfieConfirmed,
                 "country" to country.trim().take(60),
                 "status" to "pending",
