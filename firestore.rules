@@ -974,7 +974,8 @@ service cloud.firestore {
         request.resource.data.answer is string &&
         request.resource.data.status == 'pending_review' &&
         request.resource.data.rewardCoins is number &&
-        request.resource.data.rewardCoins >= 0;
+        request.resource.data.rewardCoins >= 0 &&
+        get(/databases/$(database)/documents/surveys/$(request.resource.data.surveyId)).data.active == true;
       allow update, delete: if request.auth != null &&
         (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
          request.auth.token.email == 'asampathdk@gmail.com');
