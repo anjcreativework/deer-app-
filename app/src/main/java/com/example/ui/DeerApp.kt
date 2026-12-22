@@ -718,8 +718,8 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 isFollowing = false,
                                 videos = myVideos,
                                 onEditProfile = { h, n, b, a -> vm.saveProfile(h, n, b, a) },
-                                onEditExtendedProfile = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, shop, biz, dat, priv ->
-                                    platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, shop, biz, dat, priv)
+                                onEditExtendedProfile = { h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, linkedin, shop, biz, dat, priv ->
+                                    platformVm.updateExtendedProfile(h, n, b, a, cover, fb, ig, tt, pin, web, wa, spotify, linkedin, shop, biz, dat, priv)
                                 },
                                 onToggleFollow = {},
                                 onMessageUser = {},
