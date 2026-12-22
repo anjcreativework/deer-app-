@@ -437,6 +437,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             onUpdate = { space, name, desc, category, privacy ->
                                 vm.updateCommunity(space, name, desc, category, privacy)
                             },
+                            onUploadImage = { space, uri, isCover -> vm.uploadCommunityImage(space, uri, isCover) },
                             onCreatePost = { space, text ->
                                 platformVm.createPost(safeProfile, text, emptyList(), "", "", "", "public",
                                     communityId = space.id, communityName = space.name)
