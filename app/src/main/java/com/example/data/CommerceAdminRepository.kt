@@ -5,8 +5,6 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import android.net.Uri
-import com.google.firebase.storage.FirebaseStorage
-import java.util.UUID
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.snapshots
@@ -265,10 +263,7 @@ class CommerceAdminRepository(private val db: FirebaseFirestore) {
         val fractionDigits = java.util.Currency.getInstance(cleanCurrency).defaultFractionDigits.coerceIn(0, 3)
         val minorUnits = (priceAmount * Math.pow(10.0, fractionDigits.toDouble())).toLong().coerceIn(0L, 10_000_000_000L)
         val imageUrl = imageUri?.let { uri ->
-            val imageRef = FirebaseStorage.getInstance().reference
-                .child("marketplace/" + uid + "/" + UUID.randomUUID().toString() + ".jpg")
-            imageRef.putFile(uri).await()
-            imageRef.downloadUrl.await().toString()
+            CloudflareMediaUploader.upload(uri, "marketplace")
         }.orEmpty()
         val cleanLocation = location.trim().take(100)
         val cleanContact = contactNumber.filter { it.isDigit() || it == '+' }.take(20)
