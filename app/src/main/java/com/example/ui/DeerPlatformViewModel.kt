@@ -353,6 +353,7 @@ class DeerPlatformViewModel(
         socialPinterest: String,
         socialWebsite: String,
         socialWhatsapp: String,
+        socialSpotify: String,
         shopUrl: String,
         businessProfile: Boolean,
         datingEnabled: Boolean,
@@ -362,7 +363,7 @@ class DeerPlatformViewModel(
         viewModelScope.launch {
             postsRepo.updateExtendedProfile(
                 handle, displayName, bio, accentPreset, coverPreset,
-                socialFacebook, socialInstagram, socialTikTok, socialPinterest, socialWebsite, socialWhatsapp, shopUrl,
+                socialFacebook, socialInstagram, socialTikTok, socialPinterest, socialWebsite, socialWhatsapp, socialSpotify, shopUrl,
                 businessProfile, datingEnabled, profilePrivacy
             ).onSuccess {
                 emitToast("Profile updated!")
