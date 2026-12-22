@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="deer_obsidian">#FF07090F</color>
+    <color name="deer_surface">#FF0E131F</color>
+    <color name="deer_cyan">#FF00F0FF</color>
+    <color name="deer_violet">#FF8B5CF6</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="deer_splash_bg">#FF070A13</color>
+</resources>

@@ -1,0 +1,450 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import coil.compose.AsyncImage
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.data.AdConfig
+import com.example.data.AuditLog
+import com.example.data.DatingProfile
+import com.example.data.KycVerification
+import com.example.data.LiveSession
+import com.example.data.MarketplaceItem
+import com.example.data.ModerationReport
+import com.example.data.MonetizationConfig
+import com.example.data.PayoutRequest
+import com.example.data.PlatformConfig
+import com.example.data.SocialPost
+import com.example.data.StickerItem
+import com.example.data.SurveyTask
+import com.example.data.UserProfile
+import com.example.data.VideoPost
+import com.example.data.Wallet
+import com.example.data.coinsToUsd
+import com.example.data.formatCoins
+import com.example.data.formatPrice
+import com.example.ui.components.GlassCard
+import com.example.ui.components.MetricPill
+
+private val ADMIN_SECTIONS = listOf(
+    "Overview", "Users", "Creators", "Videos", "Posts",
+    "Dating", "Chat Mod", "Reports", "Monetization", "Wallets",
+    "Payouts", "KYC", "AdMob", "Surveys", "Referrals",
+    "LIVE", "Stickers", "Marketplace", "Settings", "Audit Logs"
+)
+
+@Composable
+fun AdminControlCenterScreen(
+    isAdmin: Boolean,
+    adminProfile: UserProfile,
+    profiles: List<UserProfile>,
+    videos: List<VideoPost>,
+    posts: List<SocialPost>,
+    datingProfiles: List<DatingProfile>,
+    reports: List<ModerationReport>,
+    wallets: List<Wallet>,
+    payouts: List<PayoutRequest>,
+    kycList: List<KycVerification>,
+    surveys: List<SurveyTask>,
+    liveSessions: List<LiveSession>,
+    stickers: List<StickerItem>,
+    marketplaceItems: List<MarketplaceItem>,
+    auditLogs: List<AuditLog>,
+    monetizationConfig: MonetizationConfig,
+    adConfig: AdConfig,
+    platformConfig: PlatformConfig,
+    onBack: () -> Unit,
+    onToggleVerify: (UserProfile) -> Unit,
+    onToggleSuspend: (UserProfile) -> Unit,
+    onToggleMonetizationSuspend: (UserProfile) -> Unit,
+    onSetVideoStatus: (VideoPost, String) -> Unit,
+    onSetPostStatus: (String, String) -> Unit,
+    onModerateReport: (ModerationReport, String, String, Boolean) -> Unit,
+    onSaveMonetizationConfig: (MonetizationConfig) -> Unit,
+    onSaveAdConfig: (AdConfig) -> Unit,
+    onReviewPayout: (PayoutRequest, String, String) -> Unit,
+    onReviewKyc: (KycVerification, String, String) -> Unit,
+    onCreateSurvey: (title: String, desc: String, q: String, optionsCsv: String, reward: Double) -> Unit,
+    onEndLive: (String) -> Unit,
+    onAddSticker: (label: String, category: String, symbol: String, kind: String) -> Unit,
+    onSavePlatformConfig: (announcement: String, uploads: Boolean, market: Boolean, maint: Boolean) -> Unit
+) {
+    BackHandler { onBack() }
+
+    if (!isAdmin) {
+        Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.height(8.dp))
+            Text("Admin access required", style = MaterialTheme.typography.headlineSmall)
+            Text("Only verified administrators can open the Deer Control Center.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onBack) { Text("Return") }
+        }
+        return
+    }
+
+    var section by remember { mutableStateOf("Overview") }
+
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onBackground)
+            }
+            Text("Admin Control Center", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+        }
+        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(ADMIN_SECTIONS) { s ->
+                FilterChip(selected = section == s, onClick = { section = s }, label = { Text(s) })
+            }
+        }
+
+        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            when (section) {
+                "Overview" -> {
+                    item {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MetricPill("Users", profiles.size.toString(), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                            MetricPill("Posts", posts.size.toString(), MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
+                            MetricPill("Reports", reports.count { it.status == "pending" }.toString(), MaterialTheme.colorScheme.error, Modifier.weight(1f))
+                        }
+                    }
+                    item {
+                        val totalCoins = wallets.sumOf { it.availableCoins }
+                        val pendingUsd = payouts.filter { it.status == "pending" }.sumOf { it.usdAmount }
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Financial Analytics", style = MaterialTheme.typography.titleMedium)
+                                Text("Circulating coins: ${formatCoins(totalCoins)} ($${String.format("%.2f", coinsToUsd(totalCoins))})")
+                                Text("Pending payouts: ${payouts.count { it.status == "pending" }} ($${String.format("%.2f", pendingUsd)})")
+                                Text("Pending KYC reviews: ${kycList.count { it.status == "pending" }}")
+                                Text("Active LIVE streams: ${liveSessions.size} · Surveys: ${surveys.size}")
+                            }
+                        }
+                    }
+                    item {
+                        Text("Signed in as admin @${adminProfile.handle} — actions append immutable audit logs.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                "Users" -> items(profiles, key = { it.userId }) { u ->
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("${u.displayName} (@${u.handle})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("Status: ${u.accountStatus} · Verified: ${u.verified} · Followers: ${u.followersCount}", style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { onToggleVerify(u) }) { Text(if (u.verified) "Unverify" else "Verify") }
+                                OutlinedButton(onClick = { onToggleSuspend(u) }) { Text(if (u.accountStatus == "active") "Suspend" else "Restore") }
+                            }
+                        }
+                    }
+                }
+                "Creators" -> items(profiles, key = { "cr_${it.userId}" }) { u ->
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("@${u.handle}", style = MaterialTheme.typography.titleSmall)
+                                Text("Followers: ${u.followersCount} · Views: ${u.qualifyingViews} · Suspended: ${u.monetizationSuspended}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            OutlinedButton(onClick = { onToggleMonetizationSuspend(u) }) {
+                                Text(if (u.monetizationSuspended) "Restore" else "Suspend")
+                            }
+                        }
+                    }
+                }
+                "Videos" -> items(videos, key = { it.id }) { v ->
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(v.caption.ifBlank { "(untitled)" }, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                Text("@${v.creatorHandle} · ${v.status}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            OutlinedButton(onClick = { onSetVideoStatus(v, if (v.status == "active") "removed" else "active") }) {
+                                Text(if (v.status == "active") "Hide" else "Restore")
+                            }
+                        }
+                    }
+                }
+                "Posts" -> items(posts, key = { it.id }) { p ->
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(p.text.ifBlank { "[Photo Post]" }, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                                Text("@${p.authorHandle} · ${p.visibility} · ${p.status}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            OutlinedButton(onClick = { onSetPostStatus(p.id, if (p.status == "active") "removed" else "active") }) {
+                                Text(if (p.status == "active") "Remove" else "Restore")
+                            }
+                        }
+                    }
+                }
+                "Dating" -> items(datingProfiles, key = { it.userId }) { d ->
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text("${d.displayName}, ${d.age} (@${d.handle})", style = MaterialTheme.typography.titleSmall)
+                            Text("18+ confirmed: ${d.adultConfirmed} · City: ${d.city} · Status: ${d.status}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                "Chat Mod" -> item {
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            "End-user private chat messages stay protected by participant-only Firestore rules. Review flagged chats through Reports.",
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+                "Reports" -> items(reports, key = { it.id }) { r ->
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("${r.targetType.uppercase()} · ${r.reason} (${r.status})", style = MaterialTheme.typography.titleSmall)
+                            Text(r.targetLabel, style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { onModerateReport(r, "dismissed", "No violation", false) }) { Text("Dismiss") }
+                                Button(onClick = { onModerateReport(r, "actioned", "Removed by admin", true) }) { Text("Action") }
+                            }
+                        }
+                    }
+                }
+                "Monetization" -> item {
+                    var globalOn by remember(monetizationConfig) { mutableStateOf(monetizationConfig.monetizationGlobalEnabled) }
+                    var giftsOn by remember(monetizationConfig) { mutableStateOf(monetizationConfig.giftsEnabled) }
+                    var subsOn by remember(monetizationConfig) { mutableStateOf(monetizationConfig.subscriptionsEnabled) }
+                    var daily by remember(monetizationConfig) { mutableStateOf(monetizationConfig.dailyBonusCoins.toString()) }
+                    var ref by remember(monetizationConfig) { mutableStateOf(monetizationConfig.referralBonusCoins.toString()) }
+                    var minFol by remember(monetizationConfig) { mutableStateOf(monetizationConfig.minFollowersVideo.toString()) }
+                    var minViews by remember(monetizationConfig) { mutableStateOf(monetizationConfig.minViewsVideo.toString()) }
+                    var minLive by remember(monetizationConfig) { mutableStateOf(monetizationConfig.minFollowersLive.toString()) }
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AdminToggle("Global Monetization", globalOn) { globalOn = it }
+                            AdminToggle("Virtual Gifts & Stars", giftsOn) { giftsOn = it }
+                            AdminToggle("Fan Subscriptions", subsOn) { subsOn = it }
+                            OutlinedTextField(value = daily, onValueChange = { daily = it }, label = { Text("Daily bonus coins") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = ref, onValueChange = { ref = it }, label = { Text("Referral bonus coins") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = minFol, onValueChange = { minFol = it }, label = { Text("Min followers (video)") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = minViews, onValueChange = { minViews = it }, label = { Text("Min views (video)") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = minLive, onValueChange = { minLive = it }, label = { Text("Min followers (LIVE)") }, modifier = Modifier.fillMaxWidth())
+                            Button(onClick = {
+                                onSaveMonetizationConfig(
+                                    monetizationConfig.copy(
+                                        monetizationGlobalEnabled = globalOn,
+                                        giftsEnabled = giftsOn,
+                                        subscriptionsEnabled = subsOn,
+                                        dailyBonusCoins = daily.toDoubleOrNull() ?: 5.0,
+                                        referralBonusCoins = ref.toDoubleOrNull() ?: 8.0,
+                                        minFollowersVideo = minFol.toLongOrNull() ?: 1000L,
+                                        minViewsVideo = minViews.toLongOrNull() ?: 10000L,
+                                        minFollowersLive = minLive.toLongOrNull() ?: 20L
+                                    )
+                                )
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Save Monetization Config") }
+                        }
+                    }
+                }
+                "Wallets" -> items(wallets, key = { it.id.ifBlank { it.userId } }) { w ->
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(w.userId.take(12), style = MaterialTheme.typography.titleSmall)
+                            Text("${formatCoins(w.availableCoins)} c ($${String.format("%.2f", coinsToUsd(w.availableCoins))})", color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+                "Payouts" -> items(payouts, key = { it.id }) { p ->
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("@${p.userHandle} · ${p.method.uppercase()} · $${String.format("%.2f", p.usdAmount)}", style = MaterialTheme.typography.titleSmall)
+                            Text("${p.accountLabel} · Status: ${p.status}", style = MaterialTheme.typography.bodySmall)
+                            if (p.status == "pending") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { onReviewPayout(p, "rejected", "Compliance review") }) { Text("Reject") }
+                                    Button(onClick = { onReviewPayout(p, "approved", "Approved for transfer") }) { Text("Approve") }
+                                }
+                            }
+                        }
+                    }
+                }
+                "KYC" -> items(kycList, key = { it.userId }) { k ->
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("${k.fullName} (@${k.userHandle}) — ${k.status.uppercase()}", style = MaterialTheme.typography.titleSmall)
+                            Text("${k.idDocumentType.replace("_", " ").uppercase()} · ID ending ${k.idLastFour} · ${k.country} · ${k.phoneNumber}", style = MaterialTheme.typography.bodySmall)
+                            if (k.idDocumentUrl.isNotBlank()) {
+                                AsyncImage(model = k.idDocumentUrl, contentDescription = "Submitted government ID", modifier = Modifier.fillMaxWidth().height(190.dp))
+                            } else {
+                                Text("ID image not uploaded", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { onReviewKyc(k, "rejected", "Document mismatch") }) { Text("Reject") }
+                                Button(onClick = { onReviewKyc(k, "verified", "Identity verified") }) { Text("Verify") }
+                            }
+                        }
+                    }
+                }
+                "AdMob" -> item {
+                    var adsOn by remember(adConfig) { mutableStateOf(adConfig.adsEnabled) }
+                    var banner by remember(adConfig) { mutableStateOf(adConfig.bannerEnabled) }
+                    var native by remember(adConfig) { mutableStateOf(adConfig.nativeFeedEnabled) }
+                    var inter by remember(adConfig) { mutableStateOf(adConfig.interstitialEnabled) }
+                    var rewarded by remember(adConfig) { mutableStateOf(adConfig.rewardedEnabled) }
+                    var maxHr by remember(adConfig) { mutableStateOf(adConfig.maxAdsPerHour.toString()) }
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("AdMob Placement Controls", style = MaterialTheme.typography.titleMedium)
+                            AdminToggle("Ads Master Switch", adsOn) { adsOn = it }
+                            AdminToggle("Banner Ads", banner) { banner = it }
+                            AdminToggle("Native Feed Ads", native) { native = it }
+                            AdminToggle("Interstitial Frequency Cap", inter) { inter = it }
+                            AdminToggle("Rewarded Video (1.50 coins)", rewarded) { rewarded = it }
+                            OutlinedTextField(value = maxHr, onValueChange = { maxHr = it.filter { c -> c.isDigit() } }, label = { Text("Max ads per hour") }, modifier = Modifier.fillMaxWidth())
+                            Button(onClick = {
+                                onSaveAdConfig(adConfig.copy(adsEnabled = adsOn, bannerEnabled = banner, nativeFeedEnabled = native, interstitialEnabled = inter, rewardedEnabled = rewarded, maxAdsPerHour = maxHr.toLongOrNull() ?: 6L))
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Save AdMob Config") }
+                        }
+                    }
+                }
+                "Surveys" -> item {
+                    var title by remember { mutableStateOf("") }
+                    var q by remember { mutableStateOf("") }
+                    var opts by remember { mutableStateOf("Daily, Weekly, Monthly") }
+                    var reward by remember { mutableStateOf("5") }
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Create Survey Task (${surveys.size} active)", style = MaterialTheme.typography.titleMedium)
+                            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = q, onValueChange = { q = it }, label = { Text("Question") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = opts, onValueChange = { opts = it }, label = { Text("Options (comma separated)") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = reward, onValueChange = { reward = it }, label = { Text("Reward coins") }, modifier = Modifier.fillMaxWidth())
+                            Button(onClick = {
+                                if (title.isNotBlank() && q.isNotBlank()) {
+                                    onCreateSurvey(title, q, q, opts, reward.toDoubleOrNull() ?: 5.0)
+                                    title = ""; q = ""
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Publish Survey") }
+                        }
+                    }
+                }
+                "Referrals" -> item {
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            "Referral fraud guards active in Firestore rules: self-referrals denied, duplicate referredUid documents denied, reward rate = ${monetizationConfig.referralBonusCoins} coins.",
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                }
+                "LIVE" -> items(liveSessions, key = { it.id }) { s ->
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(s.title, style = MaterialTheme.typography.titleSmall)
+                                Text("@${s.hostHandle} · ${s.viewersCount} viewers", style = MaterialTheme.typography.bodySmall)
+                            }
+                            OutlinedButton(onClick = { onEndLive(s.id) }) { Text("End") }
+                        }
+                    }
+                }
+                "Stickers" -> {
+                    item {
+                        var label by remember { mutableStateOf("") }
+                        var cat by remember { mutableStateOf("Deer") }
+                        var sym by remember { mutableStateOf("🦌") }
+                        var kind by remember { mutableStateOf("sticker") }
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Add Sticker / GIF (${stickers.size} total)", style = MaterialTheme.typography.titleMedium)
+                                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Label") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = cat, onValueChange = { cat = it }, label = { Text("Category") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = sym, onValueChange = { sym = it.take(8) }, label = { Text("Symbol / Emoji") }, modifier = Modifier.fillMaxWidth())
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(selected = kind == "sticker", onClick = { kind = "sticker" }, label = { Text("Sticker") })
+                                    FilterChip(selected = kind == "gif", onClick = { kind = "gif" }, label = { Text("GIF") })
+                                }
+                                Button(onClick = {
+                                    if (label.isNotBlank() && sym.isNotBlank()) {
+                                        onAddSticker(label, cat, sym, kind)
+                                        label = ""
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("Add to Pack") }
+                            }
+                        }
+                    }
+                }
+                "Marketplace" -> items(marketplaceItems, key = { it.id }) { m ->
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(m.title, style = MaterialTheme.typography.titleSmall)
+                                Text("@${m.sellerHandle} · ${m.category}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text(formatPrice(m.priceCents), color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+                "Settings" -> item {
+                    var ann by remember(platformConfig) { mutableStateOf(platformConfig.announcement) }
+                    var uploads by remember(platformConfig) { mutableStateOf(platformConfig.uploadsEnabled) }
+                    var market by remember(platformConfig) { mutableStateOf(platformConfig.marketplaceEnabled) }
+                    var maint by remember(platformConfig) { mutableStateOf(platformConfig.maintenanceMode) }
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = ann, onValueChange = { ann = it }, label = { Text("Announcement banner") }, modifier = Modifier.fillMaxWidth())
+                            AdminToggle("Uploads enabled", uploads) { uploads = it }
+                            AdminToggle("Marketplace enabled", market) { market = it }
+                            AdminToggle("Maintenance mode", maint) { maint = it }
+                            Button(onClick = { onSavePlatformConfig(ann, uploads, market, maint) }, modifier = Modifier.fillMaxWidth()) { Text("Save Settings") }
+                        }
+                    }
+                }
+                "Audit Logs" -> items(auditLogs, key = { it.id }) { a ->
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text("${a.action} · ${a.targetType}/${a.targetId.take(10)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            Text("@${a.adminHandle}: ${a.note}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminToggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}

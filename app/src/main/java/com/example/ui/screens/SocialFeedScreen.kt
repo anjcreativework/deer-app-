@@ -70,6 +70,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -104,6 +105,7 @@ private val REACTIONS = listOf(
 fun SocialFeedScreen(
     currentUser: UserProfile,
     posts: List<SocialPost>,
+    profiles: List<UserProfile>,
     followingIds: Set<String>,
     blockedIds: Set<String>,
     savedPostIds: Set<String>,
@@ -112,7 +114,7 @@ fun SocialFeedScreen(
     stickers: List<StickerItem>,
     activeComments: List<PostComment>,
     onBack: () -> Unit,
-    onCreatePost: (text: String, photoUris: List<String>, posterPreset: String, hashtags: String, tagged: String, visibility: String) -> Unit,
+    onCreatePost: (text: String, photoUris: List<String>, posterPreset: String, hashtags: String, tagged: String, visibility: String, affiliateUrl: String, whatsappNumber: String) -> Unit,
     onUpdatePost: (postId: String, text: String, visibility: String) -> Unit,
     onDeletePost: (postId: String) -> Unit,
     onReact: (SocialPost, String) -> Unit,
@@ -123,6 +125,7 @@ fun SocialFeedScreen(
     onBlockUser: (targetId: String, targetHandle: String) -> Unit,
     onReportPost: (SocialPost) -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenCommunities: () -> Unit = {},
     onOpenRewardedAd: () -> Unit
 ) {
     BackHandler { onBack() }
@@ -174,7 +177,8 @@ fun SocialFeedScreen(
                     }
                     Text("Social Feed", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(end = 8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onOpenCommunities) { Text("Groups") }
                     FilterChip(
                         selected = !sortByPopular,
                         onClick = { sortByPopular = false },
@@ -247,6 +251,7 @@ fun SocialFeedScreen(
                     items(filteredPosts, key = { it.id }) { post ->
                         SocialPostCard(
                             post = post,
+                            creatorAvatarUrl = profiles.firstOrNull { it.userId == post.authorId }?.avatarUrl.orEmpty(),
                             isOwn = post.authorId == currentUser.userId,
                             isSaved = post.id in savedPostIds,
                             myReaction = postReactions[post.id],
@@ -304,8 +309,8 @@ fun SocialFeedScreen(
     if (showComposer) {
         PostComposerDialog(
             onDismiss = { showComposer = false },
-            onPublish = { text, uris, preset, tags, tagged, vis ->
-                onCreatePost(text, uris, preset, tags, tagged, vis)
+            onPublish = { text, uris, preset, tags, tagged, vis, affiliate, whatsapp ->
+                onCreatePost(text, uris, preset, tags, tagged, vis, affiliate, whatsapp)
                 showComposer = false
             }
         )
@@ -342,6 +347,7 @@ fun SocialFeedScreen(
 @Composable
 private fun SocialPostCard(
     post: SocialPost,
+    creatorAvatarUrl: String,
     isOwn: Boolean,
     isSaved: Boolean,
     myReaction: String?,
@@ -364,12 +370,14 @@ private fun SocialPostCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                NeonAvatar(
-                    post.authorName,
-                    if (post.authorCreatorBadge) "violet" else "cyan",
-                    size = 40.dp,
-                    modifier = Modifier.clickable { onOpenProfile() }
-                )
+                if (creatorAvatarUrl.isNotBlank()) {
+                    AsyncImage(model = creatorAvatarUrl, contentDescription = "Creator profile photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable { onOpenProfile() })
+                } else {
+                    NeonAvatar(post.authorName, if (post.authorCreatorBadge) "violet" else "cyan",
+                        size = 40.dp, modifier = Modifier.clickable { onOpenProfile() })
+                }
                 Column(modifier = Modifier.weight(1f).clickable { onOpenProfile() }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(post.authorName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -406,6 +414,20 @@ private fun SocialPostCard(
             if (post.text.isNotBlank()) {
                 Text(post.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             }
+            val postUriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+            if (post.affiliateUrl.isNotBlank()) {
+                TextButton(onClick = {
+                    val raw = post.affiliateUrl.trim()
+                    val target = if (raw.startsWith("https://", true) || raw.startsWith("http://", true)) raw else "https://" + raw
+                    runCatching { postUriHandler.openUri(target) }
+                }) { Text("Open link", color = MaterialTheme.colorScheme.primary) }
+            }
+            if (post.whatsappNumber.isNotBlank()) {
+                TextButton(onClick = {
+                    val digits = post.whatsappNumber.filter { it.isDigit() }
+                    if (digits.length >= 7) runCatching { postUriHandler.openUri("https://wa.me/" + digits) }
+                }) { Text("Chat on WhatsApp", color = Color(0xFF25D366)) }
+            }
 
             if (post.taggedUsers.isNotEmpty() || post.hashtags.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -419,16 +441,14 @@ private fun SocialPostCard(
             }
 
             if (post.photoUris.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(post.photoUris) { uriStr ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    post.photoUris.forEach { uriStr ->
                         AsyncImage(
                             model = uriStr,
-                            contentDescription = "Post attachment photo",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(width = 240.dp, height = 180.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                            contentDescription = "Full post attachment photo",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 380.dp)
+                                .clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
                         )
                     }
                 }
@@ -436,8 +456,9 @@ private fun SocialPostCard(
                 Image(
                     painter = painterResource(posterDrawableForPreset(post.posterPreset)),
                     contentDescription = "Post featured visual",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(14.dp))
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 380.dp).clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
             }
 
@@ -489,12 +510,14 @@ private fun SocialPostCard(
 @Composable
 private fun PostComposerDialog(
     onDismiss: () -> Unit,
-    onPublish: (text: String, photoUris: List<String>, posterPreset: String, hashtags: String, tagged: String, visibility: String) -> Unit
+    onPublish: (text: String, photoUris: List<String>, posterPreset: String, hashtags: String, tagged: String, visibility: String, affiliateUrl: String, whatsappNumber: String) -> Unit
 ) {
     var text by remember { mutableStateOf("") }
     var hashtags by remember { mutableStateOf("") }
     var tagged by remember { mutableStateOf("") }
     var visibility by remember { mutableStateOf("public") }
+    var affiliateUrl by remember { mutableStateOf("") }
+    var whatsappNumber by remember { mutableStateOf("") }
     var preset by remember { mutableStateOf("") }
     var pickedUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
 
@@ -538,6 +561,20 @@ private fun PostComposerDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(
+                    value = affiliateUrl,
+                    onValueChange = { affiliateUrl = it.take(500) },
+                    label = { Text("Affiliate / external link (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = whatsappNumber,
+                    onValueChange = { whatsappNumber = it.filter { ch -> ch.isDigit() || ch == '+' }.take(20) },
+                    label = { Text("WhatsApp contact number (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 OutlinedButton(
                     onClick = {
                         multiPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -564,7 +601,7 @@ private fun PostComposerDialog(
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                     Spacer(Modifier.width(8.dp))
                     Button(
-                        onClick = { onPublish(text, pickedUris.map { it.toString() }, preset, hashtags, tagged, visibility) },
+                        onClick = { onPublish(text, pickedUris.map { it.toString() }, preset, hashtags, tagged, visibility, affiliateUrl, whatsappNumber) },
                         enabled = text.isNotBlank() || pickedUris.isNotEmpty() || preset.isNotBlank(),
                         modifier = Modifier.testTag("publish_social_post_button")
                     ) { Text("Publish") }

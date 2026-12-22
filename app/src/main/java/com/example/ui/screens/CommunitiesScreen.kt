@@ -1,0 +1,184 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.example.data.CommunityMembership
+import com.example.data.CommunitySpace
+import com.example.data.SocialPost
+import com.example.data.UserProfile
+
+@Composable
+fun CommunitiesScreen(
+    currentUser: UserProfile,
+    communities: List<CommunitySpace>,
+    memberships: List<CommunityMembership>,
+    posts: List<SocialPost>,
+    onBack: () -> Unit,
+    onCreate: (String, String, String, String, String) -> Unit,
+    onJoin: (CommunitySpace) -> Unit,
+    onLeave: (CommunitySpace) -> Unit,
+    onUpdate: (CommunitySpace, String, String, String, String) -> Unit,
+    onCreatePost: (CommunitySpace, String) -> Unit
+) {
+    BackHandler { onBack() }
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    var showCreate by remember { mutableStateOf(false) }
+    var showEdit by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Community") }
+    var type by remember { mutableStateOf("group") }
+    var privacy by remember { mutableStateOf("public") }
+    var postText by remember { mutableStateOf("") }
+    val selected = communities.firstOrNull { it.id == selectedId }
+    val membership = selected?.let { space -> memberships.firstOrNull { it.communityId == space.id } }
+
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { if (selected != null) selectedId = null else onBack() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+                Text(if (selected == null) "Groups & Pages" else selected.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                if (selected == null) TextButton(onClick = { name = ""; description = ""; category = "Community"; type = "group"; privacy = "public"; showCreate = true }) { Text("Create +") }
+                else if (selected.ownerId == currentUser.userId) TextButton(onClick = {
+                    name = selected.name; description = selected.description; category = selected.category; privacy = selected.privacy; showEdit = true
+                }) { Text("Edit") }
+            }
+
+            if (selected == null) {
+                Text("Discover communities, join groups and follow pages.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(communities, key = { it.id }) { space ->
+                        Card(modifier = Modifier.fillMaxWidth().clickable { selectedId = space.id }, shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(if (space.type == "group") Icons.Filled.Groups else Icons.Filled.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Text(space.name, style = MaterialTheme.typography.titleMedium)
+                                }
+                                Text(space.description.ifBlank { "No description yet." }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(space.type.uppercase() + " · " + space.privacy.uppercase() + " · " +
+                                    (if (space.type == "page") space.followerCount.toString() + " followers" else space.memberCount.toString() + " members"),
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                    if (communities.isEmpty()) item { Text("No communities yet. Create the first Group or Page.", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            } else {
+                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    item {
+                        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(selected.description.ifBlank { "Add a description to tell people about this " + selected.type + "." })
+                                Text(selected.type.uppercase() + " · " + selected.privacy.uppercase() + " · " +
+                                    (if (selected.type == "page") selected.followerCount.toString() + " followers" else selected.memberCount.toString() + " members"))
+                                if (selected.ownerId == currentUser.userId) Text("You are the owner. You can edit this community.", color = MaterialTheme.colorScheme.primary)
+                                when {
+                                    membership?.status == "pending" -> Text("Join request pending approval.", color = MaterialTheme.colorScheme.secondary)
+                                    membership?.status == "active" && membership.role == "owner" -> Text("Owner access enabled.", color = MaterialTheme.colorScheme.primary)
+                                    membership?.status == "active" -> Text(if (selected.type == "page") "You follow this Page." else "You are a member of this Group.")
+                                    else -> Button(onClick = { onJoin(selected) }, modifier = Modifier.fillMaxWidth()) {
+                                        Text(if (selected.type == "page") "Follow Page" else if (selected.privacy == "private") "Request to Join" else "Join Group")
+                                    }
+                                }
+                                if (membership?.status == "active" && membership.role != "owner") TextButton(onClick = { onLeave(selected) }) {
+                                    Text(if (selected.type == "page") "Unfollow Page" else "Leave Group")
+                                }
+                            }
+                        }
+                    }
+                    if (selected.privacy == "public" && membership?.status == "active") {
+                        item {
+                            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(postText, { postText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Write a post to " + selected.name) })
+                                    Button(onClick = { if (postText.isNotBlank()) { onCreatePost(selected, postText.trim()); postText = "" } },
+                                        enabled = postText.isNotBlank(), modifier = Modifier.align(Alignment.End)) { Text("Publish") }
+                                }
+                            }
+                        }
+                        val spacePosts = posts.filter { it.communityId == selected.id }.sortedByDescending { it.createdAt?.seconds ?: 0L }
+                        items(spacePosts, key = { it.id }) { post ->
+                            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(post.authorName, style = MaterialTheme.typography.titleSmall)
+                                    if (post.text.isNotBlank()) Text(post.text)
+                                    if (post.photoUris.isNotEmpty()) Text(post.photoUris.size.toString() + " photo attachment(s)", color = MaterialTheme.colorScheme.secondary)
+                                }
+                            }
+                        }
+                        if (spacePosts.isEmpty()) item { Text("No posts in this community yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    } else if (selected.privacy == "private") {
+                        item { Text("Private group content is visible to approved members only.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreate || showEdit) {
+        val editing = showEdit
+        AlertDialog(
+            onDismissRequest = { showCreate = false; showEdit = false },
+            title = { Text(if (editing) "Edit community" else "Create a Group or Page") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!editing) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = type == "group", onClick = { type = "group" }, label = { Text("Group") })
+                        FilterChip(selected = type == "page", onClick = { type = "page"; privacy = "public" }, label = { Text("Page") })
+                    }
+                    OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
+                    OutlinedTextField(description, { description = it }, label = { Text("Description") }, minLines = 2)
+                    OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
+                    if (type == "group") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = privacy == "public", onClick = { privacy = "public" }, label = { Text("Public") })
+                        FilterChip(selected = privacy == "private", onClick = { privacy = "private" }, label = { Text("Private") })
+                    } else Text("Pages are public and can be followed by anyone.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (editing && selected != null) onUpdate(selected, name, description, category, privacy)
+                    else onCreate(name, description, type, privacy, category)
+                    showCreate = false; showEdit = false
+                }, enabled = name.trim().length >= 3) { Text(if (editing) "Save changes" else "Create") }
+            },
+            dismissButton = { TextButton(onClick = { showCreate = false; showEdit = false }) { Text("Cancel") } }
+        )
+    }
+}
