@@ -77,7 +77,6 @@ import com.example.ui.components.ReportDialog
 import com.example.ui.screens.AdminControlCenterScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CreatorToolsScreen
-import com.example.ui.screens.CommunitiesScreen
 import com.example.ui.screens.DatingScreen
 import com.example.ui.screens.FeedScreen
 import com.example.ui.screens.LiveHubScreen
@@ -116,7 +115,6 @@ private sealed interface SubRoute {
     data object CreatorTools : SubRoute
     data object Marketplace : SubRoute
     data object SocialFeed : SubRoute
-    data object Communities : SubRoute
     data object Monetization : SubRoute
     data object SurveyNetwork : SubRoute
     data object Dating : SubRoute
@@ -425,24 +423,6 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             onReportListing = {
                                 pendingReport = PendingReport("listing", it.id, null, it.title)
                             }
-                        )
-                        SubRoute.Communities -> CommunitiesScreen(
-                            currentUser = safeProfile,
-                            communities = communities,
-                            memberships = myCommunityMemberships,
-                            posts = posts,
-                            onBack = { subRoute = SubRoute.SocialFeed },
-                            onJoin = { vm.joinCommunity(it) },
-                            onLeave = { vm.leaveCommunity(it) },
-                            onUpdate = { space, name, desc, category, privacy ->
-                                vm.updateCommunity(space, name, desc, category, privacy)
-                            },
-                            onUploadImage = { space, uri, isCover -> vm.uploadCommunityImage(space, uri, isCover) },
-                            onCreatePost = { space, text, imageUris, videoUri ->
-                                platformVm.createCommunityPost(safeProfile, space, text, imageUris, videoUri)
-                            },
-                            onAddAdmin = { space, handle -> vm.addCommunityAdmin(space, handle) },
-                            onRequestMonetization = { space -> vm.requestCommunityMonetization(space) }
                         )
                         SubRoute.SocialFeed -> SocialFeedScreen(
                             currentUser = safeProfile,
