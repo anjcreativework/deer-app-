@@ -74,6 +74,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -259,6 +260,7 @@ fun MarketplaceScreen(
     var selectedCategory by remember { mutableStateOf("All") }
     var tab by remember { mutableStateOf("browse") }
     var showCreateDialog by remember { mutableStateOf(false) }
+    val marketplaceUriHandler = LocalUriHandler.current
 
     val categories = listOf("All", "LUTs", "Audio", "Presets", "Merch", "3D Assets")
     val filtered = remember(items, selectedCategory) {
@@ -409,8 +411,13 @@ fun MarketplaceScreen(
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(item.title, style = MaterialTheme.typography.titleLarge, color = DeerTextPrimary)
                                 Text(item.description, style = MaterialTheme.typography.bodyMedium, color = DeerTextSecondary, maxLines = 3)
-                                if (item.location.isNotBlank()) Text("Location · " + item.location, style = MaterialTheme.typography.labelMedium, color = DeerTextSecondary)
-                                if (item.contactNumber.isNotBlank()) Text("Contact · " + item.contactNumber, style = MaterialTheme.typography.labelMedium, color = DeerCyan)
+                                if (item.location.isNotBlank()) Text("⌖  " + item.location, style = MaterialTheme.typography.labelMedium, color = DeerTextSecondary)
+                                if (item.contactNumber.isNotBlank()) {
+                                    TextButton(onClick = {
+                                        val digits = item.contactNumber.filter { it.isDigit() }
+                                        if (digits.length >= 7) runCatching { marketplaceUriHandler.openUri("https://wa.me/" + digits) }
+                                    }) { Text("WhatsApp seller · " + item.contactNumber, color = Color(0xFF25D366)) }
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
