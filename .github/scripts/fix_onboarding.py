@@ -7,6 +7,9 @@ app = root / "app/src/main/java/com/example/ui/DeerApp.kt"
 
 def replace_once(path, old, new):
     text = path.read_text()
+    if new in text:
+        print(f"Already patched: {path}")
+        return
     if old not in text:
         raise SystemExit(f"Expected source section not found in {path}")
     path.write_text(text.replace(old, new, 1))
