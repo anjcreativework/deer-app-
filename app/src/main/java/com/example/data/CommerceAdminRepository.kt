@@ -86,6 +86,40 @@ class CommerceAdminRepository(private val db: FirebaseFirestore) {
                 throw error
             }
 
+    fun observeSellerOrders(uid: String): Flow<List<MarketplaceOrder>> =
+        db.collection("orders").whereEqualTo("sellerId", uid).snapshots()
+            .map { snap ->
+                snap.toObjects(MarketplaceOrder::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedByDescending { it.createdAt?.seconds ?: 0L }
+            }
+            .catch { error ->
+                logError(error, OperationType.LIST, "seller_orders", uid)
+                throw error
+            }
+
+    suspend fun fulfillOrder(order: MarketplaceOrder): Result<Unit> = runWrite(OperationType.UPDATE, "orders/${order.id}") {
+        val uid = requireUserId()
+        val orderRef = db.collection("orders").document(order.id)
+        val itemRef = db.collection("marketplace_items").document(order.itemId)
+        db.runTransaction { transaction ->
+            val orderSnap = transaction.get(orderRef)
+            val itemSnap = transaction.get(itemRef)
+            require(orderSnap.exists() && orderSnap.getString("sellerId") == uid) { "Only the seller can complete this order." }
+            require(orderSnap.getString("status") == "requested") { "This order has already been processed." }
+            require(itemSnap.exists()) { "The product listing no longer exists." }
+            val reserved = itemSnap.getLong("reservedCount") ?: 0L
+            val sold = itemSnap.getLong("soldCount") ?: 0L
+            val quantity = itemSnap.getLong("stockQuantity") ?: 1L
+            require(reserved > 0L && sold < quantity) { "No reserved stock is available for this order." }
+            transaction.update(orderRef, mapOf("status" to "fulfilled", "updatedAt" to FieldValue.serverTimestamp()))
+            transaction.update(itemRef, mapOf(
+                "reservedCount" to reserved - 1L,
+                "soldCount" to sold + 1L,
+                "updatedAt" to FieldValue.serverTimestamp()
+            ))
+        }.await()
+    }
+
     fun observeMyReports(uid: String): Flow<List<ModerationReport>> =
         db.collection("reports")
             .whereEqualTo("reporterId", uid)
