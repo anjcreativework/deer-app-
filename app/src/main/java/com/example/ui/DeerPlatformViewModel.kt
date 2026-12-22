@@ -26,6 +26,7 @@ import com.example.data.SocialPostsRepository
 import com.example.data.StickerItem
 import com.example.data.DEFAULT_STICKERS
 import com.example.data.SurveyTask
+import com.example.data.SurveyClaim
 import com.example.data.UserBlock
 import com.example.data.UserProfile
 import com.example.data.Wallet
@@ -80,6 +81,8 @@ class DeerPlatformViewModel(
     val allAuditLogs: StateFlow<List<AuditLog>> = _allAuditLogs.asStateFlow()
     private val _allWallets = MutableStateFlow<List<Wallet>>(emptyList())
     val allWallets: StateFlow<List<Wallet>> = _allWallets.asStateFlow()
+    private val _allSurveyClaims = MutableStateFlow<List<SurveyClaim>>(emptyList())
+    val allSurveyClaims: StateFlow<List<SurveyClaim>> = _allSurveyClaims.asStateFlow()
     private var adminStarted = false
 
     val posts: StateFlow<List<SocialPost>> = postsRepo.observePublicPosts()
@@ -172,6 +175,11 @@ class DeerPlatformViewModel(
             monetizationRepo.observeAllWalletsAdmin()
                 .catch { e -> handleStreamError("allWallets", e) }
                 .collect { _allWallets.value = it }
+        }
+        viewModelScope.launch {
+            monetizationRepo.observeAllSurveyClaimsAdmin()
+                .catch { e -> handleStreamError("allSurveyClaims", e) }
+                .collect { _allSurveyClaims.value = it }
         }
     }
 
@@ -562,6 +570,14 @@ class DeerPlatformViewModel(
             monetizationRepo.adminCreateSurvey(admin, title, desc, question, optionsCsv, reward)
                 .onSuccess { emitToast("Survey task created") }
                 .onFailure { emitToast(friendlyError(it, "Could not create survey")) }
+        }
+    }
+
+    fun adminReviewSurveyClaim(admin: UserProfile, claim: SurveyClaim, decision: String) {
+        viewModelScope.launch {
+            monetizationRepo.adminReviewSurveyClaim(admin, claim, decision)
+                .onSuccess { emitToast(if (decision == "approved") "Survey approved and coins credited" else "Survey rejected") }
+                .onFailure { emitToast(friendlyError(it, "Could not review survey submission")) }
         }
     }
 
