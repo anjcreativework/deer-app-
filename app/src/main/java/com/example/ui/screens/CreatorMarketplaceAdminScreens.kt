@@ -254,7 +254,7 @@ fun MarketplaceScreen(
     currentUserId: String,
     marketplaceEnabled: Boolean,
     onBack: () -> Unit = {},
-    onCreateListing: (title: String, desc: String, category: String, price: Double, currencyCode: String, preset: String, image: Uri?, location: String, contact: String, stockQuantity: Long) -> Unit,
+    onCreateListing: (title: String, desc: String, category: String, price: Double, currencyCode: String, preset: String, images: List<Uri>, location: String, contact: String, stockQuantity: Long) -> Unit,
     onPlaceOrder: (MarketplaceItem) -> Unit,
     onFulfillOrder: (MarketplaceOrder) -> Unit = {},
     onReportListing: (MarketplaceItem) -> Unit
@@ -385,9 +385,11 @@ fun MarketplaceScreen(
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column {
                             Box(modifier = Modifier.fillMaxWidth().height(150.dp)) {
-                                if (item.imageUrl.isNotBlank()) {
-                                    AsyncImage(model = item.imageUrl, contentDescription = item.title, contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize())
+                                if (item.imageUrls.isNotEmpty() || item.imageUrl.isNotBlank()) {
+                                    val gallery = item.imageUrls.ifEmpty { listOf(item.imageUrl) }
+                                    LazyRow(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        items(gallery) { photo -> AsyncImage(model = photo, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillParentMaxWidth().height(150.dp)) }
+                                    }
                                 } else {
                                     Image(
                                         painter = painterResource(posterDrawableForPreset(item.posterPreset)),
@@ -469,7 +471,7 @@ fun MarketplaceScreen(
 @Composable
 private fun CreateListingDialog(
     onDismiss: () -> Unit,
-    onCreate: (String, String, String, Double, String, String, Uri?, String, String, Long) -> Unit
+    onCreate: (String, String, String, Double, String, String, List<Uri>, String, String, Long) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var desc by remember { mutableStateOf("") }
@@ -479,11 +481,11 @@ private fun CreateListingDialog(
     var currencyMenuExpanded by remember { mutableStateOf(false) }
     val currencies = remember { Currency.getAvailableCurrencies().filter { it.currencyCode.length == 3 }.sortedBy { it.currencyCode } }
     var preset by remember { mutableStateOf("holo_deer") }
-    var imageUri by remember { mutableStateOf<Uri?>(null) }
+    var imageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var location by remember { mutableStateOf("") }
     var contact by remember { mutableStateOf("") }
     var stockQuantityText by remember { mutableStateOf("1") }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { imageUri = it }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { imageUris = it.take(5) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -498,11 +500,12 @@ private fun CreateListingDialog(
                 OutlinedButton(onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text(if (imageUri == null) "Add product photo" else "Change product photo")
+                    Text(if (imageUris.isEmpty()) "Add product photos (up to 5)" else "${imageUris.size}/5 product photos selected")
                 }
-                imageUri?.let { uri ->
-                    AsyncImage(model = uri, contentDescription = "Product photo preview", contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(14.dp)))
+                if (imageUris.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(imageUris) { uri -> AsyncImage(model = uri, contentDescription = "Product photo preview", contentScale = ContentScale.Crop, modifier = Modifier.size(104.dp).clip(RoundedCornerShape(12.dp))) }
+                    }
                 }
                 OutlinedTextField(value = location, onValueChange = { location = it.take(100) }, label = { Text("Location / City") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = contact, onValueChange = { contact = it.filter { ch -> ch.isDigit() || ch == '+' }.take(20) }, label = { Text("WhatsApp / Contact number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -535,7 +538,7 @@ private fun CreateListingDialog(
                     TextButton(onClick = onDismiss) { Text("Cancel", color = DeerTextSecondary) }
                     Spacer(Modifier.width(8.dp))
                     Button(
-                        onClick = { onCreate(title, desc, category, priceText.toDoubleOrNull() ?: 0.0, currencyCode, preset, imageUri, location, contact, stockQuantityText.toLongOrNull() ?: 1L) },
+                        onClick = { onCreate(title, desc, category, priceText.toDoubleOrNull() ?: 0.0, currencyCode, preset, imageUris, location, contact, stockQuantityText.toLongOrNull() ?: 1L) },
                         enabled = title.trim().length >= 2 && desc.trim().length >= 4 && (stockQuantityText.toLongOrNull() ?: 0L) in 1L..1_000_000L,
                         colors = ButtonDefaults.buttonColors(containerColor = DeerCyan, contentColor = DeerOnAccent)
                     ) {
