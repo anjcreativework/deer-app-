@@ -247,10 +247,10 @@ fun MonetizationWalletScreen(
                                     Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(36.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text("Rewarded Video Ad", style = MaterialTheme.typography.titleMedium)
-                                        Text("Voluntary watch = +1.50 coins. Never forced inside chats or LIVE.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Rewarded ads are being prepared. Coins will be added only after a verified ad watch.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    OutlinedButton(onClick = onClaimRewardedAd, modifier = Modifier.testTag("claim_rewarded_ad_button")) {
-                                        Text("+1.50")
+                                    OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.testTag("claim_rewarded_ad_button")) {
+                                        Text("Coming soon")
                                     }
                                 }
                             }
