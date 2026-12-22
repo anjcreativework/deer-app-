@@ -5,7 +5,6 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.storage.FirebaseStorage
 import android.net.Uri
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
@@ -524,18 +523,47 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
         require(idFrontImage != null) { "Please upload the FRONT side of your government-issued ID." }
         val requiresBackSide = docType == "national_id"
         require(!requiresBackSide || idBackImage != null) { "Please upload the BACK side of your National ID." }
-        suspend fun uploadIdSide(uri: Uri, side: String): String {
-            val objectPath = "kyc_documents/" + uid + "/id_" + side + "_" + System.currentTimeMillis() + ".jpg"
-            val imageRef = FirebaseStorage.getInstance().reference.child(objectPath)
-            val upload = imageRef.putFile(uri).await()
-            val uploadedSize = upload.metadata?.sizeBytes ?: 0L
-            require(uploadedSize in 1L..(8L * 1024L * 1024L)) { "Each ID photo must be larger than 0 bytes and no more than 8 MB." }
-            val contentType = upload.metadata?.contentType.orEmpty()
-            require(contentType in listOf("image/jpeg", "image/png", "image/webp")) { "Upload both ID sides as JPG, PNG or WebP images." }
-            return imageRef.downloadUrl.await().toString()
+        suspend fun uploadIdSide(uri: Uri, side: String): String = withContext(Dispatchers.IO) {
+            val resolver = com.google.firebase.Firebase.app.applicationContext.contentResolver
+            val mime = resolver.getType(uri)?.lowercase(Locale.US)
+                ?: throw IllegalArgumentException("Choose a JPG, PNG or WebP ID image.")
+            require(mime in listOf("image/jpeg", "image/png", "image/webp")) { "Upload ID photos as JPG, PNG or WebP." }
+            val bytes = resolver.openInputStream(uri)?.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= 8 * 1024 * 1024) { "Each ID photo must be 8 MB or smaller." }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            } ?: throw IllegalArgumentException("Could not read the selected ID photo.")
+            require(bytes.isNotEmpty()) { "The selected ID photo is empty." }
+            val token = auth.currentUser?.getIdToken(true)?.await()?.token
+                ?: throw IllegalStateException("Please sign in again to upload your ID.")
+            val url = URL("$DEER_REWARD_API/v1/kyc/upload?side=$side")
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; doOutput = true; connectTimeout = 20000; readTimeout = 30000
+                setFixedLengthStreamingMode(bytes.size)
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", mime)
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                connection.outputStream.use { it.write(bytes) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val json = if (response.isBlank()) JSONObject() else JSONObject(response)
+                if (code !in 200..299) throw IllegalStateException(json.optString("message").ifBlank { json.optString("error").ifBlank { "Secure ID upload failed ($code)." } })
+                json.getString("key")
+            } finally { connection.disconnect() }
         }
-        val idDocumentUrl = uploadIdSide(idFrontImage, "front")
-        val idBackDocumentUrl: String? = if (requiresBackSide) uploadIdSide(requireNotNull(idBackImage), "back") else null
+        val idDocumentKey = uploadIdSide(idFrontImage, "front")
+        val idBackDocumentKey: String? = if (requiresBackSide) uploadIdSide(requireNotNull(idBackImage), "back") else null
         db.collection("kyc_verifications").document(uid).set(
             mapOf(
                 "userId" to uid,
@@ -545,8 +573,10 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
                 "phoneVerified" to false,
                 "idDocumentType" to docType,
                 "idLastFour" to idLastFour.filter { it.isDigit() }.take(4),
-                "idDocumentUrl" to idDocumentUrl,
-                "idBackDocumentUrl" to idBackDocumentUrl,
+                "idDocumentKey" to idDocumentKey,
+                "idDocumentUrl" to "",
+                "idBackDocumentKey" to idBackDocumentKey,
+                "idBackDocumentUrl" to "",
                 "selfieConfirmed" to selfieConfirmed,
                 "country" to country.trim().take(60),
                 "status" to "pending",
