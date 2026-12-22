@@ -126,8 +126,10 @@ fun CommunitiesScreen(
                                 Text(space.type.uppercase() + " · " + space.privacy.uppercase() + " · " +
                                     (if (space.type == "page") space.followerCount.toString() + " followers" else space.memberCount.toString() + " members"),
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
                             }
                         }
+                    }
                     }
                     if (communities.isEmpty()) item { Text("No communities yet. Create the first Group or Page.", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
@@ -184,6 +186,7 @@ fun CommunitiesScreen(
                                     }
                             }
                         }
+                    }
                     }
                     if (selected.privacy == "public" && membership?.status == "active") {
                         item {
