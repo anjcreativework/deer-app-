@@ -253,6 +253,14 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
             .map { it.toObjects(Wallet::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
             .catch { if (it is CancellationException) throw it; emit(emptyList()) }
 
+    fun observeAllSurveyClaimsAdmin(): Flow<List<SurveyClaim>> =
+        db.collection("survey_claims").snapshots()
+            .map { snap ->
+                snap.toObjects(SurveyClaim::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedByDescending { it.createdAt?.seconds ?: 0L }
+            }
+            .catch { if (it is CancellationException) throw it; emit(emptyList()) }
+
     // --- REWARDS & WALLET ACTIONS ---
     suspend fun ensureReferralCode(profile: UserProfile): String {
         if (profile.referralCode.isNotBlank()) return profile.referralCode
@@ -735,6 +743,61 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
                 )
             ).await()
             logAdminAction(admin, "create_survey", "survey", ref.id, title)
+        }
+
+    suspend fun adminReviewSurveyClaim(admin: UserProfile, claim: SurveyClaim, decision: String): Result<Unit> =
+        runWrite(OperationType.UPDATE, "survey_claims/${claim.id}") {
+            require(decision == "approved" || decision == "rejected") { "Choose approve or reject." }
+            val claimRef = db.collection("survey_claims").document(claim.id)
+            val walletRef = db.collection("wallets").document(claim.userId)
+            val txRef = db.collection("coin_transactions").document("survey_" + claim.id)
+            db.runTransaction { transaction ->
+                val claimSnap = transaction.get(claimRef)
+                require(claimSnap.exists()) { "Survey submission no longer exists." }
+                require(claimSnap.getString("status") == "pending_review") { "This survey has already been reviewed." }
+                val coins = claimSnap.getDouble("rewardCoins") ?: claimSnap.getLong("rewardCoins")?.toDouble() ?: 0.0
+                require(coins > 0.0 && coins <= 500.0) { "Invalid survey reward amount." }
+                val walletSnap = transaction.get(walletRef)
+                if (decision == "approved") {
+                    val available = walletSnap.getDouble("availableCoins") ?: 0.0
+                    val total = walletSnap.getDouble("totalEarnedCoins") ?: 0.0
+                    val survey = walletSnap.getDouble("surveyCoins") ?: 0.0
+                    if (walletSnap.exists()) {
+                        transaction.update(walletRef, mapOf(
+                            "availableCoins" to available + coins,
+                            "totalEarnedCoins" to total + coins,
+                            "surveyCoins" to survey + coins,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        ))
+                    } else {
+                        transaction.set(walletRef, mapOf(
+                            "userId" to claim.userId,
+                            "availableCoins" to coins,
+                            "pendingCoins" to 0.0,
+                            "totalEarnedCoins" to coins,
+                            "surveyCoins" to coins,
+                            "starsBalance" to 0L,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        ))
+                    }
+                    transaction.set(txRef, mapOf(
+                        "userId" to claim.userId,
+                        "category" to "survey",
+                        "description" to "Survey reward · " + claimSnap.getString("surveyId").orEmpty(),
+                        "amountCoins" to coins,
+                        "status" to "credited",
+                        "createdAt" to FieldValue.serverTimestamp()
+                    ))
+                }
+                transaction.update(claimRef, mapOf(
+                    "status" to decision,
+                    "reviewedBy" to admin.userId,
+                    "adminNote" to if (decision == "approved") "Manually approved by DEER admin" else "Rejected by DEER admin",
+                    "reviewedAt" to FieldValue.serverTimestamp()
+                ))
+                coins
+            }.await()
+            logAdminAction(admin, "survey_${decision}", "survey_claim", claim.id, "User ${claim.userId}")
         }
 
     suspend fun adminAddSticker(admin: UserProfile, label: String, category: String, symbol: String, kind: String): Result<Unit> =
