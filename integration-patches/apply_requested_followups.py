@@ -1379,3 +1379,26 @@ if old in rs and new not in rs:
 
 # Repair and verify import insertion helpers use actual line breaks, not literal backslash-n.
 assert 'anchor + chr(10) + imported' in Path(__file__).read_text(encoding="utf-8")
+
+
+rules = Path("firestore.rules")
+rs = rules.read_text(encoding="utf-8")
+old = """      allow update: if request.auth != null &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.communityId == resource.data.communityId;"""
+new = """      allow update: if request.auth != null &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.communityId == resource.data.communityId &&
+        (
+          resource.data.userId == request.auth.uid ||
+          (
+            get(/databases/$(database)/documents/communities/$(resource.data.communityId)).data.ownerId == request.auth.uid &&
+            resource.data.status == 'pending' &&
+            request.resource.data.status in ['active','rejected'] &&
+            request.resource.data.role == resource.data.role
+          )
+        );"""
+if old in rs:
+    rules.write_text(rs.replace(old, new, 1), encoding="utf-8")
+    print("Enabled owner approval/rejection of private group join requests")
