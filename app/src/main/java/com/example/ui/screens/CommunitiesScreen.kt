@@ -47,7 +47,7 @@ fun CommunitiesScreen(
     memberships: List<CommunityMembership>,
     posts: List<SocialPost>,
     onBack: () -> Unit,
-    onCreate: (String, String, String, String, String) -> Unit,
+    onCreate: (String, String, String, String, String, (Boolean, String?) -> Unit) -> Unit,
     onJoin: (CommunitySpace) -> Unit,
     onLeave: (CommunitySpace) -> Unit,
     onUpdate: (CommunitySpace, String, String, String, String) -> Unit,
@@ -63,6 +63,8 @@ fun CommunitiesScreen(
     var type by remember { mutableStateOf("group") }
     var privacy by remember { mutableStateOf("public") }
     var postText by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
+    var createError by remember { mutableStateOf<String?>(null) }
     val selected = communities.firstOrNull { it.id == selectedId }
     val membership = selected?.let { space -> memberships.firstOrNull { it.communityId == space.id } }
 
@@ -73,7 +75,7 @@ fun CommunitiesScreen(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
                 Text(if (selected == null) "Groups & Pages" else selected.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                if (selected == null) TextButton(onClick = { name = ""; description = ""; category = "Community"; type = "group"; privacy = "public"; showCreate = true }) { Text("Create +") }
+                if (selected == null) TextButton(onClick = { name = ""; description = ""; category = "Community"; type = "group"; privacy = "public"; createError = null; showCreate = true }) { Text("Create +") }
                 else if (selected.ownerId == currentUser.userId) TextButton(onClick = {
                     name = selected.name; description = selected.description; category = selected.category; privacy = selected.privacy; showEdit = true
                 }) { Text("Edit") }
@@ -165,6 +167,7 @@ fun CommunitiesScreen(
                     OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
                     OutlinedTextField(description, { description = it }, label = { Text("Description") }, minLines = 2)
                     OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
+                    if (!createError.isNullOrBlank()) Text(createError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     if (type == "group") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = privacy == "public", onClick = { privacy = "public" }, label = { Text("Public") })
                         FilterChip(selected = privacy == "private", onClick = { privacy = "private" }, label = { Text("Private") })
@@ -173,12 +176,23 @@ fun CommunitiesScreen(
             },
             confirmButton = {
                 Button(onClick = {
-                    if (editing && selected != null) onUpdate(selected, name, description, category, privacy)
-                    else onCreate(name, description, type, privacy, category)
-                    showCreate = false; showEdit = false
-                }, enabled = name.trim().length >= 3) { Text(if (editing) "Save changes" else "Create") }
+                    if (editing && selected != null) {
+                        onUpdate(selected, name, description, category, privacy)
+                        showEdit = false
+                    } else {
+                        creating = true
+                        createError = null
+                        onCreate(name, description, type, privacy, category) { success, error ->
+                            creating = false
+                            if (success) showCreate = false else createError = error ?: "Could not create community. Please try again."
+                        }
+                    }
+                }, enabled = name.trim().length >= 3 && !creating) {
+                    if (creating) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text(if (editing) "Save changes" else "Create")
+                }
             },
-            dismissButton = { TextButton(onClick = { showCreate = false; showEdit = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { if (!creating) { showCreate = false; showEdit = false } }) { Text("Cancel") } }
         )
     }
 }
