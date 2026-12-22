@@ -188,6 +188,10 @@ service cloud.firestore {
              isOptionalString(data, 'location', 100) &&
              isOptionalString(data, 'contactNumber', 20) &&
              data.ordersCount is int && data.ordersCount >= 0 &&
+             (!('stockQuantity' in data) || (data.stockQuantity is int && data.stockQuantity >= 1 && data.stockQuantity <= 1000000)) &&
+             (!('soldCount' in data) || (data.soldCount is int && data.soldCount >= 0)) &&
+             (!('reservedCount' in data) || (data.reservedCount is int && data.reservedCount >= 0)) &&
+             isOptionalString(data, 'lastFulfilledOrderId', 128) &&
              data.createdAt is timestamp &&
              isValidTimestamp(data.updatedAt);
     }
@@ -835,6 +839,9 @@ service cloud.firestore {
                        incoming().sellerId == request.auth.uid &&
                        incoming().status == 'active' &&
                        incoming().ordersCount == 0 &&
+                       incoming().stockQuantity is int && incoming().stockQuantity >= 1 &&
+                       incoming().soldCount == 0 && incoming().reservedCount == 0 &&
+                       incoming().lastFulfilledOrderId == '' &&
                        isValidTimestamp(incoming().createdAt);
       allow update: if isSignedIn() && isValidId(itemId) && isValidMarketplaceItem(incoming()) && (
         (isAdmin() &&
@@ -850,8 +857,26 @@ service cloud.firestore {
         (existing().status == 'active' &&
          incoming().sellerId == existing().sellerId &&
          incoming().createdAt == existing().createdAt &&
-         incoming().diff(existing()).affectedKeys().hasOnly(['ordersCount', 'updatedAt']) &&
-         incoming().ordersCount == existing().ordersCount + 1)
+         incoming().diff(existing()).affectedKeys().hasOnly(['ordersCount', 'reservedCount', 'updatedAt']) &&
+         incoming().ordersCount == existing().ordersCount + 1 &&
+         incoming().reservedCount == existing().get('reservedCount', 0) + 1 &&
+         incoming().get('soldCount', 0) == existing().get('soldCount', 0) &&
+         incoming().get('stockQuantity', 1) == existing().get('stockQuantity', 1) &&
+         incoming().reservedCount + incoming().get('soldCount', 0) <= incoming().get('stockQuantity', 1)) ||
+        (existing().sellerId == request.auth.uid &&
+         existing().status != 'removed' &&
+         incoming().sellerId == existing().sellerId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['soldCount','reservedCount','lastFulfilledOrderId','updatedAt']) &&
+         incoming().soldCount == existing().get('soldCount', 0) + 1 &&
+         incoming().reservedCount == existing().get('reservedCount', 0) - 1 &&
+         incoming().soldCount + incoming().reservedCount <= incoming().get('stockQuantity', 1) &&
+         incoming().lastFulfilledOrderId is string &&
+         existsAfter(/databases/$(database)/documents/orders/$(incoming().lastFulfilledOrderId)) &&
+         getAfter(/databases/$(database)/documents/orders/$(incoming().lastFulfilledOrderId)).data.status == 'fulfilled' &&
+         getAfter(/databases/$(database)/documents/orders/$(incoming().lastFulfilledOrderId)).data.sellerId == request.auth.uid &&
+         getAfter(/databases/$(database)/documents/orders/$(incoming().lastFulfilledOrderId)).data.itemId == itemId &&
+         get(/databases/$(database)/documents/orders/$(incoming().lastFulfilledOrderId)).data.status == 'requested')
       );
       allow delete: if isSignedIn() && isValidId(itemId) && (existing().sellerId == request.auth.uid || isAdmin());
     }
