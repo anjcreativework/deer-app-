@@ -613,8 +613,21 @@ fun MonetizationWalletScreen(
                                     Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                     Text("Identity Verification & Payouts", style = MaterialTheme.typography.titleMedium)
                                 }
+                                if (kyc?.status == "verified") {
+                                    Text(
+                                        "✓ KYC VERIFIED",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                } else {
+                                    Text(
+                                        "KYC status: ${when (kyc?.status) { "pending" -> "Under review"; "rejected" -> "Action required"; else -> "Not submitted" }}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
-                                    "Identity status: ${when (kyc?.status) { "verified" -> "Verified"; "pending" -> "Under review"; "rejected" -> "Action required"; else -> "Not submitted" }} · Minimum withdrawal: 10,000 coins (USD 10 equivalent)",
+                                    "Minimum withdrawal: 10,000 coins (USD 10 equivalent)",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
