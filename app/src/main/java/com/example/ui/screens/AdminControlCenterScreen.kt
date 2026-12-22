@@ -327,9 +327,13 @@ fun AdminControlCenterScreen(
                             } else if (k.idBackDocumentUrl.isNotBlank()) {
                                 AsyncImage(model = k.idBackDocumentUrl, contentDescription = "Legacy submitted government ID back", modifier = Modifier.fillMaxWidth().height(190.dp))
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { onReviewKyc(k, "rejected", "Document mismatch") }) { Text("Reject") }
-                                Button(onClick = { onReviewKyc(k, "verified", "Identity verified") }) { Text("Verify") }
+                            if (k.status == "verified") {
+                                Text("✓ KYC VERIFIED", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { onReviewKyc(k, "rejected", "Document mismatch") }) { Text("Reject") }
+                                    Button(onClick = { onReviewKyc(k, "verified", "Identity verified") }) { Text("Verify") }
+                                }
                             }
                         }
                     }
