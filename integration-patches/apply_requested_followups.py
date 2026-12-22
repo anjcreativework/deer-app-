@@ -461,7 +461,7 @@ patch_many("app/src/main/java/com/example/data/MonetizationRepository.kt", [
 ("""        val idDocumentUrl = uploadIdSide(idFrontImage, "front")
         val idBackDocumentUrl = uploadIdSide(idBackImage, "back")""",
  """        val idDocumentUrl = uploadIdSide(idFrontImage, "front")
-        val idBackDocumentUrl = if (requiresBackSide) uploadIdSide(requireNotNull(idBackImage), "back") else """"", "upload back only for national ID")
+        val idBackDocumentUrl = if (requiresBackSide) uploadIdSide(requireNotNull(idBackImage), "back") else """, "upload back only for national ID")
 ])
 print("DEER profile, social feed, KYC and bottom navigation updates applied.")
 
@@ -473,4 +473,13 @@ patch_many("app/src/main/java/com/example/ui/DeerApp.kt", [
 import androidx.compose.material.icons.filled.DynamicFeed
 import androidx.compose.material.icons.filled.Storefront
 """, "posts and marketplace icons")
+])
+
+
+patch_many("app/src/main/java/com/example/ui/screens/SearchAndProfileScreens.kt", [
+("""import androidx.compose.foundation.layout.height
+""",
+ """import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+""", "profile people list height import")
 ])
