@@ -73,7 +73,8 @@ class SocialPostsRepository(private val db: FirebaseFirestore) {
         communityId: String = "",
         communityName: String = "",
         affiliateUrl: String = "",
-        whatsappNumber: String = ""
+        whatsappNumber: String = "",
+        videoUri: String = ""
     ): Result<String> = runWrite(OperationType.CREATE, "posts") {
         val uid = requireUserId()
         var postAuthorName = author.displayName.ifBlank { "Deer Creator" }
@@ -99,7 +100,7 @@ class SocialPostsRepository(private val db: FirebaseFirestore) {
             require(ownerId.isNotBlank()) { "Community owner is missing." }
         }
         val cleanText = text.trim().take(2000)
-        require(cleanText.isNotEmpty() || photoUris.isNotEmpty() || posterPreset.isNotBlank()) {
+        require(cleanText.isNotEmpty() || photoUris.isNotEmpty() || videoUri.isNotBlank() || posterPreset.isNotBlank()) {
             "Write something or attach a photo."
         }
         val tags = (hashtagsRaw.split(",", " ") + Regex("#([a-zA-Z0-9_]+)").findAll(cleanText).map { it.groupValues[1] })
@@ -131,6 +132,7 @@ class SocialPostsRepository(private val db: FirebaseFirestore) {
                 "communityName" to communityName,
                 "text" to cleanText,
                 "photoUris" to photoUris.take(10),
+                "videoUri" to videoUri.take(1000),
                 "posterPreset" to posterPreset,
                 "affiliateUrl" to affiliateUrl.trim().take(500),
                 "whatsappNumber" to whatsappNumber.filter { it.isDigit() || it == '+' }.take(20),
