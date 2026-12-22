@@ -181,6 +181,7 @@ fun CommunitiesScreen(
                                 if (membership?.status == "active" && membership.role != "owner") TextButton(onClick = { onLeave(selected) }) {
                                     Text(if (selected.type == "page") "Unfollow Page" else "Leave Group")
                                 }
+                                    }
                             }
                         }
                     }
