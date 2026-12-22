@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -95,6 +96,8 @@ import com.example.data.StickerItem
 import com.example.data.UserProfile
 import com.example.data.formatCompactCount
 import com.example.ui.components.GlassCard
+import com.example.ui.components.DeerNativeAdCard
+import com.example.BuildConfig
 import com.example.ui.components.NeonAvatar
 import com.example.ui.components.VerifiedBadge
 import com.example.ui.components.posterDrawableForPreset
@@ -253,56 +256,29 @@ fun SocialFeedScreen(
                         }
                     }
                 } else {
-                    items(filteredPosts, key = { it.id }) { post ->
-                        SocialPostCard(
-                            post = post,
-                            creatorAvatarUrl = post.authorAvatarUrl.ifBlank { profiles.firstOrNull { it.userId == post.authorId }?.avatarUrl.orEmpty() },
-                            isOwn = post.authorId == currentUser.userId,
-                            isSaved = post.id in savedPostIds,
-                            myReaction = postReactions[post.id],
-                            onOpenProfile = { onOpenProfile(post.authorId) },
-                            onReact = { onReact(post, it) },
-                            onOpenComments = {
-                                commentPost = post
-                                onOpenComments(post)
-                            },
-                            onShare = { onShare(post) },
-                            onToggleSave = { onToggleSave(post) },
-                            onEdit = { editingPost = post },
-                            onDelete = { onDeletePost(post.id) },
-                            onBlock = { onBlockUser(post.authorId, post.authorHandle) },
-                            onReport = { onReportPost(post) }
-                        )
-                    }
-                    if (adConfig.adsEnabled && adConfig.nativeFeedEnabled) {
-                        item {
-                            GlassCard(
-                                borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                onClick = onOpenRewardedAd,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shape = RoundedCornerShape(8.dp)
-                                    ) {
-                                        Text(
-                                            "SPONSORED",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("Earn +1.50 Coins", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                                        Text("Watch an optional rewarded video ad in your Wallet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    TextButton(onClick = onOpenRewardedAd) { Text("Open") }
-                                }
+                    itemsIndexed(filteredPosts, key = { _, post -> post.id }) { index, post ->
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SocialPostCard(
+                                post = post,
+                                creatorAvatarUrl = post.authorAvatarUrl.ifBlank { profiles.firstOrNull { it.userId == post.authorId }?.avatarUrl.orEmpty() },
+                                isOwn = post.authorId == currentUser.userId,
+                                isSaved = post.id in savedPostIds,
+                                myReaction = postReactions[post.id],
+                                onOpenProfile = { onOpenProfile(post.authorId) },
+                                onReact = { onReact(post, it) },
+                                onOpenComments = {
+                                    commentPost = post
+                                    onOpenComments(post)
+                                },
+                                onShare = { onShare(post) },
+                                onToggleSave = { onToggleSave(post) },
+                                onEdit = { editingPost = post },
+                                onDelete = { onDeletePost(post.id) },
+                                onBlock = { onBlockUser(post.authorId, post.authorHandle) },
+                                onReport = { onReportPost(post) }
+                            )
+                            if ((index + 1) % 6 == 0 && adConfig.adsEnabled && adConfig.nativeFeedEnabled) {
+                                DeerNativeAdCard(adUnitId = BuildConfig.ADMOB_NATIVE_FEED_UNIT_ID)
                             }
                         }
                     }
