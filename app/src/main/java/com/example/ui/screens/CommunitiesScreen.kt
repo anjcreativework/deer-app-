@@ -130,7 +130,6 @@ fun CommunitiesScreen(
                             }
                         }
                     }
-                    }
                     if (communities.isEmpty()) item { Text("No communities yet. Create the first Group or Page.", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             } else {
@@ -186,7 +185,6 @@ fun CommunitiesScreen(
                                     }
                             }
                         }
-                    }
                     }
                     if (selected.privacy == "public" && membership?.status == "active") {
                         item {
