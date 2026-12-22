@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AdConfig
+import com.example.data.CloudflareMediaUploader
+import com.example.data.CommunitySpace
 import com.example.data.MonetizationRepository.AdRewardSession
 import com.example.data.AuditLog
 import com.example.data.CoinTransaction
@@ -225,6 +227,28 @@ class DeerPlatformViewModel(
                     onDone()
                 }
                 .onFailure { emitToast(friendlyError(it, "Could not publish post")) }
+        }
+    }
+
+    fun createCommunityPost(author: UserProfile, space: CommunitySpace, text: String, imageUris: List<Uri>, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching {
+                val uploaded = imageUris.take(5).map { uri -> CloudflareMediaUploader.upload(uri, "community-post") }
+                postsRepo.createPost(
+                    author = author,
+                    text = text,
+                    photoUris = uploaded,
+                    posterPreset = "",
+                    hashtagsRaw = "",
+                    taggedRaw = "",
+                    visibility = "public",
+                    communityId = space.id,
+                    communityName = space.name
+                ).getOrThrow()
+            }.onSuccess {
+                emitToast(if (space.type == "page") "Published as ${space.name}" else "Group post published")
+                onDone()
+            }.onFailure { emitToast(friendlyError(it, "Could not publish community post")) }
         }
     }
 
