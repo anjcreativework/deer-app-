@@ -495,7 +495,12 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             onClaimDailyBonus = { platformVm.claimDailyBonus() },
                             onRedeemReferral = { code -> platformVm.redeemReferralCode(safeProfile, code, activeProfiles) },
                             onCompleteSurvey = { task, ans, result -> platformVm.completeSurvey(task, ans, result) },
-                            onClaimRewardedAd = { platformVm.claimRewardedAd() },
+                            onPrepareRewardedAd = { result ->
+                                platformVm.prepareRewardedAd { session, error ->
+                                    result(session?.sessionId, session?.userId, session?.adUnitId, error)
+                                }
+                            },
+                            onRewardedAdCompleted = { platformVm.rewardedAdCompleted() },
                             onSendGift = { target, gift -> platformVm.sendGift(safeProfile, target.userId, target.handle, gift, "profile", target.userId) },
                             onSubscribeCreator = { creator, plan, price -> platformVm.subscribeToCreator(safeProfile, creator, plan, price) },
                             onRequestPayout = { m, acct, c -> platformVm.requestPayout(safeProfile, m, acct, c) },
