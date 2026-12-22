@@ -17,6 +17,8 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.DynamicFeed
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.outlined.AddBox
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Notifications
@@ -257,6 +259,8 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
     }
 
     val safeProfile = myProfile!!
+    val profileFollowerEdges by remember(safeProfile.userId) { vm.observeFollowersFor(safeProfile.userId) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val profileFollowingEdges by remember(safeProfile.userId) { vm.observeFollowingFor(safeProfile.userId) }.collectAsStateWithLifecycle(initialValue = emptyList())
     var currentTab by remember { mutableStateOf(DeerTab.FEED) }
     var subRoute by remember { mutableStateOf<SubRoute>(SubRoute.None) }
     var selectedChatId by remember { mutableStateOf<String?>(null) }
@@ -279,7 +283,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                if (!useRail && subRoute == SubRoute.None) {
+                if (!useRail && (subRoute == SubRoute.None || subRoute == SubRoute.SocialFeed || subRoute == SubRoute.Marketplace)) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
                         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -314,6 +318,18 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 modifier = Modifier.testTag(tab.testTag)
                             )
                         }
+                        NavigationBarItem(
+                            selected = subRoute == SubRoute.SocialFeed,
+                            onClick = { currentTab = DeerTab.FEED; subRoute = SubRoute.SocialFeed },
+                            icon = { Icon(Icons.Filled.DynamicFeed, contentDescription = "Posts") },
+                            label = { Text("Posts", style = MaterialTheme.typography.labelSmall) }
+                        )
+                        NavigationBarItem(
+                            selected = subRoute == SubRoute.Marketplace,
+                            onClick = { currentTab = DeerTab.FEED; subRoute = SubRoute.Marketplace },
+                            icon = { Icon(Icons.Filled.Storefront, contentDescription = "Marketplace") },
+                            label = { Text("Market", style = MaterialTheme.typography.labelSmall) }
+                        )
                     }
                 }
             }
@@ -385,7 +401,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             myOrders = myOrders,
                             currentUserId = user.uid,
                             marketplaceEnabled = platformConfig.marketplaceEnabled,
-                            onBack = { subRoute = SubRoute.None },
+                            onBack = { currentTab = DeerTab.FEED; subRoute = SubRoute.None },
                             onCreateListing = { t, d, c, p, currency, pr -> vm.createListing(t, d, c, p, currency, pr) {} },
                             onPlaceOrder = { vm.placeOrder(it) },
                             onReportListing = {
@@ -395,6 +411,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                         SubRoute.SocialFeed -> SocialFeedScreen(
                             currentUser = safeProfile,
                             posts = posts,
+                            profiles = activeProfiles,
                             followingIds = followingIds,
                             blockedIds = blockedIds,
                             savedPostIds = savedPostIds,
@@ -402,7 +419,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             adConfig = adConfig,
                             stickers = stickers,
                             activeComments = postComments,
-                            onBack = { subRoute = SubRoute.None },
+                            onBack = { currentTab = DeerTab.FEED; subRoute = SubRoute.None },
                             onCreatePost = { text, uris, preset, tags, tagged, vis ->
                                 platformVm.createPost(safeProfile, text, uris, preset, tags, tagged, vis)
                             },
@@ -541,8 +558,13 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             val target = activeProfiles.firstOrNull { it.userId == sub.userId }
                                 ?: UserProfile(userId = sub.userId, handle = "deer.creator", displayName = "Creator")
                             val targetVideos = feedVideos.filter { it.creatorId == sub.userId }
+                            val targetFollowerEdges by remember(target.userId) { vm.observeFollowersFor(target.userId) }.collectAsStateWithLifecycle(initialValue = emptyList())
+                            val targetFollowingEdges by remember(target.userId) { vm.observeFollowingFor(target.userId) }.collectAsStateWithLifecycle(initialValue = emptyList())
                             ProfileScreen(
                                 profile = target,
+                                followers = activeProfiles.filter { candidate -> targetFollowerEdges.any { it.followerId == candidate.userId } },
+                                followingProfiles = activeProfiles.filter { candidate -> targetFollowingEdges.any { it.targetId == candidate.userId } },
+                                onOpenListedProfile = { subRoute = SubRoute.CreatorProfile(it) },
                                 isSelf = sub.userId == user.uid,
                                 isAdmin = isAdmin,
                                 isFollowing = sub.userId in followingIds,
@@ -639,6 +661,9 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             )
                             DeerTab.PROFILE -> ProfileScreen(
                                 profile = safeProfile,
+                                followers = activeProfiles.filter { candidate -> profileFollowerEdges.any { it.followerId == candidate.userId } },
+                                followingProfiles = activeProfiles.filter { candidate -> profileFollowingEdges.any { it.targetId == candidate.userId } },
+                                onOpenListedProfile = { subRoute = SubRoute.CreatorProfile(it) },
                                 isSelf = true,
                                 isAdmin = isAdmin,
                                 isFollowing = false,

@@ -474,7 +474,8 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
         require(country.trim().isNotBlank()) { "Enter your country." }
         require(selfieConfirmed) { "Please confirm that the ID belongs to you." }
         require(idFrontImage != null) { "Please upload the FRONT side of your government-issued ID." }
-        require(idBackImage != null) { "Please upload the BACK side of your government-issued ID." }
+        val requiresBackSide = docType == "national_id"
+        require(!requiresBackSide || idBackImage != null) { "Please upload the BACK side of your National ID." }
         suspend fun uploadIdSide(uri: Uri, side: String): String {
             val objectPath = "kyc_documents/" + uid + "/id_" + side + "_" + System.currentTimeMillis() + ".jpg"
             val imageRef = FirebaseStorage.getInstance().reference.child(objectPath)
@@ -486,7 +487,7 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
             return imageRef.downloadUrl.await().toString()
         }
         val idDocumentUrl = uploadIdSide(idFrontImage, "front")
-        val idBackDocumentUrl = uploadIdSide(idBackImage, "back")
+        val idBackDocumentUrl: String? = if (requiresBackSide) uploadIdSide(requireNotNull(idBackImage), "back") else null
         db.collection("kyc_verifications").document(uid).set(
             mapOf(
                 "userId" to uid,

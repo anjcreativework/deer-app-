@@ -579,17 +579,26 @@ fun MonetizationWalletScreen(
                     OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Mobile Number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(listOf("passport", "national_id", "drivers_license")) { d ->
-                            FilterChip(selected = docType == d, onClick = { docType = d }, label = { Text(d.replace("_", " ").uppercase()) })
+                            FilterChip(selected = docType == d, onClick = {
+                                docType = d
+                                if (d != "national_id") idBackImageUri = null
+                            }, label = { Text(d.replace("_", " ").uppercase()) })
                         }
                     }
                     OutlinedTextField(value = last4, onValueChange = { last4 = it.filter { c -> c.isDigit() }.take(4) }, label = { Text("Last 4 digits of ID (reference only)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedButton(onClick = { idFrontImagePicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (idFrontImageUri == null) "Upload ID photo — FRONT side" else "Front side selected ✓")
                     }
-                    OutlinedButton(onClick = { idBackImagePicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (idBackImageUri == null) "Upload ID photo — BACK side" else "Back side selected ✓")
+                    if (docType == "national_id") {
+                        OutlinedButton(onClick = { idBackImagePicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (idBackImageUri == null) "Upload National ID — BACK side" else "Back side selected ✓")
+                        }
                     }
-                    Text("Both sides are required. Accepted: clear JPG, PNG or WebP images, up to 8 MB each. Do not upload someone else’s ID.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (docType == "national_id") "Both sides of the National ID are required. Accepted: clear JPG, PNG or WebP images, up to 8 MB each."
+                        else "Upload the FRONT side only. Accepted: clear JPG, PNG or WebP image, up to 8 MB.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     OutlinedTextField(value = country, onValueChange = { country = it }, label = { Text("Country") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = selfieOk, onCheckedChange = { selfieOk = it })
@@ -606,7 +615,7 @@ fun MonetizationWalletScreen(
                                     if (success) showKycDialog = false
                                 }
                             },
-                            enabled = !submitting && fullName.trim().length >= 3 && phone.trim().length >= 7 && last4.length == 4 && country.isNotBlank() && selfieOk && idFrontImageUri != null && idBackImageUri != null
+                            enabled = !submitting && fullName.trim().length >= 3 && phone.trim().length >= 7 && last4.length == 4 && country.isNotBlank() && selfieOk && idFrontImageUri != null && (docType != "national_id" || idBackImageUri != null)
                         ) {
                             if (submitting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Submit for review")
                         }
