@@ -185,6 +185,7 @@ service cloud.firestore {
              data.posterPreset in ['cyber_city', 'drift_tunnel', 'holo_deer', 'auth_hero'] &&
              data.status in ['active', 'paused', 'removed'] &&
              isOptionalString(data, 'imageUrl', 1000) &&
+             (!('imageUrls' in data) || (data.imageUrls is list && data.imageUrls.size() <= 5 && (data.imageUrls.size() == 0 || (data.imageUrls[0] is string && data.imageUrls[0].size() <= 1000)))) &&
              isOptionalString(data, 'location', 100) &&
              isOptionalString(data, 'contactNumber', 20) &&
              data.ordersCount is int && data.ordersCount >= 0 &&
