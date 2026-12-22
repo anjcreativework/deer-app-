@@ -300,8 +300,14 @@ fun MonetizationWalletScreen(
                                                     preparingRewardedAd = false
                                                     if (sessionId.isNullOrBlank() || userId.isNullOrBlank() || serverAdUnitId.isNullOrBlank()) {
                                                         rewardedAdError = error ?: "Could not prepare secure ad verification."
+                                                    } else if (serverAdUnitId != BuildConfig.ADMOB_REWARDED_UNIT_ID && BuildConfig.DEBUG) {
+                                                        rewardedAd = null
+                                                        ad.show(activity) {
+                                                            rewardedAdError = "Test ad completed. Coin rewards are credited only in the production build after Google's server verification."
+                                                            loadRewardedAd()
+                                                        }
                                                     } else if (serverAdUnitId != BuildConfig.ADMOB_REWARDED_UNIT_ID) {
-                                                        rewardedAdError = "This debug build uses Google's test ad unit. Verified coin rewards are available in the production build."
+                                                        rewardedAdError = "Ad unit does not match the secure reward server configuration."
                                                     } else {
                                                         val ssv = RewardedAdServerSideVerificationOptions.Builder()
                                                             .setUserId(userId)
