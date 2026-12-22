@@ -252,13 +252,15 @@ class CommerceAdminRepository(private val db: FirebaseFirestore) {
         posterPreset: String,
         imageUri: Uri?,
         location: String,
-        contactNumber: String
+        contactNumber: String,
+        stockQuantity: Long = 1L
     ): Result<String> = runWrite(OperationType.CREATE, "marketplace_items") {
         val uid = requireUserId()
         val cleanTitle = title.trim().take(80)
         val cleanDesc = description.trim().take(500)
         require(cleanTitle.length >= 2) { "Title must be at least 2 characters" }
         require(cleanDesc.length >= 4) { "Description must be at least 4 characters" }
+        require(stockQuantity in 1L..1_000_000L) { "Quantity must be between 1 and 1,000,000." }
         val cleanCurrency = runCatching { java.util.Currency.getInstance(currencyCode.uppercase()).currencyCode }.getOrElse { "LKR" }
         val fractionDigits = java.util.Currency.getInstance(cleanCurrency).defaultFractionDigits.coerceIn(0, 3)
         val minorUnits = (priceAmount * Math.pow(10.0, fractionDigits.toDouble())).toLong().coerceIn(0L, 10_000_000_000L)
@@ -284,6 +286,9 @@ class CommerceAdminRepository(private val db: FirebaseFirestore) {
                 "contactNumber" to cleanContact,
                 "status" to "active",
                 "ordersCount" to 0L,
+                "stockQuantity" to stockQuantity,
+                "soldCount" to 0L,
+                "reservedCount" to 0L,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
