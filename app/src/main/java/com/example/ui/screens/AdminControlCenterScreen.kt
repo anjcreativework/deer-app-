@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +39,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import coil.request.ImageRequest
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.tasks.await
 import com.example.data.AdConfig
 import com.example.data.AuditLog
 import com.example.data.DatingProfile
@@ -307,10 +313,19 @@ fun AdminControlCenterScreen(
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("${k.fullName} (@${k.userHandle}) — ${k.status.uppercase()}", style = MaterialTheme.typography.titleSmall)
                             Text("${k.idDocumentType.replace("_", " ").uppercase()} · ID ending ${k.idLastFour} · ${k.country} · ${k.phoneNumber}", style = MaterialTheme.typography.bodySmall)
-                            if (k.idDocumentUrl.isNotBlank()) {
-                                AsyncImage(model = k.idDocumentUrl, contentDescription = "Submitted government ID", modifier = Modifier.fillMaxWidth().height(190.dp))
+                            if (k.idDocumentKey.isNotBlank()) {
+                                Text("Front of ID", style = MaterialTheme.typography.labelMedium)
+                                PrivateKycImage(k.idDocumentKey, "Submitted government ID front")
+                            } else if (k.idDocumentUrl.isNotBlank()) {
+                                AsyncImage(model = k.idDocumentUrl, contentDescription = "Legacy submitted government ID", modifier = Modifier.fillMaxWidth().height(190.dp))
                             } else {
                                 Text("ID image not uploaded", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (k.idBackDocumentKey.isNotBlank()) {
+                                Text("Back of ID", style = MaterialTheme.typography.labelMedium)
+                                PrivateKycImage(k.idBackDocumentKey, "Submitted government ID back")
+                            } else if (k.idBackDocumentUrl.isNotBlank()) {
+                                AsyncImage(model = k.idBackDocumentUrl, contentDescription = "Legacy submitted government ID back", modifier = Modifier.fillMaxWidth().height(190.dp))
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { onReviewKyc(k, "rejected", "Document mismatch") }) { Text("Reject") }
@@ -522,5 +537,28 @@ private fun AdminToggle(label: String, checked: Boolean, onChange: (Boolean) -> 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+
+@Composable
+private fun PrivateKycImage(objectKey: String, description: String) {
+    val context = LocalContext.current
+    var imageRequest by remember(objectKey) { mutableStateOf<ImageRequest?>(null) }
+    LaunchedEffect(objectKey) {
+        val token = runCatching { Firebase.auth.currentUser?.getIdToken(true)?.await()?.token }.getOrNull()
+        if (!token.isNullOrBlank()) {
+            val encodedKey = android.net.Uri.encode(objectKey)
+            imageRequest = ImageRequest.Builder(context)
+                .data("https://deer-reward-api.asampathdk.workers.dev/v1/kyc/file?key=$encodedKey")
+                .addHeader("Authorization", "Bearer $token")
+                .crossfade(true)
+                .build()
+        }
+    }
+    if (imageRequest != null) {
+        AsyncImage(model = imageRequest, contentDescription = description, modifier = Modifier.fillMaxWidth().height(190.dp))
+    } else {
+        Text("Loading private ID preview…", style = MaterialTheme.typography.bodySmall)
     }
 }
