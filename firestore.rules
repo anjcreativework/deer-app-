@@ -915,8 +915,6 @@ service cloud.firestore {
       allow create, update: if isAdmin() && isValidId(docId);
       allow delete: if false;
     }
-  }
-
     match /communities/{communityId} {
       allow read: if request.auth != null && resource.data.status == 'active';
       allow create: if request.auth != null &&
@@ -982,4 +980,5 @@ service cloud.firestore {
          request.auth.token.email == 'asampathdk@gmail.com');
     }
 
+  }
 }
