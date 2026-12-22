@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import coil.compose.AsyncImage
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -244,7 +250,7 @@ fun MarketplaceScreen(
     currentUserId: String,
     marketplaceEnabled: Boolean,
     onBack: () -> Unit = {},
-    onCreateListing: (title: String, desc: String, category: String, price: Double, currencyCode: String, preset: String) -> Unit,
+    onCreateListing: (title: String, desc: String, category: String, price: Double, currencyCode: String, preset: String, image: Uri?, location: String, contact: String) -> Unit,
     onPlaceOrder: (MarketplaceItem) -> Unit,
     onReportListing: (MarketplaceItem) -> Unit
 ) {
@@ -423,8 +429,8 @@ fun MarketplaceScreen(
     if (showCreateDialog) {
         CreateListingDialog(
             onDismiss = { showCreateDialog = false },
-            onCreate = { title, desc, cat, price, currencyCode, preset ->
-                onCreateListing(title, desc, cat, price, currencyCode, preset)
+            onCreate = { title, desc, cat, price, currencyCode, preset, image, location, contact ->
+                onCreateListing(title, desc, cat, price, currencyCode, preset, image, location, contact)
                 showCreateDialog = false
             }
         )
@@ -434,7 +440,7 @@ fun MarketplaceScreen(
 @Composable
 private fun CreateListingDialog(
     onDismiss: () -> Unit,
-    onCreate: (String, String, String, Double, String, String) -> Unit
+    onCreate: (String, String, String, Double, String, String, Uri?, String, String) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var desc by remember { mutableStateOf("") }
