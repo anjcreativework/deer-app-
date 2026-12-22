@@ -384,6 +384,7 @@ fun ProfileScreen(
             "instagram" -> if (value.startsWith("http", true)) value else "https://www.instagram.com/" + value.removePrefix("@")
             "tiktok" -> if (value.startsWith("http", true)) value else "https://www.tiktok.com/@" + value.removePrefix("@")
             "pinterest" -> if (value.startsWith("http", true)) value else "https://www.pinterest.com/" + value.removePrefix("@")
+            "spotify" -> if (value.startsWith("http", true)) value else "https://open.spotify.com/" + value.removePrefix("@").removePrefix("/")
             "website", "shop" -> if (value.startsWith("http", true)) value else "https://" + value
             else -> "https://wa.me/" + value.filter { it.isDigit() }
         }
