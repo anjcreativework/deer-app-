@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Button
@@ -528,20 +529,20 @@ fun ProfileScreen(
                     Text(profile.bio, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 val links = listOfNotNull(
-                    profile.socialFacebook.takeIf { it.isNotBlank() }?.let { Triple("f", "facebook", it) },
-                    profile.socialInstagram.takeIf { it.isNotBlank() }?.let { Triple("◎", "instagram", it) },
-                    profile.socialTikTok.takeIf { it.isNotBlank() }?.let { Triple("♪", "tiktok", it) },
-                    profile.socialPinterest.takeIf { it.isNotBlank() }?.let { Triple("P", "pinterest", it) },
-                    profile.socialWebsite.takeIf { it.isNotBlank() }?.let { Triple("↗", "website", it) },
-                    profile.socialWhatsapp.takeIf { it.isNotBlank() }?.let { Triple("◉", "whatsapp", it) }
+                    profile.socialFacebook.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_facebook, "facebook", it) },
+                    profile.socialInstagram.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_instagram, "instagram", it) },
+                    profile.socialTikTok.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_tiktok, "tiktok", it) },
+                    profile.socialPinterest.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_pinterest, "pinterest", it) },
+                    profile.socialWebsite.takeIf { it.isNotBlank() }?.let { Triple(0, "website", it) },
+                    profile.socialWhatsapp.takeIf { it.isNotBlank() }?.let { Triple(com.example.R.drawable.ic_social_whatsapp, "whatsapp", it) }
                 )
                 if (links.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        links.forEach { (label, kind, value) ->
+                        links.forEach { (iconRes, kind, value) ->
                             val brandColor = when (kind) {
                                 "facebook" -> Color(0xFF1877F2)
                                 "instagram" -> Color(0xFFE1306C)
-                                "tiktok" -> Color(0xFF25F4EE)
+                                "tiktok" -> Color(0xFF111111)
                                 "pinterest" -> Color(0xFFE60023)
                                 "whatsapp" -> Color(0xFF25D366)
                                 else -> MaterialTheme.colorScheme.primary
@@ -549,7 +550,15 @@ fun ProfileScreen(
                             Surface(color = brandColor.copy(alpha = 0.14f), shape = androidx.compose.foundation.shape.CircleShape,
                                 modifier = Modifier.size(40.dp).clickable { openProfileLink(value, kind) }) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text(label, color = brandColor, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                    if (iconRes != 0) {
+                                        Image(
+                                            painter = painterResource(iconRes),
+                                            contentDescription = kind,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    } else {
+                                        Icon(Icons.Filled.OpenInNew, contentDescription = kind, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
+                                    }
                                 }
                             }
                         }
