@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Button
@@ -557,7 +556,7 @@ fun ProfileScreen(
                                             modifier = Modifier.size(20.dp)
                                         )
                                     } else {
-                                        Icon(Icons.Filled.OpenInNew, contentDescription = kind, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
+                                        Text("↗", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                     }
                                 }
                             }
