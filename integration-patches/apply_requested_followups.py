@@ -1189,3 +1189,112 @@ patch("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt",
 '''                    if (adConfig.adsEnabled && adConfig.rewardedEnabled) {''',
 '''                    if (isAdmin || (adConfig.adsEnabled && adConfig.rewardedEnabled)) {''',
 "admin sees rewarded ad feature controls")
+
+
+# Load and display the configured Google Mobile Ads rewarded placement.
+def ensure_import(path, anchor, imported):
+    p = Path(path)
+    s = p.read_text(encoding="utf-8")
+    if imported not in s:
+        if anchor not in s:
+            raise SystemExit("Missing import anchor: " + anchor)
+        s = s.replace(anchor, anchor + "\\n" + imported, 1)
+        p.write_text(s, encoding="utf-8")
+        print("Added import:", imported)
+
+wallet_file = "app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt"
+for anchor, imported in [
+    ("import android.net.Uri", "import android.app.Activity"),
+    ("import android.app.Activity", "import android.content.Context"),
+    ("import android.content.Context", "import android.content.ContextWrapper"),
+    ("import androidx.compose.ui.platform.LocalClipboardManager", "import androidx.compose.ui.platform.LocalContext"),
+    ("import com.example.data.AdConfig", "import com.example.BuildConfig"),
+    ("import kotlinx.coroutines.delay", "import com.google.android.gms.ads.AdRequest"),
+    ("import com.google.android.gms.ads.AdRequest", "import com.google.android.gms.ads.LoadAdError"),
+    ("import com.google.android.gms.ads.LoadAdError", "import com.google.android.gms.ads.rewarded.RewardedAd"),
+    ("import com.google.android.gms.ads.rewarded.RewardedAd", "import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback")
+]:
+    ensure_import(wallet_file, anchor, imported)
+
+patch(wallet_file,
+'''    val clipboard = LocalClipboardManager.current
+    var tab by remember { mutableIntStateOf(0) }''',
+'''    val clipboard = LocalClipboardManager.current
+    val adContext = LocalContext.current
+    var rewardedAd by remember { mutableStateOf<RewardedAd?>(null) }
+    var rewardedAdLoading by remember { mutableStateOf(false) }
+    var rewardedAdError by remember { mutableStateOf<String?>(null) }
+    fun loadRewardedAd() {
+        if (rewardedAdLoading || rewardedAd != null) return
+        rewardedAdLoading = true
+        rewardedAdError = null
+        RewardedAd.load(adContext, BuildConfig.ADMOB_REWARDED_UNIT_ID, AdRequest.Builder().build(),
+            object : RewardedAdLoadCallback() {
+                override fun onAdLoaded(ad: RewardedAd) {
+                    rewardedAd = ad
+                    rewardedAdLoading = false
+                }
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    rewardedAd = null
+                    rewardedAdLoading = false
+                    rewardedAdError = error.message
+                }
+            })
+    }
+    var tab by remember { mutableIntStateOf(0) }''',
+"rewarded ad loading state and loader")
+patch(wallet_file,
+'''    LaunchedEffect(Unit) {
+        onEnsureReferralCode { code -> referralCode = code }''',
+'''    LaunchedEffect(adConfig.adsEnabled, adConfig.rewardedEnabled, isAdmin) {
+        if (isAdmin || (adConfig.adsEnabled && adConfig.rewardedEnabled)) loadRewardedAd()
+    }
+    LaunchedEffect(Unit) {
+        onEnsureReferralCode { code -> referralCode = code }''',
+"load rewarded ad when feature is enabled")
+patch(wallet_file,
+'''                                        Text("Rewarded ads are being prepared. Coins will be added only after a verified ad watch.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.testTag("claim_rewarded_ad_button")) {
+                                        Text("Coming soon")
+                                    }''',
+'''                                        Text("Watch a short video. Rewards are credited only after DEER server-side verification.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (rewardedAdError != null) Text("Ad unavailable: " + rewardedAdError, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            val activity = adContext.findActivity()
+                                            val ad = rewardedAd
+                                            if (activity != null && ad != null) {
+                                                rewardedAd = null
+                                                ad.show(activity) {
+                                                    onClaimRewardedAd()
+                                                    loadRewardedAd()
+                                                }
+                                            } else {
+                                                loadRewardedAd()
+                                            }
+                                        },
+                                        enabled = !rewardedAdLoading && rewardedAd != null,
+                                        modifier = Modifier.testTag("claim_rewarded_ad_button")
+                                    ) {
+                                        Text(if (rewardedAdLoading) "Loading…" else "Watch video")
+                                    }''',
+"enable actual rewarded video placement")
+patch(wallet_file,
+'''    onOpenSurveyNetwork: () -> Unit
+) {''',
+'''    onOpenSurveyNetwork: () -> Unit
+) {''',
+"retain monetization screen signature")
+
+if "private tailrec fun Context.findActivity()" not in Path(wallet_file).read_text(encoding="utf-8"):
+    with Path(wallet_file).open("a", encoding="utf-8") as fp:
+        fp.write("""
+ 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+""")
