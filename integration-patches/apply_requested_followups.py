@@ -483,3 +483,53 @@ patch_many("app/src/main/java/com/example/ui/screens/SearchAndProfileScreens.kt"
 import androidx.compose.foundation.layout.heightIn
 """, "profile people list height import")
 ])
+
+
+# Full-width, uncropped post photos and clear rewarded-ad availability.
+patch_many("app/src/main/java/com/example/ui/screens/SocialFeedScreen.kt", [
+("""            if (post.photoUris.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(post.photoUris) { uriStr ->
+                        AsyncImage(
+                            model = uriStr,
+                            contentDescription = "Post attachment photo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(width = 240.dp, height = 180.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                        )
+                    }
+                }
+            } else if (post.posterPreset.isNotBlank()) {""",
+ """            if (post.photoUris.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    post.photoUris.forEach { uriStr ->
+                        AsyncImage(
+                            model = uriStr,
+                            contentDescription = "Full post attachment photo",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 380.dp)
+                                .clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                        )
+                    }
+                }
+            } else if (post.posterPreset.isNotBlank()) {""", "show complete post photos without cropping"),
+("""                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(14.dp))""",
+ """                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 380.dp).clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)""", "fit poster art within post frame")
+])
+patch_many("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt", [
+("""                                        Text("Voluntary watch = +1.50 coins. Never forced inside chats or LIVE.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    OutlinedButton(onClick = onClaimRewardedAd, modifier = Modifier.testTag("claim_rewarded_ad_button")) {
+                                        Text("+1.50")
+                                    }""",
+ """                                        Text("Rewarded ads are being prepared. Coins will be added only after a verified ad watch.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.testTag("claim_rewarded_ad_button")) {
+                                        Text("Coming soon")
+                                    }""", "disable unverified rewarded ad claim")
+])
