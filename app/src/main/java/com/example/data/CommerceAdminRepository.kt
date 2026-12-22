@@ -322,6 +322,7 @@ class CommerceAdminRepository(private val db: FirebaseFirestore) {
                 itemRef,
                 mapOf(
                     "ordersCount" to (item.ordersCount + 1L),
+                    "reservedCount" to (item.reservedCount + 1L),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
