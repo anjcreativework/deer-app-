@@ -15,6 +15,7 @@ data class SocialPost(
     val authorName: String = "",
     val authorVerified: Boolean = false,
     val authorCreatorBadge: Boolean = false,
+    val authorType: String = "profile",
     val communityId: String = "",
     val communityName: String = "",
     val text: String = "",
@@ -115,6 +116,9 @@ data class SurveyTask(
     val options: List<String> = emptyList(),
     val rewardCoins: Double = 5.0,
     val active: Boolean = true,
+    val taskType: String = "poll",
+    val promotionUrl: String = "",
+    val promotionPlatform: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null
 )
 
