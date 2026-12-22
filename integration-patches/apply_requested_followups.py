@@ -1412,3 +1412,161 @@ new = """        request.resource.data.rewardCoins >= 0 &&
 if old in rs:
     rules.write_text(rs.replace(old, new, 1), encoding="utf-8")
     print("Restricted survey submissions to currently active admin-published surveys")
+
+
+# Cloudflare-backed AdMob SSV: create a one-time server session before showing an ad.
+patch("app/src/main/java/com/example/data/MonetizationRepository.kt",
+'''    data class BankPayoutReceipt(val payoutId: String, val amountMilli: Long, val status: String)
+''',
+'''    data class BankPayoutReceipt(val payoutId: String, val amountMilli: Long, val status: String)
+    data class AdRewardSession(val sessionId: String, val userId: String, val adUnitId: String, val expiresAt: Long)
+''', "Cloudflare rewarded-ad session model")
+patch("app/src/main/java/com/example/data/MonetizationRepository.kt",
+'''    suspend fun claimRewardedAd(): Result<Unit> =
+        Result.failure(IllegalStateException("Ad rewards are temporarily unavailable until AdMob server-side verification is enabled."))''',
+'''    suspend fun createRewardedAdSession(): Result<AdRewardSession> = runCatching {
+        val json = secureApi("/v1/rewards/ad-session", "POST", JSONObject())
+        val sessionId = json.optString("sessionId")
+        val userId = json.optString("userId")
+        val adUnitId = json.optString("adUnitId")
+        val expiresAt = json.optLong("expiresAt")
+        require(sessionId.isNotBlank() && userId.isNotBlank() && adUnitId.isNotBlank()) {
+            "Reward server returned an incomplete ad session."
+        }
+        AdRewardSession(sessionId, userId, adUnitId, expiresAt)
+    }''', "Cloudflare rewarded-ad session API")
+
+ensure_import("app/src/main/java/com/example/ui/DeerPlatformViewModel.kt",
+              "import com.example.data.AdConfig",
+              "import com.example.data.MonetizationRepository.AdRewardSession")
+patch("app/src/main/java/com/example/ui/DeerPlatformViewModel.kt",
+'''    fun claimRewardedAd() {
+        viewModelScope.launch {
+            monetizationRepo.claimRewardedAd()
+                .onSuccess { emitToast("+1.50 coins rewarded video bonus!") }
+                .onFailure { emitToast(friendlyError(it, "Ad watched. Secure reward verification is not configured yet; no coins were credited.")) }
+        }
+    }''',
+'''    fun prepareRewardedAd(onResult: (AdRewardSession?, String?) -> Unit) {
+        viewModelScope.launch {
+            monetizationRepo.createRewardedAdSession()
+                .onSuccess { onResult(it, null) }
+                .onFailure {
+                    val message = friendlyError(it, "Could not prepare a secure rewarded ad.")
+                    emitToast(message)
+                    onResult(null, message)
+                }
+        }
+    }
+
+    fun rewardedAdCompleted() {
+        emitToast("Ad completed. Google is verifying your reward; coins are added after server confirmation.")
+    }''', "Cloudflare rewarded-ad viewmodel flow")
+
+wallet_path = "app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt"
+ensure_import(wallet_path, "import androidx.compose.runtime.remember", "import androidx.compose.runtime.rememberCoroutineScope")
+ensure_import(wallet_path, "import kotlinx.coroutines.delay", "import kotlinx.coroutines.launch")
+ensure_import(wallet_path, "import com.google.android.gms.ads.rewarded.RewardedAd", "import com.google.android.gms.ads.rewarded.RewardedAdServerSideVerificationOptions")
+patch(wallet_path,
+'''    onClaimRewardedAd: () -> Unit,''',
+'''    onPrepareRewardedAd: ((String?, String?, String?, String?) -> Unit) -> Unit,
+    onRewardedAdCompleted: () -> Unit,''', "rewarded ad secure session callback")
+patch(wallet_path,
+'''    val adContext = LocalContext.current
+    var rewardedAd by remember { mutableStateOf<RewardedAd?>(null) }
+    var rewardedAdLoading by remember { mutableStateOf(false) }
+    var rewardedAdError by remember { mutableStateOf<String?>(null) }''',
+'''    val adContext = LocalContext.current
+    val adScope = rememberCoroutineScope()
+    var rewardedAd by remember { mutableStateOf<RewardedAd?>(null) }
+    var rewardedAdLoading by remember { mutableStateOf(false) }
+    var preparingRewardedAd by remember { mutableStateOf(false) }
+    var awaitingRewardVerification by remember { mutableStateOf(false) }
+    var rewardBalanceBefore by remember { mutableStateOf(0.0) }
+    var rewardedAdError by remember { mutableStateOf<String?>(null) }''', "rewarded ad verification UI state")
+patch(wallet_path,
+'''                                        onClick = {
+                                            val activity = adContext.findActivity()
+                                            val ad = rewardedAd
+                                            if (activity != null && ad != null) {
+                                                rewardedAd = null
+                                                ad.show(activity) {
+                                                    onClaimRewardedAd()
+                                                    loadRewardedAd()
+                                                }
+                                            } else {
+                                                loadRewardedAd()
+                                            }
+                                        },
+                                        enabled = !rewardedAdLoading && rewardedAd != null,''',
+'''                                        onClick = {
+                                            val activity = adContext.findActivity()
+                                            val ad = rewardedAd
+                                            if (activity != null && ad != null && !preparingRewardedAd) {
+                                                preparingRewardedAd = true
+                                                onPrepareRewardedAd { sessionId, userId, serverAdUnitId, error ->
+                                                    preparingRewardedAd = false
+                                                    if (sessionId.isNullOrBlank() || userId.isNullOrBlank() || serverAdUnitId.isNullOrBlank()) {
+                                                        rewardedAdError = error ?: "Could not prepare secure ad verification."
+                                                    } else if (serverAdUnitId != BuildConfig.ADMOB_REWARDED_UNIT_ID && BuildConfig.DEBUG) {
+                                                        rewardedAd = null
+                                                        ad.show(activity) {
+                                                            rewardedAdError = "Test ad completed. Coin rewards are credited only in the production build after Google's server verification."
+                                                            loadRewardedAd()
+                                                        }
+                                                    } else if (serverAdUnitId != BuildConfig.ADMOB_REWARDED_UNIT_ID) {
+                                                        rewardedAdError = "Ad unit does not match the secure reward server configuration."
+                                                    } else {
+                                                        val ssv = RewardedAdServerSideVerificationOptions.Builder()
+                                                            .setUserId(userId)
+                                                            .setCustomData(sessionId)
+                                                            .build()
+                                                        ad.setServerSideVerificationOptions(ssv)
+                                                        rewardedAd = null
+                                                        rewardBalanceBefore = secureWalletCoins ?: 0.0
+                                                        ad.show(activity) {
+                                                            awaitingRewardVerification = true
+                                                            onRewardedAdCompleted()
+                                                            adScope.launch {
+                                                                repeat(10) {
+                                                                    delay(2000)
+                                                                    onLoadSecureWallet { balance, errorText ->
+                                                                        if (balance != null) {
+                                                                            secureWalletCoins = balance
+                                                                            secureWalletError = null
+                                                                            if (balance > rewardBalanceBefore) awaitingRewardVerification = false
+                                                                        } else if (!errorText.isNullOrBlank()) {
+                                                                            secureWalletError = errorText
+                                                                        }
+                                                                    }
+                                                                    if (!awaitingRewardVerification) return@launch
+                                                                }
+                                                                if (awaitingRewardVerification) {
+                                                                    rewardedAdError = "Google verification is taking longer than expected. Refresh your wallet later."
+                                                                    awaitingRewardVerification = false
+                                                                }
+                                                            }
+                                                            loadRewardedAd()
+                                                        }
+                                                    }
+                                                }
+                                            } else if (ad == null) {
+                                                loadRewardedAd()
+                                            }
+                                        },
+                                        enabled = !rewardedAdLoading && !preparingRewardedAd && !awaitingRewardVerification && rewardedAd != null,''',
+"AdMob SSV session validation and wallet refresh")
+patch(wallet_path,
+'''                                        Text(if (rewardedAdLoading) "Loading…" else "Watch video")''',
+'''                                        Text(when { preparingRewardedAd -> "Preparing…"; awaitingRewardVerification -> "Verifying…"; rewardedAdLoading -> "Loading…"; else -> "Watch video" })''',
+"rewarded ad progress labels")
+
+patch("app/src/main/java/com/example/ui/DeerApp.kt",
+'''                            onClaimRewardedAd = { platformVm.claimRewardedAd() },''',
+'''                            onPrepareRewardedAd = { result ->
+                                platformVm.prepareRewardedAd { session, error ->
+                                    result(session?.sessionId, session?.userId, session?.adUnitId, error)
+                                }
+                            },
+                            onRewardedAdCompleted = { platformVm.rewardedAdCompleted() },''',
+"wire Cloudflare rewarded ad callbacks")
