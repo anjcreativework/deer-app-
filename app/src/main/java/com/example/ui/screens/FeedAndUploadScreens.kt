@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -72,6 +75,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -109,6 +114,13 @@ import com.example.ui.theme.DeerTextPrimary
 import com.example.ui.theme.DeerTextSecondary
 import com.example.ui.theme.DeerViolet
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import com.example.BuildConfig
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.FullScreenContentCallback
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 
 @Composable
 fun FeedScreen(
@@ -132,6 +144,29 @@ fun FeedScreen(
     onOpenUpload: () -> Unit
 ) {
     var selectedTab by remember { mutableStateOf("for_you") }
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    var interstitialAd by remember { mutableStateOf<InterstitialAd?>(null) }
+    var videosSinceAd by remember { mutableStateOf(1) }
+
+    fun loadFeedInterstitial() {
+        if (BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID.isBlank()) return
+        InterstitialAd.load(
+            context,
+            BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID,
+            AdRequest.Builder().build(),
+            object : InterstitialAdLoadCallback() {
+                override fun onAdLoaded(ad: InterstitialAd) {
+                    interstitialAd = ad
+                }
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    interstitialAd = null
+                }
+            }
+        )
+    }
+
+    LaunchedEffect(Unit) { loadFeedInterstitial() }
     val creatorAvatarById = remember(profiles) {
         buildMap {
             profiles.forEach { profile ->
@@ -154,6 +189,30 @@ fun FeedScreen(
             )
         } else {
             val pagerState = rememberPagerState(pageCount = { filteredVideos.size })
+            LaunchedEffect(pagerState, selectedTab) {
+                snapshotFlow { pagerState.currentPage }.drop(1).collect {
+                    videosSinceAd += 1
+                    if (videosSinceAd >= 5) {
+                        videosSinceAd = 0
+                        val ad = interstitialAd
+                        val hostActivity = activity
+                        if (ad != null && hostActivity != null) {
+                            interstitialAd = null
+                            ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                                override fun onAdDismissedFullScreenContent() {
+                                    loadFeedInterstitial()
+                                }
+                                override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                                    loadFeedInterstitial()
+                                }
+                            }
+                            ad.show(hostActivity)
+                        } else {
+                            loadFeedInterstitial()
+                        }
+                    }
+                }
+            }
             VerticalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize().testTag("video_vertical_pager")
@@ -813,4 +872,11 @@ fun UploadVideoScreen(
         )
         Spacer(Modifier.height(16.dp))
     }
+}
+
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
