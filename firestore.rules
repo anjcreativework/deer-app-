@@ -934,6 +934,10 @@ service cloud.firestore {
         request.resource.data.privacy in ['public', 'private'];
       allow update: if request.auth != null && (
         resource.data.ownerId == request.auth.uid ||
+        (isAdmin() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['monetizationEnabled','monetizationStatus','updatedAt']) &&
+          request.resource.data.monetizationEnabled is bool &&
+          request.resource.data.monetizationStatus in ['pending_review','approved','rejected','not_eligible']) ||
         (
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount','followerCount','updatedAt']) &&
           request.resource.data.memberCount is int &&
