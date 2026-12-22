@@ -36,8 +36,8 @@ class CommunityRepository(private val db: FirebaseFirestore) {
         require(type == "group" || type == "page") { "Choose Group or Page." }
         val actualPrivacy = if (type == "page") "public" else privacy
         val ref = db.collection("communities").document()
-        val baseSlug = cleanName.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(32).ifBlank { "community" }
-        val cleanSlug = baseSlug + "-" + ref.id.take(5)
+        val baseSlug = cleanName.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(23).ifBlank { "community" }
+        val cleanSlug = baseSlug + "-" + ref.id.take(6)
         val memberRef = db.collection("community_memberships").document(ref.id + "_" + userId)
         val now = FieldValue.serverTimestamp()
         // Create the community first so the owner-membership rule can verify it
