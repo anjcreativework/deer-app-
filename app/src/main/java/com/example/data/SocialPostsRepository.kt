@@ -80,6 +80,7 @@ class SocialPostsRepository(private val db: FirebaseFirestore) {
         var postAuthorName = author.displayName.ifBlank { "Deer Creator" }
         var postAuthorHandle = author.handle.ifBlank { "deer.creator" }
         var postAuthorType = "profile"
+        var postAuthorAvatarUrl = ""
         if (communityId.isNotBlank()) {
             val community = db.collection("communities").document(communityId).get().await()
             require(community.exists() && community.getString("status") == "active") { "This Group or Page is unavailable." }
@@ -92,6 +93,7 @@ class SocialPostsRepository(private val db: FirebaseFirestore) {
                 require(role == "owner" || role == "admin") { "Only Page owners and admins can publish as the Page." }
                 postAuthorName = community.getString("name").orEmpty().ifBlank { postAuthorName }
                 postAuthorHandle = community.getString("slug").orEmpty().ifBlank { postAuthorHandle }
+                postAuthorAvatarUrl = community.getString("avatarUrl").orEmpty()
                 postAuthorType = "page"
             } else {
                 require(role in listOf("owner", "admin", "member")) { "Only active Group members can publish." }
@@ -126,6 +128,7 @@ class SocialPostsRepository(private val db: FirebaseFirestore) {
                 "authorHandle" to postAuthorHandle,
                 "authorName" to postAuthorName,
                 "authorType" to postAuthorType,
+                "authorAvatarUrl" to postAuthorAvatarUrl,
                 "authorVerified" to author.verified,
                 "authorCreatorBadge" to author.creatorBadge,
                 "communityId" to communityId,
