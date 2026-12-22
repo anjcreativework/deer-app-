@@ -30,6 +30,7 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
 
     data class SecureWalletBalance(val balanceMilli: Long, val balanceCoins: Double)
     data class BankPayoutReceipt(val payoutId: String, val amountMilli: Long, val status: String)
+    data class AdRewardSession(val sessionId: String, val userId: String, val adUnitId: String, val expiresAt: Long)
 
     private suspend fun secureApi(path: String, method: String = "GET", body: JSONObject? = null): JSONObject =
         withContext(Dispatchers.IO) {
@@ -372,8 +373,17 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
         )).await()
     }
 
-    suspend fun claimRewardedAd(): Result<Unit> =
-        Result.failure(IllegalStateException("Ad rewards are temporarily unavailable until AdMob server-side verification is enabled."))
+    suspend fun createRewardedAdSession(): Result<AdRewardSession> = runCatching {
+        val json = secureApi("/v1/rewards/ad-session", "POST", JSONObject())
+        val sessionId = json.optString("sessionId")
+        val userId = json.optString("userId")
+        val adUnitId = json.optString("adUnitId")
+        val expiresAt = json.optLong("expiresAt")
+        require(sessionId.isNotBlank() && userId.isNotBlank() && adUnitId.isNotBlank()) {
+            "Reward server returned an incomplete ad session."
+        }
+        AdRewardSession(sessionId, userId, adUnitId, expiresAt)
+    }
 
     suspend fun sendVirtualGift(
         sender: UserProfile,
