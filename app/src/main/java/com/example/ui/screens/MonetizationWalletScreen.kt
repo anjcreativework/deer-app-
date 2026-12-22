@@ -122,7 +122,7 @@ fun MonetizationWalletScreen(
     onClaimDailyBonus: () -> Unit,
     onRedeemReferral: (String) -> Unit,
     onCompleteSurvey: (SurveyTask, String, (Boolean) -> Unit) -> Unit,
-    onClaimRewardedAd: () -> Unit,
+    onPrepareRewardedAd: ((String?, String?, String?, String?) -> Unit) -> Unit,\n    onRewardedAdCompleted: () -> Unit,
     onSendGift: (UserProfile, GiftOption) -> Unit,
     onSubscribeCreator: (UserProfile, String, Double) -> Unit,
     onRequestPayout: (method: String, accountLabel: String, coins: Double) -> Unit,
@@ -136,8 +136,12 @@ fun MonetizationWalletScreen(
 
     val clipboard = LocalClipboardManager.current
     val adContext = LocalContext.current
+    val adScope = rememberCoroutineScope()
     var rewardedAd by remember { mutableStateOf<RewardedAd?>(null) }
     var rewardedAdLoading by remember { mutableStateOf(false) }
+    var preparingRewardedAd by remember { mutableStateOf(false) }
+    var awaitingRewardVerification by remember { mutableStateOf(false) }
+    var rewardBalanceBefore by remember { mutableStateOf(0.0) }
     var rewardedAdError by remember { mutableStateOf<String?>(null) }
     fun loadRewardedAd() {
         if (rewardedAdLoading || rewardedAd != null) return
@@ -287,20 +291,56 @@ fun MonetizationWalletScreen(
                                         onClick = {
                                             val activity = adContext.findActivity()
                                             val ad = rewardedAd
-                                            if (activity != null && ad != null) {
-                                                rewardedAd = null
-                                                ad.show(activity) {
-                                                    onClaimRewardedAd()
-                                                    loadRewardedAd()
+                                            if (activity != null && ad != null && !preparingRewardedAd) {
+                                                preparingRewardedAd = true
+                                                onPrepareRewardedAd { sessionId, userId, serverAdUnitId, error ->
+                                                    preparingRewardedAd = false
+                                                    if (sessionId.isNullOrBlank() || userId.isNullOrBlank() || serverAdUnitId.isNullOrBlank()) {
+                                                        rewardedAdError = error ?: "Could not prepare secure ad verification."
+                                                    } else if (serverAdUnitId != BuildConfig.ADMOB_REWARDED_UNIT_ID) {
+                                                        rewardedAdError = "This debug build uses Google's test ad unit. Verified coin rewards are available in the production build."
+                                                    } else {
+                                                        val ssv = RewardedAdServerSideVerificationOptions.Builder()
+                                                            .setUserId(userId)
+                                                            .setCustomData(sessionId)
+                                                            .build()
+                                                        ad.setServerSideVerificationOptions(ssv)
+                                                        rewardedAd = null
+                                                        rewardBalanceBefore = secureWalletCoins ?: 0.0
+                                                        ad.show(activity) {
+                                                            awaitingRewardVerification = true
+                                                            onRewardedAdCompleted()
+                                                            adScope.launch {
+                                                                repeat(10) {
+                                                                    delay(2000)
+                                                                    onLoadSecureWallet { balance, errorText ->
+                                                                        if (balance != null) {
+                                                                            secureWalletCoins = balance
+                                                                            secureWalletError = null
+                                                                            if (balance > rewardBalanceBefore) awaitingRewardVerification = false
+                                                                        } else if (!errorText.isNullOrBlank()) {
+                                                                            secureWalletError = errorText
+                                                                        }
+                                                                    }
+                                                                    if (!awaitingRewardVerification) return@launch
+                                                                }
+                                                                if (awaitingRewardVerification) {
+                                                                    rewardedAdError = "Google verification is taking longer than expected. Refresh your wallet later."
+                                                                    awaitingRewardVerification = false
+                                                                }
+                                                            }
+                                                            loadRewardedAd()
+                                                        }
+                                                    }
                                                 }
-                                            } else {
+                                            } else if (ad == null) {
                                                 loadRewardedAd()
                                             }
                                         },
-                                        enabled = !rewardedAdLoading && rewardedAd != null,
+                                        enabled = !rewardedAdLoading && !preparingRewardedAd && !awaitingRewardVerification && rewardedAd != null,
                                         modifier = Modifier.testTag("claim_rewarded_ad_button")
                                     ) {
-                                        Text(if (rewardedAdLoading) "Loading…" else "Watch video")
+                                        Text(when { preparingRewardedAd -> "Preparing…"; awaitingRewardVerification -> "Verifying…"; rewardedAdLoading -> "Loading…"; else -> "Watch video" })
                                     }
                                 }
                             }
