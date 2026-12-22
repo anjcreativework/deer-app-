@@ -146,9 +146,13 @@ fun MonetizationWalletScreen(
     var preparingRewardedAd by remember { mutableStateOf(false) }
     var awaitingRewardVerification by remember { mutableStateOf(false) }
     var rewardBalanceBefore by remember { mutableStateOf(0.0) }
+    val rewardedPrefs = remember { adContext.getSharedPreferences("deer_rewarded_ads", Context.MODE_PRIVATE) }
+    var rewardedCooldownUntil by remember { mutableStateOf(rewardedPrefs.getLong("cooldown_until", 0L)) }
+    var cooldownClock by remember { mutableStateOf(System.currentTimeMillis()) }
+    val rewardedCooldownRemaining = (rewardedCooldownUntil - cooldownClock).coerceAtLeast(0L)
     var rewardedAdError by remember { mutableStateOf<String?>(null) }
     fun loadRewardedAd() {
-        if (rewardedAdLoading || rewardedAd != null) return
+        if (rewardedAdLoading || rewardedAd != null || rewardedCooldownUntil > System.currentTimeMillis()) return
         rewardedAdLoading = true
         rewardedAdError = null
         RewardedAd.load(adContext, BuildConfig.ADMOB_REWARDED_UNIT_ID, AdRequest.Builder().build(),
@@ -180,7 +184,20 @@ fun MonetizationWalletScreen(
     }
 
     LaunchedEffect(adConfig.adsEnabled, adConfig.rewardedEnabled, isAdmin) {
-        if (isAdmin || (adConfig.adsEnabled && adConfig.rewardedEnabled)) loadRewardedAd()
+        if ((isAdmin || (adConfig.adsEnabled && adConfig.rewardedEnabled)) &&
+            rewardedCooldownUntil <= System.currentTimeMillis()) loadRewardedAd()
+    }
+    LaunchedEffect(rewardedCooldownUntil) {
+        while (rewardedCooldownUntil > System.currentTimeMillis()) {
+            cooldownClock = System.currentTimeMillis()
+            delay(1000)
+        }
+        cooldownClock = System.currentTimeMillis()
+        if (rewardedCooldownUntil > 0L) {
+            rewardedCooldownUntil = 0L
+            rewardedPrefs.edit().remove("cooldown_until").apply()
+            loadRewardedAd()
+        }
     }
     LaunchedEffect(Unit) {
         onEnsureReferralCode { code -> referralCode = code }
@@ -289,6 +306,14 @@ fun MonetizationWalletScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text("Rewarded Video Ad", style = MaterialTheme.typography.titleMedium)
                                         Text("Watch a short video. Rewards are credited only after DEER server-side verification.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (rewardedCooldownRemaining > 0L) {
+                                            val totalSeconds = (rewardedCooldownRemaining + 999L) / 1000L
+                                            val minutes = totalSeconds / 60L
+                                            val seconds = totalSeconds % 60L
+                                            Text("Next rewarded video in %02d:%02d".format(minutes, seconds),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary)
+                                        }
                                         if (rewardedAdError != null) Text("Ad unavailable: " + rewardedAdError, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                                     }
                                     OutlinedButton(
@@ -327,7 +352,12 @@ fun MonetizationWalletScreen(
                                                                         if (balance != null) {
                                                                             secureWalletCoins = balance
                                                                             secureWalletError = null
-                                                                            if (balance > rewardBalanceBefore) awaitingRewardVerification = false
+                                                                            if (balance > rewardBalanceBefore) {
+                                                                                awaitingRewardVerification = false
+                                                                                val cooldownUntil = System.currentTimeMillis() + 30L * 60L * 1000L
+                                                                                rewardedCooldownUntil = cooldownUntil
+                                                                                rewardedPrefs.edit().putLong("cooldown_until", cooldownUntil).apply()
+                                                                            }
                                                                         } else if (!errorText.isNullOrBlank()) {
                                                                             secureWalletError = errorText
                                                                         }
@@ -347,10 +377,10 @@ fun MonetizationWalletScreen(
                                                 loadRewardedAd()
                                             }
                                         },
-                                        enabled = !rewardedAdLoading && !preparingRewardedAd && !awaitingRewardVerification && rewardedAd != null,
+                                        enabled = rewardedCooldownRemaining <= 0L && !rewardedAdLoading && !preparingRewardedAd && !awaitingRewardVerification && rewardedAd != null,
                                         modifier = Modifier.testTag("claim_rewarded_ad_button")
                                     ) {
-                                        Text(when { preparingRewardedAd -> "Preparing…"; awaitingRewardVerification -> "Verifying…"; rewardedAdLoading -> "Loading…"; else -> "Watch video" })
+                                        Text(when { rewardedCooldownRemaining > 0L -> "Available in %02d:%02d".format(rewardedCooldownRemaining / 60000L, (rewardedCooldownRemaining / 1000L) % 60L); preparingRewardedAd -> "Preparing…"; awaitingRewardVerification -> "Verifying…"; rewardedAdLoading -> "Loading…"; else -> "Watch video" })
                                     }
                                 }
                             }
