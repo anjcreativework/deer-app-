@@ -110,6 +110,37 @@ if(p==="/v1/media/upload"&&req.method==="POST"){
  const imageUrl=u.origin+"/media/"+key.split("/").map(encodeURIComponent).join("/");
  return j({ok:true,key,url:imageUrl,contentType:mime,size:bytes.byteLength},201);
 }
+// Private KYC documents: never use the public /media route for identity files.
+if(p==="/v1/kyc/upload"&&req.method==="POST"){
+ const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);
+ if(!env.MEDIA)return j({error:"MEDIA_STORAGE_NOT_CONFIGURED"},503);
+ const side=u.searchParams.get("side");if(side!=="front"&&side!=="back")return j({error:"INVALID_KYC_SIDE"},400);
+ const mime=(req.headers.get("Content-Type")||"").split(";")[0].trim().toLowerCase();
+ const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[mime];if(!ext)return j({error:"UNSUPPORTED_IMAGE_TYPE"},415);
+ const length=Number(req.headers.get("Content-Length")||0);if(length>8*1024*1024)return j({error:"KYC_IMAGE_TOO_LARGE"},413);
+ const bytes=new Uint8Array(await req.arrayBuffer());if(bytes.length<12||bytes.length>8*1024*1024)return j({error:"INVALID_KYC_IMAGE_SIZE"},413);
+ const jpeg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+ const png=bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71;
+ const webp=bytes[0]===82&&bytes[1]===73&&bytes[2]===70&&bytes[3]===70&&bytes[8]===87&&bytes[9]===69&&bytes[10]===66&&bytes[11]===80;
+ if(!(mime==="image/jpeg"&&jpeg)&&!(mime==="image/png"&&png)&&!(mime==="image/webp"&&webp))return j({error:"IMAGE_CONTENT_TYPE_MISMATCH"},415);
+ const key="kyc_documents/"+user.localId+"/"+side+"/"+id()+"."+ext;
+ try{await env.MEDIA.put(key,bytes,{httpMetadata:{contentType:mime,cacheControl:"private, no-store"},customMetadata:{ownerUid:user.localId,kind:"kyc",side}});}
+ catch(error){console.error("KYC_R2_UPLOAD_FAILED",String(error));return j({error:"KYC_UPLOAD_FAILED"},503);}
+ return j({ok:true,key,side,size:bytes.length},201);
+}
+if(p==="/v1/kyc/file"&&req.method==="GET"){
+ const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);
+ if(!env.MEDIA)return j({error:"MEDIA_STORAGE_NOT_CONFIGURED"},503);
+ const key=u.searchParams.get("key")||"";
+ if(!key.startsWith("kyc_documents/")||key.includes("..")||key.includes("\\\\")||key.length>512)return j({error:"INVALID_KYC_KEY"},400);
+ const own=key.startsWith("kyc_documents/"+user.localId+"/");
+ let permitted=own;
+ if(!permitted){try{permitted=!!(await admin(env,user,["owner","admin","reviewer"]));}catch{return j({error:"ADMIN_AUTH_UNAVAILABLE"},503)}}
+ if(!permitted)return j({error:"FORBIDDEN"},403);
+ const object=await env.MEDIA.get(key);if(!object)return j({error:"KYC_FILE_NOT_FOUND"},404);
+ const headers=new Headers(CORS);object.writeHttpMetadata(headers);headers.set("Cache-Control","private, no-store, max-age=0");headers.set("Pragma","no-cache");headers.set("X-Content-Type-Options","nosniff");headers.set("Content-Disposition","inline");
+ return new Response(object.body,{status:200,headers});
+}
 if(p==="/health"&&req.method==="GET"){let sec=false,db=false;try{const sa=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON||"null");sec=sa?.project_id==="deer-android-new"&&!!sa?.private_key}catch{}try{await env.DB.prepare("SELECT uid FROM survey_admins LIMIT 1").first();db=true}catch{}return j({service:"DEER Survey Network API",status:sec&&db?"ready":"configuration-error",firebaseSecretConfigured:sec,databaseConfigured:db,mediaStorageConfigured:!!env.MEDIA,adminApiEnabled:true,rewardClaimsEnabled:false,surveyCompletionsEnabled:false,cashPayoutsEnabled:false});}
 if(p==="/v1/admin/me"&&req.method==="GET"){try{const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);const a=await admin(env,user);if(!a)return j({error:"ADMIN_ACCESS_DENIED"},403);return j({uid:user.localId,role:a.role,status:a.status,permissions:a.role==="owner"?["clients:*","surveys:*","responses:read","payouts:*","admins:*","analytics:read"]:a.role==="admin"?["clients:manage","surveys:manage","responses:read","analytics:read"]:a.role==="reviewer"?["surveys:review","responses:read"]:["payouts:review"]});}catch{return j({error:"ADMIN_AUTH_UNAVAILABLE"},503)}}
 if(p.startsWith("/v1/admin/")){const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);const a=await admin(env,user);if(!a)return j({error:"ADMIN_ACCESS_DENIED"},403);const owner=a.role==="owner",manager=owner||a.role==="admin",reviewer=manager||a.role==="reviewer",finance=owner||a.role==="finance";
