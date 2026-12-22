@@ -100,7 +100,7 @@ fun AdminControlCenterScreen(
     onSaveAdConfig: (AdConfig) -> Unit,
     onReviewPayout: (PayoutRequest, String, String) -> Unit,
     onReviewKyc: (KycVerification, String, String) -> Unit,
-    onCreateSurvey: (title: String, desc: String, q: String, optionsCsv: String, reward: Double) -> Unit,
+    onCreateSurvey: (title: String, desc: String, q: String, optionsCsv: String, reward: Double, taskType: String, promotionUrl: String, promotionPlatform: String) -> Unit,
     onReviewSurveyClaim: (SurveyClaim, String) -> Unit,
     onEndLive: (String) -> Unit,
     onAddSticker: (label: String, category: String, symbol: String, kind: String) -> Unit,
@@ -368,6 +368,9 @@ fun AdminControlCenterScreen(
                     var q by remember { mutableStateOf("") }
                     var opts by remember { mutableStateOf("Daily, Weekly, Monthly") }
                     var reward by remember { mutableStateOf("5") }
+                    var taskType by remember { mutableStateOf("poll") }
+                    var promotionUrl by remember { mutableStateOf("") }
+                    var promotionPlatform by remember { mutableStateOf("Website") }
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Create Survey Task (${surveys.size} active)", style = MaterialTheme.typography.titleMedium)
