@@ -401,6 +401,7 @@ fun MonetizationWalletScreen(
                                 }
                             }
                         }
+                    }
 
                     // Eligibility Progress
                     item {
