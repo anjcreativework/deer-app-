@@ -25,13 +25,14 @@ jobs:
         run: |
           cp app/google-services.json /tmp/deer-google-services.json
           cp -a app/src /tmp/deer-app-src
+          cp app/build.gradle.kts /tmp/deer-app-build.gradle.kts
 
       - name: Extract Android project
         run: |
           unzip -o deer-dec-20-2026-8-49-41-pm.zip -d .
           rm -rf app/src
           cp -a /tmp/deer-app-src app/src
-          cp integration-patches/SurveyNetworkScreen.kt app/src/main/java/com/example/ui/screens/SurveyNetworkScreen.kt
+          cp /tmp/deer-app-build.gradle.kts app/build.gradle.kts
           mkdir -p app
           cp /tmp/deer-google-services.json app/google-services.json
           test -f settings.gradle.kts
