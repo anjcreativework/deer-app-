@@ -22,6 +22,8 @@ android {
     // DEER AdMob identifiers. Debug builds use Google's official test ad unit.
     buildConfigField("String", "ADMOB_APP_ID", "\"ca-app-pub-7456345102987447~3379702028\"")
     buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", if (project.hasProperty("useProductionAds")) "\"ca-app-pub-7456345102987447/5205945707\"" else "\"ca-app-pub-3940256099942544/5224354917\"")
+    // Debug uses Google's official interstitial test unit. Production requires -PadmobInterstitialUnitId=<your-AdMob-interstitial-unit-id>.
+    buildConfigField("String", "ADMOB_INTERSTITIAL_UNIT_ID", if (project.hasProperty("useProductionAds")) "\"${project.findProperty("admobInterstitialUnitId") ?: ""}\"" else "\"ca-app-pub-3940256099942544/1033173712\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
