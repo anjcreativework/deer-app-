@@ -106,11 +106,21 @@ fun CommunitiesScreen(
                     items(communities, key = { it.id }) { space ->
                         Card(modifier = Modifier.fillMaxWidth().clickable { selectedId = space.id }, shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(if (space.type == "group") Icons.Filled.Groups else Icons.Filled.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                    Text(space.name, style = MaterialTheme.typography.titleMedium)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (space.coverImageUrl.isNotBlank()) {
+                                    AsyncImage(model = space.coverImageUrl, contentDescription = "Community cover", contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxWidth().height(112.dp))
                                 }
+                                Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (space.avatarUrl.isNotBlank()) AsyncImage(model = space.avatarUrl, contentDescription = "Community photo", contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(44.dp).clip(CircleShape))
+                                    else Icon(if (space.type == "group") Icons.Filled.Groups else Icons.Filled.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(space.name, style = MaterialTheme.typography.titleMedium)
+                                        Text(space.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(space.description.ifBlank { "No description yet." }, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(space.type.uppercase() + " · " + space.privacy.uppercase() + " · " +
                                     (if (space.type == "page") space.followerCount.toString() + " followers" else space.memberCount.toString() + " members"),
