@@ -253,7 +253,7 @@ fun MarketplaceScreen(
     currentUserId: String,
     marketplaceEnabled: Boolean,
     onBack: () -> Unit = {},
-    onCreateListing: (title: String, desc: String, category: String, price: Double, currencyCode: String, preset: String, image: Uri?, location: String, contact: String) -> Unit,
+    onCreateListing: (title: String, desc: String, category: String, price: Double, currencyCode: String, preset: String, image: Uri?, location: String, contact: String, stockQuantity: Long) -> Unit,
     onPlaceOrder: (MarketplaceItem) -> Unit,
     onReportListing: (MarketplaceItem) -> Unit
 ) {
@@ -424,7 +424,11 @@ fun MarketplaceScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("@${item.sellerHandle} · ${item.category} · ${item.ordersCount} orders", style = MaterialTheme.typography.labelSmall, color = DeerViolet)
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("@${item.sellerHandle} · ${item.category}", style = MaterialTheme.typography.labelSmall, color = DeerViolet)
+                                        val available = (item.stockQuantity - item.soldCount - item.reservedCount).coerceAtLeast(0L)
+                                        Text("Quantity: ${item.stockQuantity} · Sold: ${item.soldCount} · Available: ${available}", style = MaterialTheme.typography.labelSmall, color = if (available > 0) DeerTextSecondary else DeerRose)
+                                    }
                                     Button(
                                         onClick = { onPlaceOrder(item) },
                                         enabled = item.sellerId != currentUserId && marketplaceEnabled,
@@ -445,8 +449,8 @@ fun MarketplaceScreen(
     if (showCreateDialog) {
         CreateListingDialog(
             onDismiss = { showCreateDialog = false },
-            onCreate = { title, desc, cat, price, currencyCode, preset, image, location, contact ->
-                onCreateListing(title, desc, cat, price, currencyCode, preset, image, location, contact)
+            onCreate = { title, desc, cat, price, currencyCode, preset, image, location, contact, stockQuantity ->
+                onCreateListing(title, desc, cat, price, currencyCode, preset, image, location, contact, stockQuantity)
                 showCreateDialog = false
             }
         )
@@ -456,7 +460,7 @@ fun MarketplaceScreen(
 @Composable
 private fun CreateListingDialog(
     onDismiss: () -> Unit,
-    onCreate: (String, String, String, Double, String, String, Uri?, String, String) -> Unit
+    onCreate: (String, String, String, Double, String, String, Uri?, String, String, Long) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var desc by remember { mutableStateOf("") }
@@ -469,6 +473,7 @@ private fun CreateListingDialog(
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var location by remember { mutableStateOf("") }
     var contact by remember { mutableStateOf("") }
+    var stockQuantityText by remember { mutableStateOf("1") }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { imageUri = it }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -492,6 +497,7 @@ private fun CreateListingDialog(
                 }
                 OutlinedTextField(value = location, onValueChange = { location = it.take(100) }, label = { Text("Location / City") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = contact, onValueChange = { contact = it.filter { ch -> ch.isDigit() || ch == '+' }.take(20) }, label = { Text("WhatsApp / Contact number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = stockQuantityText, onValueChange = { stockQuantityText = it.filter(Char::isDigit).take(7) }, label = { Text("Product quantity / stock") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = priceText, onValueChange = { priceText = it.filter { ch -> ch.isDigit() || ch == '.' }.take(14) }, label = { Text("Price ($currencyCode)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Box {
                     OutlinedButton(onClick = { currencyMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
@@ -520,8 +526,8 @@ private fun CreateListingDialog(
                     TextButton(onClick = onDismiss) { Text("Cancel", color = DeerTextSecondary) }
                     Spacer(Modifier.width(8.dp))
                     Button(
-                        onClick = { onCreate(title, desc, category, priceText.toDoubleOrNull() ?: 0.0, currencyCode, preset, imageUri, location, contact) },
-                        enabled = title.trim().length >= 2 && desc.trim().length >= 4,
+                        onClick = { onCreate(title, desc, category, priceText.toDoubleOrNull() ?: 0.0, currencyCode, preset, imageUri, location, contact, stockQuantityText.toLongOrNull() ?: 1L) },
+                        enabled = title.trim().length >= 2 && desc.trim().length >= 4 && (stockQuantityText.toLongOrNull() ?: 0L) in 1L..1_000_000L,
                         colors = ButtonDefaults.buttonColors(containerColor = DeerCyan, contentColor = DeerOnAccent)
                     ) {
                         Text("Publish")
