@@ -465,6 +465,17 @@ private fun CreateListingDialog(
                 Text("New Marketplace Drop", style = MaterialTheme.typography.titleLarge, color = DeerTextPrimary)
                 OutlinedTextField(value = title, onValueChange = { title = it.take(80) }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = desc, onValueChange = { desc = it.take(500) }, label = { Text("Description") }, maxLines = 3, modifier = Modifier.fillMaxWidth())
+                OutlinedButton(onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (imageUri == null) "Add product photo" else "Change product photo")
+                }
+                imageUri?.let { uri ->
+                    AsyncImage(model = uri, contentDescription = "Product photo preview", contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(14.dp)))
+                }
+                OutlinedTextField(value = location, onValueChange = { location = it.take(100) }, label = { Text("Location / City") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = contact, onValueChange = { contact = it.filter { ch -> ch.isDigit() || ch == '+' }.take(20) }, label = { Text("WhatsApp / Contact number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = priceText, onValueChange = { priceText = it.filter { ch -> ch.isDigit() || ch == '.' }.take(14) }, label = { Text("Price ($currencyCode)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Box {
                     OutlinedButton(onClick = { currencyMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
@@ -493,7 +504,7 @@ private fun CreateListingDialog(
                     TextButton(onClick = onDismiss) { Text("Cancel", color = DeerTextSecondary) }
                     Spacer(Modifier.width(8.dp))
                     Button(
-                        onClick = { onCreate(title, desc, category, priceText.toDoubleOrNull() ?: 0.0, currencyCode, preset) },
+                        onClick = { onCreate(title, desc, category, priceText.toDoubleOrNull() ?: 0.0, currencyCode, preset, imageUri, location, contact) },
                         enabled = title.trim().length >= 2 && desc.trim().length >= 4,
                         colors = ButtonDefaults.buttonColors(containerColor = DeerCyan, contentColor = DeerOnAccent)
                     ) {
