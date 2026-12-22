@@ -205,6 +205,10 @@ class DeerViewModel(
         .catch { e -> handleStreamError("myOrders", e); emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
+    val sellerOrders: StateFlow<List<MarketplaceOrder>> = commerceRepo.observeSellerOrders(currentUserId)
+        .catch { e -> handleStreamError("sellerOrders", e); emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
     val myReports: StateFlow<List<ModerationReport>> = commerceRepo.observeMyReports(currentUserId)
         .catch { e -> handleStreamError("myReports", e); emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
@@ -553,6 +557,14 @@ class DeerViewModel(
     }
 
     // --- MARKETPLACE ---
+    fun fulfillMarketplaceOrder(order: MarketplaceOrder) {
+        viewModelScope.launch {
+            commerceRepo.fulfillOrder(order)
+                .onSuccess { emitToast("Order marked sold and inventory updated") }
+                .onFailure { emitToast(friendlyError(it, "Could not complete order")) }
+        }
+    }
+
     fun createListing(
         title: String,
         description: String,
