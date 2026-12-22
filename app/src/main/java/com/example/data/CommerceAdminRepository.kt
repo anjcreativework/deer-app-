@@ -4,6 +4,9 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
+import android.net.Uri
+import com.google.firebase.storage.FirebaseStorage
+import java.util.UUID
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.snapshots
@@ -248,7 +251,10 @@ class CommerceAdminRepository(private val db: FirebaseFirestore) {
         category: String,
         priceAmount: Double,
         currencyCode: String,
-        posterPreset: String
+        posterPreset: String,
+        imageUri: Uri?,
+        location: String,
+        contactNumber: String
     ): Result<String> = runWrite(OperationType.CREATE, "marketplace_items") {
         val uid = requireUserId()
         val cleanTitle = title.trim().take(80)
@@ -258,6 +264,14 @@ class CommerceAdminRepository(private val db: FirebaseFirestore) {
         val cleanCurrency = runCatching { java.util.Currency.getInstance(currencyCode.uppercase()).currencyCode }.getOrElse { "LKR" }
         val fractionDigits = java.util.Currency.getInstance(cleanCurrency).defaultFractionDigits.coerceIn(0, 3)
         val minorUnits = (priceAmount * Math.pow(10.0, fractionDigits.toDouble())).toLong().coerceIn(0L, 10_000_000_000L)
+        val imageUrl = imageUri?.let { uri ->
+            val imageRef = FirebaseStorage.getInstance().reference
+                .child("marketplace/" + uid + "/" + UUID.randomUUID().toString() + ".jpg")
+            imageRef.putFile(uri).await()
+            imageRef.downloadUrl.await().toString()
+        }.orEmpty()
+        val cleanLocation = location.trim().take(100)
+        val cleanContact = contactNumber.filter { it.isDigit() || it == '+' }.take(20)
         val ref = db.collection("marketplace_items").document()
         ref.set(
             mapOf(
@@ -270,6 +284,9 @@ class CommerceAdminRepository(private val db: FirebaseFirestore) {
                 "priceCents" to minorUnits,
                 "currencyCode" to cleanCurrency,
                 "posterPreset" to posterPreset,
+                "imageUrl" to imageUrl,
+                "location" to cleanLocation,
+                "contactNumber" to cleanContact,
                 "status" to "active",
                 "ordersCount" to 0L,
                 "createdAt" to FieldValue.serverTimestamp(),
