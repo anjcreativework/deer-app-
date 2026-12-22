@@ -87,16 +87,20 @@ if(p.startsWith("/media/")&&req.method==="GET"){
 if(p==="/v1/media/upload"&&req.method==="POST"){
  const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);
  if(!env.MEDIA)return j({error:"MEDIA_STORAGE_NOT_CONFIGURED"},503);
- const scope=u.searchParams.get("scope"),prefixes={"marketplace":"marketplace","community-cover":"communities","community-avatar":"communities","community-post":"communities"};
+ const scope=u.searchParams.get("scope"),prefixes={"marketplace":"marketplace","community-cover":"communities","community-avatar":"communities","community-post":"communities","community-video":"communities"};
  if(!Object.prototype.hasOwnProperty.call(prefixes,scope))return j({error:"INVALID_UPLOAD_SCOPE"},400);
  const mime=(req.headers.get("Content-Type")||"").split(";")[0].trim().toLowerCase();
- const extensions={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
- if(!Object.prototype.hasOwnProperty.call(extensions,mime))return j({error:"UNSUPPORTED_IMAGE_TYPE"},415);
+ const imageExtensions={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+ const videoExtensions={"video/mp4":"mp4","video/webm":"webm"};
+ const isVideo=scope==="community-video";
+ const extensions=isVideo?videoExtensions:imageExtensions;
+ if(!Object.prototype.hasOwnProperty.call(extensions,mime))return j({error:isVideo?"UNSUPPORTED_VIDEO_TYPE":"UNSUPPORTED_IMAGE_TYPE"},415);
+ const maxBytes=isVideo?50*1024*1024:8*1024*1024;
  const length=Number(req.headers.get("Content-Length")||0);
- if(length>8*1024*1024)return j({error:"IMAGE_TOO_LARGE",maxBytes:8388608},413);
+ if(length>maxBytes)return j({error:"MEDIA_TOO_LARGE",maxBytes},413);
  const bytes=await req.arrayBuffer();
- if(bytes.byteLength===0||bytes.byteLength>8*1024*1024)return j({error:"INVALID_IMAGE_SIZE",maxBytes:8388608},413);
- const folder=scope==="marketplace"?"marketplace":scope==="community-cover"?"covers":scope==="community-post"?"posts":"avatars";
+ if(bytes.byteLength===0||bytes.byteLength>maxBytes)return j({error:"INVALID_MEDIA_SIZE",maxBytes},413);
+ const folder=scope==="marketplace"?"marketplace":scope==="community-cover"?"covers":scope==="community-post"?"posts":scope==="community-video"?"videos":"avatars";
  const key=scope==="marketplace"
   ? "marketplace/"+user.localId+"/"+id()+"."+extensions[mime]
   : "communities/"+user.localId+"/"+folder+"/"+id()+"."+extensions[mime];
