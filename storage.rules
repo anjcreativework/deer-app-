@@ -8,6 +8,14 @@ service firebase.storage {
         (request.auth.token.email == 'asampathdk@gmail.com' && request.auth.token.email_verified == true)
       );
     }
+    match /marketplace/{uid}/{fileName} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == uid &&
+        request.resource.size <= 8 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow update, delete: if false;
+    }
+
     match /kyc_documents/{uid}/{fileName} {
       allow read: if signedIn() && (request.auth.uid == uid || admin());
       allow create: if signedIn() && request.auth.uid == uid &&
