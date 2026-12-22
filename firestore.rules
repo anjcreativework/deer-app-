@@ -934,6 +934,10 @@ service cloud.firestore {
         request.resource.data.privacy in ['public', 'private'];
       allow update: if request.auth != null && (
         resource.data.ownerId == request.auth.uid ||
+        (exists(/databases/$(database)/documents/community_memberships/$(communityId + '_' + request.auth.uid)) &&
+          get(/databases/$(database)/documents/community_memberships/$(communityId + '_' + request.auth.uid)).data.role == 'admin' &&
+          get(/databases/$(database)/documents/community_memberships/$(communityId + '_' + request.auth.uid)).data.status == 'active' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatarUrl','coverImageUrl','updatedAt'])) ||
         (isAdmin() &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['monetizationEnabled','monetizationStatus','updatedAt']) &&
           request.resource.data.monetizationEnabled is bool &&
