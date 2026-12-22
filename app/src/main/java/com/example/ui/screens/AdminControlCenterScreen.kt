@@ -65,7 +65,7 @@ private val ADMIN_SECTIONS = listOf(
     "Overview", "Users", "Creators", "Videos", "Posts",
     "Dating", "Chat Mod", "Reports", "Monetization", "Wallets",
     "Payouts", "KYC", "AdMob", "Surveys", "Referrals",
-    "LIVE", "Stickers", "Marketplace", "Settings", "Audit Logs"
+    "LIVE", "Stickers", "Communities", "Marketplace", "Settings", "Audit Logs"
 )
 
 @Composable
@@ -85,6 +85,7 @@ fun AdminControlCenterScreen(
     liveSessions: List<LiveSession>,
     stickers: List<StickerItem>,
     marketplaceItems: List<MarketplaceItem>,
+    communities: List<com.example.data.CommunitySpace> = emptyList(),
     auditLogs: List<AuditLog>,
     monetizationConfig: MonetizationConfig,
     adConfig: AdConfig,
@@ -104,6 +105,7 @@ fun AdminControlCenterScreen(
     onReviewSurveyClaim: (SurveyClaim, String) -> Unit,
     onEndLive: (String) -> Unit,
     onAddSticker: (label: String, category: String, symbol: String, kind: String) -> Unit,
+    onReviewCommunityMonetization: (com.example.data.CommunitySpace, Boolean) -> Unit = { _, _ -> },
     onSavePlatformConfig: (announcement: String, uploads: Boolean, market: Boolean, maint: Boolean) -> Unit
 ) {
     BackHandler { onBack() }
@@ -442,6 +444,34 @@ fun AdminControlCenterScreen(
                                         label = ""
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) { Text("Add to Pack") }
+                            }
+                        }
+                    }
+                }
+                "Communities" -> {
+                    val pending = communities.filter { it.monetizationStatus == "pending_review" }
+                    item {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Groups & Pages", style = MaterialTheme.typography.titleMedium)
+                                Text("${communities.size} communities · ${pending.size} monetization requests awaiting review", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    items(communities, key = { it.id }) { community ->
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(community.name, style = MaterialTheme.typography.titleSmall)
+                                Text("${community.type.uppercase()} · @${community.slug} · ${community.category}", style = MaterialTheme.typography.bodySmall)
+                                Text("Monetization: ${community.monetizationStatus}", color = MaterialTheme.colorScheme.secondary)
+                                if (community.monetizationStatus == "pending_review") {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = { onReviewCommunityMonetization(community, false) }, modifier = Modifier.weight(1f)) { Text("Reject") }
+                                        Button(onClick = { onReviewCommunityMonetization(community, true) }, modifier = Modifier.weight(1f)) { Text("Approve") }
+                                    }
+                                } else if (community.monetizationEnabled) {
+                                    OutlinedButton(onClick = { onReviewCommunityMonetization(community, false) }) { Text("Disable monetization") }
+                                }
                             }
                         }
                     }
