@@ -431,11 +431,11 @@ fun MarketplaceScreen(
                                     }
                                     Button(
                                         onClick = { onPlaceOrder(item) },
-                                        enabled = item.sellerId != currentUserId && marketplaceEnabled,
+                                        enabled = item.sellerId != currentUserId && marketplaceEnabled && (item.stockQuantity - item.soldCount - item.reservedCount) > 0L,
                                         colors = ButtonDefaults.buttonColors(containerColor = DeerCyan, contentColor = DeerOnAccent),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text(if (item.sellerId == currentUserId) "Yours" else "Request Drop")
+                                        Text(if (item.sellerId == currentUserId) "Yours" else if ((item.stockQuantity - item.soldCount - item.reservedCount) <= 0L) "Sold Out" else "Request Drop")
                                     }
                                 }
                             }
