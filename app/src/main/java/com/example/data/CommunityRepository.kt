@@ -3,6 +3,8 @@ package com.example.data
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestoreException
+import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.snapshots
@@ -34,7 +36,6 @@ class CommunityRepository(private val db: FirebaseFirestore) {
         val ref = db.collection("communities").document()
         val memberRef = db.collection("community_memberships").document(ref.id + "_" + userId)
         val now = FieldValue.serverTimestamp()
-        val batch = db.batch()
         // Create the community first so the owner-membership rule can verify it
         // as an existing owned document. If membership creation fails, roll back
         // the new community to avoid leaving an unusable orphan page/group.
@@ -56,7 +57,11 @@ class CommunityRepository(private val db: FirebaseFirestore) {
             throw membershipError
         }
         Result.success(ref.id)
-    } catch (e: Exception) { Result.failure(e) }
+    } catch (e: Exception) {
+        val code = (e as? FirebaseFirestoreException)?.code
+        Log.e("CommunityRepository", "createSpace failed (Firestore code=$code)", e)
+        Result.failure(e)
+    }
 
     suspend fun joinSpace(space: CommunitySpace): Result<String> = try {
         val userId = uid()
