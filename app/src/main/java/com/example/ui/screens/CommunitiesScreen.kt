@@ -1,5 +1,14 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +61,7 @@ fun CommunitiesScreen(
     onJoin: (CommunitySpace) -> Unit,
     onLeave: (CommunitySpace) -> Unit,
     onUpdate: (CommunitySpace, String, String, String, String) -> Unit,
+    onUploadImage: (CommunitySpace, android.net.Uri, Boolean) -> Unit,
     onCreatePost: (CommunitySpace, String) -> Unit
 ) {
     BackHandler { onBack() }
@@ -68,6 +78,14 @@ fun CommunitiesScreen(
     var createError by remember { mutableStateOf<String?>(null) }
     val selected = communities.firstOrNull { it.id == selectedId }
     val membership = selected?.let { space -> memberships.firstOrNull { it.communityId == space.id } }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val space = selected
+        if (uri != null && space != null && space.ownerId == currentUser.userId) onUploadImage(space, uri, true)
+    }
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val space = selected
+        if (uri != null && space != null && space.ownerId == currentUser.userId) onUploadImage(space, uri, false)
+    }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
