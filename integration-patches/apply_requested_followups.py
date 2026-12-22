@@ -144,8 +144,12 @@ patch("app/src/main/java/com/example/ui/DeerApp.kt",'''                        S
 print("Follow-up DEER changes applied.")
 
 
+def patch_many(path, pairs):
+    for old, new, label in pairs:
+        patch(path, old, new, label)
+
 # Profile external links and people lists.
-patch("app/src/main/java/com/example/ui/screens/SearchAndProfileScreens.kt", [
+patch_many("app/src/main/java/com/example/ui/screens/SearchAndProfileScreens.kt", [
 ("import android.net.Uri\n", "import android.net.Uri\nimport android.content.Intent\n", "external profile links"),
 ("""    onUploadProfileCover: (Uri) -> Unit = {}
 ) {""",
@@ -260,7 +264,7 @@ patch("app/src/main/java/com/example/ui/screens/SearchAndProfileScreens.kt", [
 ])
 
 # Social post author avatar resolves from the active profile.
-patch("app/src/main/java/com/example/ui/screens/SocialFeedScreen.kt", [
+patch_many("app/src/main/java/com/example/ui/screens/SocialFeedScreen.kt", [
 ("""    currentUser: UserProfile,
     posts: List<SocialPost>,""",
  """    currentUser: UserProfile,
@@ -295,7 +299,7 @@ patch("app/src/main/java/com/example/ui/screens/SocialFeedScreen.kt", [
 ])
 
 # Read follower and following edges for each opened profile.
-patch("app/src/main/java/com/example/data/SocialRepository.kt", [
+patch_many("app/src/main/java/com/example/data/SocialRepository.kt", [
 ("""    fun observeFollowing(followerId: String): Flow<List<FollowEdge>> =
         db.collection("follows")
             .whereEqualTo("followerId", followerId)
@@ -329,7 +333,7 @@ patch("app/src/main/java/com/example/data/SocialRepository.kt", [
             }
 """, "followers query")
 ])
-patch("app/src/main/java/com/example/ui/DeerViewModel.kt", [
+patch_many("app/src/main/java/com/example/ui/DeerViewModel.kt", [
 ("""    val followingIds: StateFlow<Set<String>> = following
         .map { edges -> edges.map { it.targetId }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptySet())
@@ -344,7 +348,7 @@ patch("app/src/main/java/com/example/ui/DeerViewModel.kt", [
 ])
 
 # Wire profile data and add Posts / Marketplace as persistent bottom-bar destinations.
-patch("app/src/main/java/com/example/ui/DeerApp.kt", [
+patch_many("app/src/main/java/com/example/ui/DeerApp.kt", [
 ("""    val safeProfile = myProfile!!
     var currentTab""",
  """    val safeProfile = myProfile!!
@@ -421,7 +425,7 @@ patch("app/src/main/java/com/example/ui/DeerApp.kt", [
 ])
 
 # National ID needs both sides; passport and driving licence need only the front.
-patch("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt", [
+patch_many("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt", [
 ("""                        items(listOf("passport", "national_id", "drivers_license")) { d ->
                             FilterChip(selected = docType == d, onClick = { docType = d }, label = { Text(d.replace("_", " ").uppercase()) })
                         }""",
@@ -448,7 +452,7 @@ patch("app/src/main/java/com/example/ui/screens/MonetizationWalletScreen.kt", [
 ("""enabled = !submitting && fullName.trim().length >= 3 && phone.trim().length >= 7 && last4.length == 4 && country.isNotBlank() && selfieOk && idFrontImageUri != null && idBackImageUri != null""",
  """enabled = !submitting && fullName.trim().length >= 3 && phone.trim().length >= 7 && last4.length == 4 && country.isNotBlank() && selfieOk && idFrontImageUri != null && (docType != "national_id" || idBackImageUri != null)""", "conditional KYC button validation")
 ])
-patch("app/src/main/java/com/example/data/MonetizationRepository.kt", [
+patch_many("app/src/main/java/com/example/data/MonetizationRepository.kt", [
 ("""        require(idFrontImage != null) { "Please upload the FRONT side of your government-issued ID." }
         require(idBackImage != null) { "Please upload the BACK side of your government-issued ID." }""",
  """        require(idFrontImage != null) { "Please upload the FRONT side of your government-issued ID." }
