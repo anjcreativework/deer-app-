@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -91,6 +92,8 @@ import com.example.data.formatCompactCount
 import com.example.data.formatPrice
 import java.util.Currency
 import com.example.ui.components.GlassCard
+import com.example.ui.components.DeerNativeAdCard
+import com.example.BuildConfig
 import com.example.ui.components.MetricPill
 import com.example.ui.components.NeonAvatar
 import com.example.ui.components.PrimaryNeonButton
@@ -253,6 +256,7 @@ fun MarketplaceScreen(
     sellerOrders: List<MarketplaceOrder> = emptyList(),
     currentUserId: String,
     marketplaceEnabled: Boolean,
+    nativeAdsEnabled: Boolean = true,
     onBack: () -> Unit = {},
     onCreateListing: (title: String, desc: String, category: String, price: Double, currencyCode: String, preset: String, images: List<Uri>, location: String, contact: String, stockQuantity: Long) -> Unit,
     onPlaceOrder: (MarketplaceItem) -> Unit,
@@ -381,7 +385,8 @@ fun MarketplaceScreen(
                     }
                 }
             } else {
-                items(filtered, key = { it.id }) { item ->
+                itemsIndexed(filtered, key = { _, item -> item.id }) { index, item ->
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column {
                             Box(modifier = Modifier.fillMaxWidth().height(150.dp)) {
@@ -451,6 +456,10 @@ fun MarketplaceScreen(
                                 }
                             }
                         }
+                    }
+                    if ((index + 1) % 8 == 0 && nativeAdsEnabled) {
+                        DeerNativeAdCard(adUnitId = BuildConfig.ADMOB_NATIVE_MARKETPLACE_UNIT_ID)
+                    }
                     }
                 }
             }
