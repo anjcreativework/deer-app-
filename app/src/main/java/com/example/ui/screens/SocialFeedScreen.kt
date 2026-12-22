@@ -415,18 +415,36 @@ private fun SocialPostCard(
                 Text(post.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             }
             val postUriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-            if (post.affiliateUrl.isNotBlank()) {
-                TextButton(onClick = {
-                    val raw = post.affiliateUrl.trim()
-                    val target = if (raw.startsWith("https://", true) || raw.startsWith("http://", true)) raw else "https://" + raw
-                    runCatching { postUriHandler.openUri(target) }
-                }) { Text("Open link", color = MaterialTheme.colorScheme.primary) }
-            }
-            if (post.whatsappNumber.isNotBlank()) {
-                TextButton(onClick = {
-                    val digits = post.whatsappNumber.filter { it.isDigit() }
-                    if (digits.length >= 7) runCatching { postUriHandler.openUri("https://wa.me/" + digits) }
-                }) { Text("Chat on WhatsApp", color = Color(0xFF25D366)) }
+            if (post.affiliateUrl.isNotBlank() || post.whatsappNumber.isNotBlank()) {
+                Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (post.affiliateUrl.isNotBlank()) {
+                        Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f), shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                val raw = post.affiliateUrl.trim()
+                                val target = if (raw.startsWith("https://", true) || raw.startsWith("http://", true)) raw else "https://" + raw
+                                runCatching { postUriHandler.openUri(target) }
+                            }) {
+                            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("↗", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Open website / link", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                    if (post.whatsappNumber.isNotBlank()) {
+                        Surface(color = Color(0xFF25D366).copy(alpha = 0.10f), shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                val digits = post.whatsappNumber.filter { it.isDigit() }
+                                if (digits.length >= 7) runCatching { postUriHandler.openUri("https://wa.me/" + digits) }
+                            }) {
+                            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("WhatsApp", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Chat with creator", color = Color(0xFF25D366), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
             }
 
             if (post.taggedUsers.isNotEmpty() || post.hashtags.isNotEmpty()) {
