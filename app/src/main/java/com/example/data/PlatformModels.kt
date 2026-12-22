@@ -16,6 +16,7 @@ data class SocialPost(
     val authorVerified: Boolean = false,
     val authorCreatorBadge: Boolean = false,
     val authorType: String = "profile",
+    val authorAvatarUrl: String = "",
     val communityId: String = "",
     val communityName: String = "",
     val text: String = "",
