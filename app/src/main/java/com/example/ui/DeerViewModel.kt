@@ -542,11 +542,12 @@ class DeerViewModel(
         imageUri: Uri?,
         location: String,
         contactNumber: String,
+        stockQuantity: Long = 1L,
         onDone: () -> Unit
     ) {
         val profile = _myProfile.value ?: return
         viewModelScope.launch {
-            commerceRepo.createMarketplaceItem(profile, title, description, category, priceAmount, currencyCode, posterPreset, imageUri, location, contactNumber)
+            commerceRepo.createMarketplaceItem(profile, title, description, category, priceAmount, currencyCode, posterPreset, imageUri, location, contactNumber, stockQuantity)
                 .onSuccess {
                     emitToast("Listing published!")
                     onDone()
