@@ -466,10 +466,11 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     Text(
                         runCatching {
                             val localDate = SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).apply { timeZone = sriLankaTimeZone }.format(today)
+                            val providerDate = dailyHoroscopes.firstOrNull()?.providerDate ?: "—"
                             when (language) {
-                                HoroscopeLanguage.SI -> "අද දිනය: $localDate (ශ්‍රී ලංකා වේලාව)"
-                                HoroscopeLanguage.EN -> "Today: $localDate (Sri Lanka time)"
-                                HoroscopeLanguage.TA -> "இன்றைய தேதி: $localDate (இலங்கை நேரம்)"
+                                HoroscopeLanguage.SI -> "ශ්‍රී ලංකා දිනය: $localDate · සේවා කියවීම් දිනය (UTC): $providerDate"
+                                HoroscopeLanguage.EN -> "Sri Lanka date: $localDate · Provider reading date (UTC): $providerDate"
+                                HoroscopeLanguage.TA -> "இலங்கை தேதி: $localDate · சேவை வாசிப்பு தேதி (UTC): $providerDate"
                             }
                         }.getOrDefault(""),
                         color = DeerTextSecondary
