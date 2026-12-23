@@ -147,12 +147,6 @@ fun MonetizationWalletScreen(
     var dailyBonusClock by remember { mutableStateOf(System.currentTimeMillis()) }
     val dailyBonusRemaining = ((dailyBonusLastClaimAt ?: 0L) + 24L * 60L * 60L * 1000L - dailyBonusClock).coerceAtLeast(0L)
     LaunchedEffect(dailyBonusLastClaimAt) {
-        while (dailyBonusLastClaimAt != null && dailyBonusRemaining > 0L) {
-            dailyBonusClock = System.currentTimeMillis()
-            delay(1000L)
-        }
-    }
-    LaunchedEffect(dailyBonusLastClaimAt) {
         while (dailyBonusLastClaimAt != null &&
             (dailyBonusLastClaimAt + 24L * 60L * 60L * 1000L - System.currentTimeMillis()) > 0L) {
             dailyBonusClock = System.currentTimeMillis()
