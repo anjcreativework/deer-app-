@@ -89,7 +89,7 @@ private data class FreeChannel(
 )
 
 
-private data class DailyHoroscope(val reading: String, val luckyNumber: String, val luckyColour: String, val rahuTime: String)
+private data class DailyHoroscope(val reading: String, val luckyNumber: String, val luckyColour: String, val rahuTime: String, val providerDate: String)
 
 private fun httpGet(url: String): String {
     val connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -108,7 +108,8 @@ private fun httpGet(url: String): String {
 private suspend fun fetchDailyHoroscopes(date: String, language: HoroscopeLanguage): List<DailyHoroscope> = withContext(Dispatchers.IO) {
     val data = JSONObject(httpGet("https://freehoroscopeapi.com/api/v1/get-horoscope/all?period=daily")).optJSONObject("data")
         ?: throw IllegalStateException("Horoscope service returned no data")
-    if (data.optString("date") < date) throw IllegalStateException("Daily horoscope is not updated yet")
+    val providerDate = data.optString("date").takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
+        ?: throw IllegalStateException("Horoscope provider returned an invalid reading date")
     val items = data.optJSONArray("horoscopes") ?: throw IllegalStateException("Missing zodiac readings")
     val times = JSONObject(httpGet("https://freehoroscopeapi.com/api/v1/times?lat=6.5854&lng=79.9607&date=$date&timeformat=24"))
     val rahuObject = times.optJSONObject("rahukaalam")
@@ -136,7 +137,7 @@ private suspend fun fetchDailyHoroscopes(date: String, language: HoroscopeLangua
             HoroscopeLanguage.TA -> coloursTa[colourIndex]
             HoroscopeLanguage.EN -> colourName ?: coloursEn[colourIndex]
         }
-        DailyHoroscope(reading, lucky, colour, rahu)
+        DailyHoroscope(reading, lucky, colour, rahu, providerDate)
     }
 }
 
@@ -220,23 +221,41 @@ private fun isNativeStreamUrl(url: String, type: String): Boolean {
  * publishes a direct authorised HLS/DASH URL, the entry is shown as catalogue-only.
  */
 private fun sriLankaTvDirectory(): List<FreeChannel> {
-    // Public HLS endpoints currently listed in a public Sri Lankan IPTV directory.
-    // Geo-blocked/DRM-protected endpoints are deliberately excluded.
-    // Stream availability and broadcaster permissions can change; the player reports failures.
-    val channels = listOf(
-        arrayOf("Ahasa TV", "ahasatv.lk", "https://ahasatv.lk/live-stream/rewind-3600.m3u8"),
-        arrayOf("Asia TV", "asiatvnet.com", "https://stream.asiatvnet.com/1/live/master.m3u8"),
-        arrayOf("Charana TV", "charanatv.lk", "https://edge3-moblive.yuppcdn.net/transhd2/smil:chtv05.smil/index.m3u8"),
-        arrayOf("Hiru TV", "hirutv.lk", "https://tv.hiruhost.com:1936/8012/8012/playlist.m3u8"),
-        arrayOf("Jaya TV", "jayatv.lk", "https://live.jayatv.lk/hls/stream.m3u8"),
-        arrayOf("Rupavahini", "rupavahini.lk", "https://rpn.bozztv.com/slrclive/slrc/slrclive/index.m3u8"),
-        arrayOf("Siyatha TV", "siyathatv.lk", "https://rtmp01.voaplus.com/hls/6x6ik312qk4grfxocfcv.m3u8")
+    // Publicly listed Sri Lankan free-to-air stream endpoints. Direct HLS sources
+    // for in-app Media3 playback; availability and geo-access can change.
+    // DRM-protected entries are intentionally excluded.
+    data class Tv(val name: String, val host: String, val stream: String, val logo: String = "")
+    val entries = listOf(
+        Tv("Ahasa TV", "ahasatv.lk", "https://ahasatv.lk/live-stream/rewind-3600.m3u8"),
+        Tv("Asia TV", "asiatvnet.com", "https://stream.asiatvnet.com/1/live/master.m3u8"),
+        Tv("Charana TV", "charanatv.lk", "https://edge3-moblive.yuppcdn.net/transhd2/smil:chtv05.smil/index.m3u8"),
+        Tv("Channel Eye", "channel-eye.lk", "https://edge4-moblive.yuppcdn.net/trans1sd/smil:nettv15.smil/playlist.m3u8"),
+        Tv("Hiru TV", "hirutv.lk", "https://tv.hiruhost.com:1936/8012/8012/playlist.m3u8", "https://i.imgur.com/M66UqPB.png"),
+        Tv("ITN", "itn.lk", "https://edge4-moblive.yuppcdn.net/transsd/smil:itn43.smil/playlist.m3u8", "https://i.imgur.com/NLu3guG.png"),
+        Tv("Monara TV", "monaratv.lk", "https://jk3lz8xklw79-hls-live.5centscdn.com/lpl/d0dbe915091d400bd8ee7f27f0791303.sdp/playlist.m3u8"),
+        Tv("NDTV Lanka", "ndtvlanka.lk", "https://g4wlkqqwl23a-hls-live.5centscdn.com/NDTVLANKA/1ff5fa54d14c3ff6c6bd3918bbb7db5d.sdp/playlist.m3u8"),
+        Tv("Nethra TV", "itn.lk", "https://edge3-moblive.yuppcdn.net/transsd/smil:chii02.smil/playlist.m3u8?dvr="),
+        Tv("Rupavahini", "rupavahini.lk", "https://edge2-moblive.yuppcdn.net/transsd/smil:runi01.smil/playlist.m3u8?dvr"),
+        Tv("Shakthi TV", "shakthitv.lk", "https://edge4-moblive.yuppcdn.net/transsd/smil:saktv10.smil/playlist.m3u8?dvr=", "https://i.imgur.com/RX6IwK8.png"),
+        Tv("Sirasa TV", "sirasa.tv", "https://edge2-moblive.yuppcdn.net/transsd/smil:sirtv09.smil/playlist.m3u8?dvr="),
+        Tv("Siyatha TV", "siyathatv.lk", "https://rtmp01.voaplus.com/hls/6x6ik312qk4grfxocfcv.m3u8", "https://i.imgur.com/9Zc8G7i.png"),
+        Tv("Star Tamil TV", "startamil.lk", "https://edge4-moblive.yuppcdn.net/trans1sd/smil:strtml19.smil/playlist.m3u8?dvr="),
+        Tv("Swarnavahini", "swarnavahini.lk", "https://jk3lz8xklw79-hls-live.5centscdn.com/live/6226f7cbe59e99a90b5cef6f94f966fd.sdp/playlist.m3u8", "https://i.imgur.com/0hnpeq9.png"),
+        Tv("TNL TV", "tnl.lk", "https://edge3-moblive.yuppcdn.net/transsd/smil:tnl12.smil/playlist.m3u8?dvr="),
+        Tv("TV Derana", "derana.lk", "https://ythls.armelin.one/channel/UCbkMFGQ_RWIf0OiYeOpf6Ng.m3u8", "https://i.imgur.com/vToOI2s.png"),
+        Tv("Verbum TV", "verbumtv.com", "https://video-eu1.streamerr.co/hls/scb80244b91/live.m3u8"),
+        Tv("Talent TV", "talenttv.lk", "https://cast.talenttv.lk/hls/mcrlo1ygwpu8x4bj/index.m3u8")
     )
-    return channels.mapIndexed { index, item ->
+    return entries.mapIndexed { index, item ->
         FreeChannel(
-            "lk_tv_live_$index", item[0], "LK", "tv", item[2],
-            "Sinhala / Tamil / English", "", 
-            "https://www.google.com/s2/favicons?domain=" + item[1] + "&sz=256"
+            id = "lk_tv_live_$index",
+            name = item.name,
+            countryCode = "LK",
+            type = "tv",
+            streamUrl = item.stream,
+            language = "Sinhala / Tamil / English",
+            sourceUrl = "https://${item.host}/",
+            logoUrl = item.logo.ifBlank { "https://www.google.com/s2/favicons?domain=${item.host}&sz=256" }
         )
     }
 }
@@ -414,7 +433,21 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
             MediaMode.HOROSCOPE -> {
                 Column(Modifier.fillMaxSize().padding(16.dp)) {
                     Text("Daily Lagna Palapala", style = MaterialTheme.typography.headlineSmall)
-                    Text("Updated for ${SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(today)}", color = DeerTextSecondary)
+                    Text(
+                        dailyHoroscopes.firstOrNull()?.providerDate?.let { providerDate ->
+                            val shownDate = runCatching { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).format(SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(providerDate)!!) }.getOrDefault(providerDate)
+                            when (language) {
+                                HoroscopeLanguage.SI -> "දත්ත දිනය: $shownDate (UTC)"
+                                HoroscopeLanguage.EN -> "Reading date: $shownDate (UTC)"
+                                HoroscopeLanguage.TA -> "பலன் தேதி: $shownDate (UTC)"
+                            }
+                        } ?: when (language) {
+                            HoroscopeLanguage.SI -> "දෛනික පලාපල ලබාගනිමින්…"
+                            HoroscopeLanguage.EN -> "Loading today's reading…"
+                            HoroscopeLanguage.TA -> "இன்றைய பலன் ஏற்றப்படுகிறது…"
+                        },
+                        color = DeerTextSecondary
+                    )
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         HoroscopeLanguage.entries.forEach { lang ->
@@ -469,7 +502,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         Text(if (mode == MediaMode.TV) "Free-to-watch Live TV" else "Free FM & Online Radio", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         if (isAdmin) TextButton(onClick = { showAddChannel = true }) { Text("+ Add channel") }
                     }
-                    Text(if (mode == MediaMode.TV) "Sri Lanka free-channel directory · direct authorised streams only" else "Sri Lanka online radio · direct audio streams", color = DeerTextSecondary)
+                    Text(if (mode == MediaMode.TV) "Sri Lanka free-channel directory · native live streams (availability may vary)" else "Sri Lanka online radio · direct audio streams", color = DeerTextSecondary)
                     if (mode == MediaMode.RADIO) {
                         Spacer(Modifier.height(10.dp))
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
