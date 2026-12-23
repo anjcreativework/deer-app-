@@ -155,7 +155,7 @@ fun EntertainmentScreen(onBack: () -> Unit) {
             channels = result.documents.mapNotNull { doc ->
                 val url = doc.getString("streamUrl").orEmpty()
                 val uri = runCatching { android.net.Uri.parse(url) }.getOrNull()
-                if (url.isBlank() || uri?.scheme !in listOf("https", "http")) null else FreeChannel(
+                if (url.isBlank() || (uri?.scheme != "https" && uri?.scheme != "http")) null else FreeChannel(
                     id = doc.id,
                     name = doc.getString("name").orEmpty(),
                     countryCode = selectedCountry,
