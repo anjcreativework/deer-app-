@@ -127,17 +127,30 @@ private suspend fun fetchDailyHoroscopes(date: String, language: HoroscopeLangua
         val originalReading = item.optString("horoscope").trim()
         if (originalReading.isBlank()) throw IllegalStateException("A zodiac reading is missing from the provider response.")
         val reading = when (language) {
-            HoroscopeLanguage.SI -> "පරිවර්තනය ලබාගත නොහැක. මුල් කියවීම: $originalReading"
-            HoroscopeLanguage.TA -> "மொழிபெயர்ப்பு கிடைக்கவில்லை. மூல வாசிப்பு: $originalReading"
+            HoroscopeLanguage.SI -> "මෙම ලග්නය සඳහා අද දින සිංහල පරිවර්තනය තාවකාලිකව ලබාගත නොහැක."
+            HoroscopeLanguage.TA -> "இந்த ராசிக்கான இன்றைய தமிழ் மொழிபெயர்ப்பு தற்போது கிடைக்கவில்லை."
             HoroscopeLanguage.EN -> originalReading
         }
         val lucky = item.optJSONArray("lucky_numbers")?.let { if (it.length() > 0) it.opt(0).toString() else "—" } ?: "—"
-        val colourName = item.optJSONObject("lucky_color")?.optString("name")?.takeIf { it.isNotBlank() }
+        val luckyColourObject = item.opt("lucky_color")
+        val colourName = when (luckyColourObject) {
+            is JSONObject -> listOf("name", "color", "colour", "value").firstNotNullOfOrNull { key ->
+                luckyColourObject.optString(key).takeIf { it.isNotBlank() && it != "null" }
+            }
+            is String -> luckyColourObject.takeIf { it.isNotBlank() && it != "null" }
+            else -> null
+        }
+        val normalisedColour = colourName?.trim()?.lowercase(Locale.ROOT)
         val colourIndex = coloursEn.indexOfFirst { it.equals(colourName, ignoreCase = true) }.takeIf { it >= 0 }
+            ?: when (normalisedColour) {
+                "maroon" -> 0; "cream" -> 1; "lime" -> 3; "navy" -> 4; "pink" -> 5
+                "purple" -> 6; "orange" -> 7; "golden" -> 8; "silver" -> 9; "teal" -> 10
+                else -> null
+            }
         val colour = when (language) {
-            HoroscopeLanguage.SI -> colourIndex?.let { coloursSi[it] } ?: "—"
-            HoroscopeLanguage.TA -> colourIndex?.let { coloursTa[it] } ?: "—"
-            HoroscopeLanguage.EN -> colourName ?: "—"
+            HoroscopeLanguage.SI -> colourIndex?.let { coloursSi[it] } ?: colourName ?: "ලබාගත නොහැක"
+            HoroscopeLanguage.TA -> colourIndex?.let { coloursTa[it] } ?: colourName ?: "கிடைக்கவில்லை"
+            HoroscopeLanguage.EN -> colourName ?: "Not available"
         }
         DailyHoroscope(reading, lucky, colour, rahu, providerDate)
     }
@@ -706,9 +719,30 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     TextButton(onClick = { selectedChannel = null }) { Text("Close") }
                 }
                 if (channel.streamUrl.isBlank()) {
-                    Text(if (channel.type == "tv") "Native stream unavailable. Open the official broadcaster page below." else "No playable audio stream is currently available.", color = DeerTextSecondary, style = MaterialTheme.typography.bodyMedium)
-                    if (channel.sourceUrl.startsWith("https://")) {
-                        OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(channel.sourceUrl))) }.onFailure { saveMessage = it.localizedMessage ?: "Unable to open broadcaster page." } }, modifier = Modifier.fillMaxWidth()) { Text("Open official broadcaster page") }
+                    if (channel.type == "tv" && channel.sourceUrl.startsWith("https://")) {
+                        Text("Loading broadcaster's official page inside DEER. If the broadcaster blocks embedded playback, use the external page option.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
+                        AndroidView(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            factory = { ctx ->
+                                android.webkit.WebView(ctx).apply {
+                                    setBackgroundColor(android.graphics.Color.BLACK)
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.mediaPlaybackRequiresUserGesture = false
+                                    settings.loadWithOverviewMode = true
+                                    settings.useWideViewPort = true
+                                    webViewClient = android.webkit.WebViewClient()
+                                    loadUrl(channel.sourceUrl)
+                                }
+                            },
+                            update = { view -> if (view.url.isNullOrBlank()) view.loadUrl(channel.sourceUrl) }
+                        )
+                        OutlinedButton(onClick = {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(channel.sourceUrl))) }
+                                .onFailure { saveMessage = it.localizedMessage ?: "Unable to open broadcaster page." }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Open in browser") }
+                    } else {
+                        Text("No playable stream or official page is configured for this station.", color = DeerTextSecondary, style = MaterialTheme.typography.bodyMedium)
                     }
                 } else {
                     var playbackError by remember(channel.id) { mutableStateOf<String?>(null) }
