@@ -310,7 +310,6 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                                             HorizontalDivider()
                                             Text(when(language) { HoroscopeLanguage.SI -> "ජය අංකය: ${entry.luckyNumber}"; HoroscopeLanguage.EN -> "Lucky number: ${entry.luckyNumber}"; HoroscopeLanguage.TA -> "அதிர்ஷ்ட எண்: ${entry.luckyNumber}" }, color = DeerTextPrimary)
                                             Text(when(language) { HoroscopeLanguage.SI -> "ජය වර්ණය: ${entry.luckyColour}"; HoroscopeLanguage.EN -> "Lucky colour: ${entry.luckyColour}"; HoroscopeLanguage.TA -> "அதிர்ஷ்ட நிறம்: ${entry.luckyColour}" }, color = DeerTextPrimary)
-                                            Text(when(language) { HoroscopeLanguage.SI -> "සුභ දිශාව: ${entry.direction}"; HoroscopeLanguage.EN -> "Auspicious direction: ${entry.direction}"; HoroscopeLanguage.TA -> "அதிர்ஷ்ட திசை: ${entry.direction}" }, color = DeerTextPrimary)
                                             Text(when(language) { HoroscopeLanguage.SI -> "රාහු කාලය (කළුතර): ${entry.rahuTime}"; HoroscopeLanguage.EN -> "Rahu Kaal (Kalutara): ${entry.rahuTime}"; HoroscopeLanguage.TA -> "ராகு காலம் (களுத்துறை): ${entry.rahuTime}" }, color = DeerTextSecondary)
                                         }
                                     }
