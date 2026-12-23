@@ -76,7 +76,7 @@ private data class FreeChannel(
 )
 
 
-private data class DailyHoroscope(val reading: String, val luckyNumber: String, val luckyColour: String, val direction: String, val rahuTime: String)
+private data class DailyHoroscope(val reading: String, val luckyNumber: String, val luckyColour: String, val rahuTime: String)
 
 private fun httpGet(url: String): String {
     val connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -123,12 +123,7 @@ private suspend fun fetchDailyHoroscopes(date: String, language: HoroscopeLangua
             HoroscopeLanguage.TA -> coloursTa[colourIndex]
             HoroscopeLanguage.EN -> colourName ?: coloursEn[colourIndex]
         }
-        val direction = when (language) {
-            HoroscopeLanguage.SI -> "දත්ත නොමැත"
-            HoroscopeLanguage.TA -> "தரவு இல்லை"
-            HoroscopeLanguage.EN -> "Not available"
-        }
-        DailyHoroscope(reading, lucky, colour, direction, rahu)
+        DailyHoroscope(reading, lucky, colour, rahu)
     }
 }
 
