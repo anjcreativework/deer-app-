@@ -6,6 +6,8 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
@@ -15,7 +17,14 @@ class RadioPlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        val audioPlayer = ExoPlayer.Builder(this).build().apply {
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent("DEER-Android/1.0 (Media3)")
+            .setConnectTimeoutMs(20000)
+            .setReadTimeoutMs(30000)
+            .setAllowCrossProtocolRedirects(true)
+        val audioPlayer = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
+            .build().apply {
             setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -29,6 +38,7 @@ class RadioPlaybackService : MediaSessionService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_PLAY -> {
                 val url = intent.getStringExtra(EXTRA_URL).orEmpty()
@@ -39,7 +49,6 @@ class RadioPlaybackService : MediaSessionService() {
                         setMediaItem(
                             MediaItem.Builder()
                                 .setUri(url)
-                                .setMimeType(if (url.contains("thestreamtech.com", true)) "audio/aac" else "audio/mpeg")
                                 .setMediaMetadata(
                                     MediaMetadata.Builder()
                                         .setTitle(title)
@@ -58,7 +67,7 @@ class RadioPlaybackService : MediaSessionService() {
                 stopSelf()
             }
         }
-        return super.onStartCommand(intent, flags, startId)
+        return START_STICKY
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
