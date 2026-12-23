@@ -213,23 +213,26 @@ private fun isNativeStreamUrl(url: String, type: String): Boolean {
  */
 private fun sriLankaTvDirectory(): List<FreeChannel> {
     val channels = listOf(
-        "Channel One" to "channelone.lk", "Rupavahini" to "rupavahini.lk",
-        "Nethra TV" to "slt.lk", "ITN" to "itn.lk", "Vasantham TV" to "itn.lk",
-        "TV Derana" to "derana.lk", "Swarnavahini" to "swarnavahini.lk",
-        "Sirasa TV" to "sirasa.tv", "Shakthi TV" to "shakthi.tv",
-        "TV1" to "tv1.lk", "Hiru TV" to "hirutv.lk",
-        "Supreme TV" to "supremetv.lk", "ART Television" to "arttv.lk",
-        "Ada Derana 24x7" to "adaderana.lk", "Siyatha TV" to "siyathatv.lk",
-        "Haritha TV" to "harithatv.lk", "TV Didula" to "tvdidula.lk",
-        "Ridee TV" to "rideetv.lk", "Citi Hitz" to "citihitz.lk",
-        "Rangiri Sri Lanka" to "rangirisrilanka.lk", "Hi TV" to "hitv.lk",
-        "Pragna TV" to "pragnatv.lk", "Damsathara TV" to "damsathara.lk",
-        "Jaya TV" to "jayatv.lk", "Buddhist TV" to "buddhist.tv",
-        "Shraddha TV" to "shraddha.tv", "Swarga TV" to "swargatv.lk"
+        Triple("Rupavahini", "rupavahini.lk", "https://rupavahini.lk/"),
+        Triple("ITN", "itn.lk", "https://itn.lk/"),
+        Triple("Vasantham TV", "itn.lk", "https://itn.lk/"),
+        Triple("TV Derana", "derana.lk", "https://www.derana.lk/"),
+        Triple("Swarnavahini", "swarnavahini.lk", "https://swarnavahini.lk/"),
+        Triple("Sirasa TV", "sirasa.tv", "https://www.sirasa.tv/"),
+        Triple("Shakthi TV", "shakthitv.lk", "https://shakthitv.lk/"),
+        Triple("TV1", "tv1.lk", "https://tv1.lk/"),
+        Triple("Hiru TV", "hirutv.lk", "https://www.hirutv.lk/"),
+        Triple("Supreme TV", "supremetv.lk", "https://supremetv.lk/"),
+        Triple("ART Television", "arttv.lk", "https://arttv.lk/"),
+        Triple("Ada Derana 24x7", "adaderana.lk", "https://www.adaderana.lk/"),
+        Triple("Siyatha TV", "siyathatv.lk", "https://siyathatv.lk/"),
+        Triple("Buddhist TV", "buddhist.tv", "https://buddhist.tv/"),
+        Triple("Shraddha TV", "shraddha.tv", "https://shraddha.tv/"),
+        Triple("Jaya TV", "jayatv.lk", "https://jayatv.lk/")
     )
     return channels.mapIndexed { index, item ->
         FreeChannel("lk_tv_$index", item.first, "LK", "tv", "", "Sinhala / Tamil / English",
-            "", "https://www.google.com/s2/favicons?domain=${item.second}&sz=128")
+            item.third, "https://www.google.com/s2/favicons?domain=" + item.second + "&sz=256")
     }
 }
 
