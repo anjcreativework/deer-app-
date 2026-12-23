@@ -116,7 +116,6 @@ private fun countryFlag(code: String): String = code.uppercase(Locale.ROOT).map 
 fun EntertainmentScreen(onBack: () -> Unit) {
     var mode by remember { mutableStateOf(MediaMode.HOROSCOPE) }
     var language by remember { mutableStateOf(HoroscopeLanguage.SI) }
-    var selectedZodiac by remember { mutableIntStateOf(0) }
     var selectedCountry by remember { mutableStateOf("LK") }
     var channels by remember { mutableStateOf<List<FreeChannel>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -209,10 +208,34 @@ fun EntertainmentScreen(onBack: () -> Unit) {
                                     Text(zodiacNames.getValue(language)[index], style = MaterialTheme.typography.titleLarge, color = DeerCyan)
                                     Text(horoscopeCopy.getValue(language)[index], color = DeerTextPrimary)
                                     HorizontalDivider()
-                                    Text("Lucky number: $lucky", color = DeerTextPrimary)
-                                    Text("Lucky colour: $colour", color = DeerTextPrimary)
-                                    Text("Auspicious direction: $direction", color = DeerTextPrimary)
-                                    Text("Rahu time (Sri Lanka reference): ${rahuByDay[today.dayOfWeek.value % 7]}", color = DeerTextSecondary)
+                                    Text(
+                                        when (language) {
+                                            HoroscopeLanguage.SI -> "ජය අංකය: $lucky"
+                                            HoroscopeLanguage.EN -> "Lucky number: $lucky"
+                                            HoroscopeLanguage.TA -> "அதிர்ஷ்ட எண்: $lucky"
+                                        }, color = DeerTextPrimary
+                                    )
+                                    Text(
+                                        when (language) {
+                                            HoroscopeLanguage.SI -> "ජය වර්ණය: $colour"
+                                            HoroscopeLanguage.EN -> "Lucky colour: $colour"
+                                            HoroscopeLanguage.TA -> "அதிர்ஷ்ட நிறம்: $colour"
+                                        }, color = DeerTextPrimary
+                                    )
+                                    Text(
+                                        when (language) {
+                                            HoroscopeLanguage.SI -> "සුභ දිශාව: $direction"
+                                            HoroscopeLanguage.EN -> "Auspicious direction: $direction"
+                                            HoroscopeLanguage.TA -> "அதிர்ஷ்ட திசை: $direction"
+                                        }, color = DeerTextPrimary
+                                    )
+                                    Text(
+                                        when (language) {
+                                            HoroscopeLanguage.SI -> "රාහු කාලය (ශ්‍රී ලංකා සම්මතය): ${rahuByDay[today.dayOfWeek.value % 7]}"
+                                            HoroscopeLanguage.EN -> "Rahu time (Sri Lanka reference): ${rahuByDay[today.dayOfWeek.value % 7]}"
+                                            HoroscopeLanguage.TA -> "ராகு காலம் (இலங்கை குறிப்பு): ${rahuByDay[today.dayOfWeek.value % 7]}"
+                                        }, color = DeerTextSecondary
+                                    )
                                 }
                             }
                         }
