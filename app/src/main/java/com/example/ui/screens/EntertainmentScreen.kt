@@ -220,7 +220,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                             GlassCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Text(zodiacNames.getValue(language)[index], style = MaterialTheme.typography.titleLarge, color = DeerCyan)
-                                    Text(horoscopeCopy.getValue(language)[index], color = DeerTextPrimary)
+                                    Text(horoscopeCopy.getValue(language)[Math.floorMod(index + dateSeed, 12)], color = DeerTextPrimary)
                                     HorizontalDivider()
                                     Text(
                                         when (language) {
