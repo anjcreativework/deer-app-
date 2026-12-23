@@ -260,7 +260,19 @@ private fun sriLankaRadioDirectory(): List<FreeChannel> {
         Triple("Lite 87.8", "https://srv02.onlineradio.voaplus.com/lite878", "lite878.lk"),
         Triple("Pothikai FM", "https://pothikaifm-unicast2u.radioca.st/stream.mp3", "pothikaifm.com"),
         Triple("Y FM", "https://mbc.thestreamtech.com:7032/", "mbc.thestreamtech.com"),
-        Triple("Lakhanda FM", "https://cp12.serverse.com/proxy/itnfm?mp=/stream", "itn.lk")
+        Triple("Lakhanda FM", "https://cp12.serverse.com/proxy/itnfm?mp=/stream", "itn.lk"),
+        Triple("Shaa FM", "https://radio.lotustechnologieslk.net:2020/shaafmgarden", "shaafm.lk"),
+        Triple("Tikiri Radio", "https://radio-station.widhura.lk/listen/tikiri-radio/radio.mp3", "widhura.lk"),
+        Triple("DhamSak Radio", "https://radio-station.widhura.lk/listen/dhamsak-radio/radio.mp3", "widhura.lk"),
+        Triple("Prince FM", "https://radio-station.widhura.lk/listen/prince-fm/radio.mp3", "widhura.lk"),
+        Triple("Jothi FM", "https://radio-station.hadawatha.lk/listen/jothi-fm/radio.mp3", "hadawatha.lk"),
+        Triple("Kothmale FM", "https://s11.myradiostream.com:25116/listen.mp3", "myradiostream.com"),
+        Triple("E7th FM", "https://radio-station.widhura.lk/listen/e7th-fm/radio.mp3", "widhura.lk"),
+        Triple("DreamzLanka FM", "https://radio-station.hadawatha.lk/listen/dreamzlanka-fm/radio.mp3", "hadawatha.lk"),
+        Triple("Radio Plus Sri Lanka", "https://altair.streamerr.co/stream/8036", "radioplus.lk"),
+        Triple("Youth FM", "https://ec6.yesstreaming.net:1920/stream", "yesstreaming.net"),
+        Triple("Classic Radio", "https://cp11.serverse.com/proxy/classic/stream", "serverse.com"),
+        Triple("Legends 96.6 FM", "https://mbc.thestreamtech.com:8585/stream", "mbc.thestreamtech.com")
 
     )
     return stations.mapIndexed { index, station ->
