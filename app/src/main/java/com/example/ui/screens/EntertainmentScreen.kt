@@ -13,6 +13,12 @@ import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.nativead.NativeAd
 import com.google.android.gms.ads.nativead.NativeAdView
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import coil.compose.AsyncImage
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -72,7 +78,9 @@ private data class FreeChannel(
     val streamUrl: String,
     val language: String,
     val sourceUrl: String,
-    val logoUrl: String
+    val logoUrl: String,
+    val playbackUrl: String = streamUrl,
+    val playbackKind: String = "media3"
 )
 
 
@@ -484,46 +492,57 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
     }
 
     selectedChannel?.let { channel ->
+        val activity = context as? android.app.Activity
+        DisposableEffect(channel.id) {
+            if (channel.type == "tv") activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+        }
         Dialog(onDismissRequest = { selectedChannel = null }) {
-            Column(Modifier.fillMaxWidth().background(DeerSurface, RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(channel.name, style = MaterialTheme.typography.titleLarge, color = DeerTextPrimary)
-                if (channel.type == "tv") {
-                    val player = remember(channel.id) {
-                        ExoPlayer.Builder(context).build().apply {
-                            setMediaItem(MediaItem.fromUri(channel.streamUrl))
-                            playWhenReady = true
-                            prepare()
-                        }
+            Column(Modifier.fillMaxWidth().background(DeerSurface, RoundedCornerShape(22.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (channel.logoUrl.isNotBlank()) AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(48.dp))
+                    else Box(Modifier.size(48.dp).background(DeerCyan.copy(alpha = 0.16f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Text(channel.name.take(2).uppercase(), color = DeerCyan, fontWeight = FontWeight.Bold) }
+                    Column(Modifier.weight(1f)) {
+                        Text(channel.name, style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
+                        Text(if (channel.type == "tv") "DEER TV Player" else "DEER Radio Player", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
                     }
-                    DisposableEffect(player) { onDispose { player.release() } }
-                    AndroidView(factory = { ctx ->
-                        PlayerView(ctx).apply {
-                            useController = true
-                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                            this.player = player
-                            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 230)
+                    TextButton(onClick = { selectedChannel = null }) { Text("Close") }
+                }
+                if (channel.playbackKind == "youtube" || channel.playbackKind == "web") {
+                    AndroidView(modifier = Modifier.fillMaxWidth().height(if (channel.type == "tv") 230.dp else 170.dp), factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.mediaPlaybackRequiresUserGesture = false
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            webViewClient = WebViewClient()
+                            webChromeClient = WebChromeClient()
+                            loadUrl(channel.playbackUrl)
                         }
-                    }, modifier = Modifier.fillMaxWidth().height(220.dp))
+                    })
                 } else {
                     val player = remember(channel.id) {
                         ExoPlayer.Builder(context).build().apply {
                             setMediaItem(MediaItem.fromUri(channel.streamUrl))
-                            playWhenReady = false
+                            playWhenReady = channel.type == "tv"
                             prepare()
                         }
                     }
-                    var playing by remember(channel.id) { mutableStateOf(false) }
+                    var playing by remember(channel.id) { mutableStateOf(channel.type == "tv") }
                     DisposableEffect(player) { onDispose { player.release() } }
-                    Button(onClick = { if (playing) player.pause() else player.play(); playing = !playing }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (playing) "Pause radio" else "Play radio")
+                    AndroidView(modifier = Modifier.fillMaxWidth().height(if (channel.type == "tv") 230.dp else 90.dp), factory = { ctx ->
+                        PlayerView(ctx).apply { useController = true; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; this.player = player }
+                    }, update = { it.player = player })
+                    if (channel.type == "radio") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            Button(onClick = { if (playing) player.pause() else player.play(); playing = !playing }) {
+                                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
+                                Spacer(Modifier.width(8.dp)); Text(if (playing) "Pause" else "Play")
+                            }
+                        }
                     }
                 }
-                if (channel.sourceUrl.startsWith("https://")) {
-                    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(channel.sourceUrl))) } }) { Text("Official stream source") }
-                }
-                TextButton(onClick = { selectedChannel = null }, modifier = Modifier.align(Alignment.End)) { Text("Close") }
+                Text("Official broadcaster content · DEER does not re-broadcast this channel.", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
