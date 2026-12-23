@@ -1,0 +1,311 @@
+package com.example.ui.screens
+
+import android.view.ViewGroup
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import com.example.ui.components.GlassCard
+import com.example.ui.theme.DeerCyan
+import com.example.ui.theme.DeerSurface
+import com.example.ui.theme.DeerTextPrimary
+import com.example.ui.theme.DeerTextSecondary
+import com.google.firebase.Firebase
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.firestore
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.tasks.await
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private enum class MediaMode { HOROSCOPE, TV, RADIO }
+private enum class HoroscopeLanguage { SI, EN, TA }
+
+private data class FreeChannel(
+    val id: String,
+    val name: String,
+    val countryCode: String,
+    val type: String,
+    val streamUrl: String,
+    val language: String,
+    val sourceUrl: String,
+    val logoUrl: String
+)
+
+private val zodiacNames = mapOf(
+    HoroscopeLanguage.SI to listOf("මේෂ", "වෘෂභ", "මිථුන", "කටක", "සිංහ", "කන්‍යා", "තුලා", "වෘශ්චික", "ධනු", "මකර", "කුම්භ", "මීන"),
+    HoroscopeLanguage.EN to listOf("Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"),
+    HoroscopeLanguage.TA to listOf("மேஷம்", "ரிஷபம்", "மிதுனம்", "கடகம்", "சிம்மம்", "கன்னி", "துலாம்", "விருச்சிகம்", "தனுசு", "மகரம்", "கும்பம்", "மீனம்")
+)
+
+private val horoscopeCopy = mapOf(
+    HoroscopeLanguage.SI to listOf(
+        "අද නව අදහසක් ක්‍රියාත්මක කිරීමට සුදුසු දවසකි. තීරණ ගැනීමට පෙර කරුණු සලකා බලන්න.",
+        "මුදල් සහ වෘත්තීය කටයුතු සැලසුම් කරගෙන යාමෙන් ප්‍රයෝජන ලැබේ. ඉවසීමෙන් කටයුතු කරන්න.",
+        "සන්නිවේදනය සහ ඉගෙනීම සඳහා හොඳ අවස්ථා ලැබිය හැක. වැදගත් පණිවිඩ දෙවරක් පරීක්ෂා කරන්න.",
+        "පවුලේ සහ සමීප සබඳතාවලට කාලය වෙන් කරන්න. ඉක්මන් ප්‍රතිචාර වෙනුවට සන්සුන්ව කතා කරන්න.",
+        "නායකත්වය පෙන්වීමට අවස්ථාවක් ලැබිය හැක. අන් අයගේ අදහස්ද අගය කරන්න.",
+        "වැඩ පිළිවෙළකට කිරීමෙන් ප්‍රගතියක් ලැබේ. විවේකය අමතක නොකරන්න.",
+        "හවුල් වැඩ සහ සාකච්ඡා සඳහා හොඳ දිනයකි. එකඟතා පැහැදිලිව තහවුරු කරගන්න.",
+        "අවධානයෙන් සහ රහස්‍යභාවයෙන් කටයුතු කරන්න. අනවශ්‍ය අවදානම්වලින් වළකින්න.",
+        "නව දැනුමක් හෝ අත්දැකීමක් ලබාගැනීමට උනන්දු වන්න. සැලසුම් යථාර්ථවාදීව තබාගන්න.",
+        "දිගුකාලීන අරමුණු වෙත කුඩා පියවරක් ගන්න. වගකීම් ප්‍රමුඛතාව අනුව සකසන්න.",
+        "නිර්මාණශීලී අදහස් මතු විය හැක. කණ්ඩායම් සමඟ අදහස් බෙදාගන්න.",
+        "නිර්මාණශීලීත්වය සහ අභ්‍යන්තර සන්සුන්භාවය සඳහා කාලය වෙන් කරන්න."
+    ),
+    HoroscopeLanguage.EN to listOf(
+        "A good day to begin a fresh idea. Review the facts before making important decisions.",
+        "Planning money and work carefully may bring progress. Be patient with delays.",
+        "Communication and learning are highlighted. Double-check important messages and details.",
+        "Make time for family and close relationships. Choose calm discussion over quick reactions.",
+        "An opportunity to show leadership may arise. Make room for other people's views.",
+        "Organising tasks step by step can help you move forward. Remember to rest.",
+        "A favourable day for cooperation and discussion. Confirm agreements clearly.",
+        "Stay thoughtful and protect your privacy. Avoid unnecessary risks.",
+        "Be open to learning or a new experience. Keep plans practical.",
+        "Take one steady step toward a long-term goal. Prioritise responsibilities.",
+        "Creative ideas may surface. Share them constructively with your team.",
+        "Make space for creativity and inner calm. Avoid taking on too much."
+    ),
+    HoroscopeLanguage.TA to listOf(
+        "புதிய யோசனையைத் தொடங்க ஏற்ற நாள். முக்கிய முடிவுகளுக்கு முன் விவரங்களைச் சரிபார்க்கவும்.",
+        "பணம் மற்றும் வேலைகளைத் திட்டமிடுவது முன்னேற்றம் தரலாம். பொறுமையாக இருங்கள்.",
+        "தொடர்பாடலும் கற்றலும் முக்கியம். முக்கிய தகவல்களை மீண்டும் சரிபார்க்கவும்.",
+        "குடும்பத்திற்கும் நெருங்கிய உறவுகளுக்கும் நேரம் ஒதுக்குங்கள். அமைதியாகப் பேசுங்கள்.",
+        "தலைமைத் திறனை வெளிப்படுத்த வாய்ப்பு கிடைக்கலாம். பிறரின் கருத்துகளையும் மதியுங்கள்.",
+        "வேலைகளை ஒழுங்குபடுத்துவது முன்னேற்றத்திற்கு உதவும். ஓய்வையும் மறக்காதீர்கள்.",
+        "ஒத்துழைப்பு மற்றும் கலந்துரையாடலுக்கு ஏற்ற நாள். ஒப்பந்தங்களைத் தெளிவுபடுத்துங்கள்.",
+        "கவனமாகச் செயல்பட்டு தனியுரிமையைப் பாதுகாக்கவும். தேவையற்ற ஆபத்துகளைத் தவிர்க்கவும்.",
+        "புதிய அறிவைப் பெற ஆர்வமாக இருங்கள். திட்டங்களை நடைமுறைக்கு ஏற்றவாறு அமைக்கவும்.",
+        "நீண்டகால இலக்கை நோக்கி ஒரு சிறிய படி எடுங்கள். பொறுப்புகளை முன்னுரிமைப்படுத்துங்கள்.",
+        "படைப்பாற்றல் மிக்க யோசனைகள் தோன்றலாம். குழுவுடன் பகிர்ந்து கொள்ளுங்கள்.",
+        "படைப்பாற்றலுக்கும் மன அமைதிக்கும் நேரம் ஒதுக்குங்கள்."
+    )
+)
+
+private val rahuByDay = listOf("16:30 – 18:00", "07:30 – 09:00", "15:00 – 16:30", "12:00 – 13:30", "13:30 – 15:00", "10:30 – 12:00", "09:00 – 10:30")
+private val colours = listOf("රතු / Red / சிவப்பு", "සුදු / White / வெள்ளை", "කහ / Yellow / மஞ்சள்", "කොළ / Green / பச்சை", "නිල් / Blue / நீலம்", "රෝස / Pink / இளஞ்சிவப்பு", "දම් / Violet / ஊதா")
+private val directions = listOf("නැගෙනහිර / East / கிழக்கு", "දකුණ / South / தெற்கு", "බටහිර / West / மேற்கு", "උතුර / North / வடக்கு", "ඊසාන / North-East / வடகிழக்கு", "ගිනිකොන / South-East / தென்கிழக்கு", "වයඹ / North-West / வடமேற்கு", "නිරිත / South-West / தென்மேற்கு")
+
+private fun countryFlag(code: String): String = code.uppercase(Locale.ROOT).map { c -> String(Character.toChars(0x1F1E6 + c.code - 'A'.code)) }.joinToString("")
+
+@Composable
+fun EntertainmentScreen(onBack: () -> Unit) {
+    var mode by remember { mutableStateOf(MediaMode.HOROSCOPE) }
+    var language by remember { mutableStateOf(HoroscopeLanguage.SI) }
+    var selectedZodiac by remember { mutableIntStateOf(0) }
+    var selectedCountry by remember { mutableStateOf("LK") }
+    var channels by remember { mutableStateOf<List<FreeChannel>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var selectedChannel by remember { mutableStateOf<FreeChannel?>(null) }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    val context = LocalContext.current
+    val db = remember { Firebase.firestore }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            today = LocalDate.now()
+            val zone = ZoneId.systemDefault()
+            val now = java.time.ZonedDateTime.now(zone)
+            val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay(zone)
+            delay((nextMidnight.toInstant().toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(1000L))
+        }
+    }
+
+    LaunchedEffect(selectedCountry, mode) {
+        if (mode == MediaMode.HOROSCOPE) return@LaunchedEffect
+        loading = true
+        error = null
+        try {
+            val type = if (mode == MediaMode.TV) "tv" else "radio"
+            val result = db.collection("public_media_channels")
+                .whereEqualTo("countryCode", selectedCountry)
+                .whereEqualTo("type", type)
+                .whereEqualTo("isFree", true)
+                .whereEqualTo("isVerified", true)
+                .get().await()
+            channels = result.documents.mapNotNull { doc ->
+                val url = doc.getString("streamUrl").orEmpty()
+                val uri = runCatching { android.net.Uri.parse(url) }.getOrNull()
+                if (url.isBlank() || uri?.scheme !in listOf("https", "http")) null else FreeChannel(
+                    id = doc.id,
+                    name = doc.getString("name").orEmpty(),
+                    countryCode = selectedCountry,
+                    type = type,
+                    streamUrl = url,
+                    language = doc.getString("language").orEmpty(),
+                    sourceUrl = doc.getString("sourceUrl").orEmpty(),
+                    logoUrl = doc.getString("logoUrl").orEmpty()
+                )
+            }.sortedBy { it.name.lowercase() }
+        } catch (e: Exception) {
+            channels = emptyList()
+            error = e.localizedMessage ?: "Unable to load channels."
+        } finally {
+            loading = false
+        }
+    }
+
+    BackHandler(enabled = selectedChannel != null || mode != MediaMode.HOROSCOPE) {
+        if (selectedChannel != null) selectedChannel = null else mode = MediaMode.HOROSCOPE
+    }
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+            Text("DEER Explore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(today.format(DateTimeFormatter.ISO_LOCAL_DATE), color = DeerCyan, style = MaterialTheme.typography.labelMedium)
+        }
+        ScrollableTabRow(selectedTabIndex = mode.ordinal, edgePadding = 12.dp) {
+            listOf("Daily Horoscope", "Live TV", "FM Radio").forEachIndexed { index, label ->
+                Tab(selected = mode.ordinal == index, onClick = { mode = MediaMode.entries[index]; selectedChannel = null }, text = { Text(label) })
+            }
+        }
+
+        when (mode) {
+            MediaMode.HOROSCOPE -> {
+                Column(Modifier.fillMaxSize().padding(16.dp)) {
+                    Text("Daily Lagna Palapala", style = MaterialTheme.typography.headlineSmall)
+                    Text("Updated for ${today.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))}", color = DeerTextSecondary)
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HoroscopeLanguage.entries.forEach { lang ->
+                            FilterChip(selected = language == lang, onClick = { language = lang }, label = { Text(when(lang) { HoroscopeLanguage.SI -> "සිංහල"; HoroscopeLanguage.EN -> "English"; HoroscopeLanguage.TA -> "தமிழ்" }) })
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                        items(zodiacNames.getValue(language).indices.toList()) { index ->
+                            val dateSeed = today.toEpochDay().toInt()
+                            val lucky = ((dateSeed + index * 7) % 9 + 1)
+                            val colour = colours[Math.floorMod(dateSeed + index * 3, colours.size)]
+                            val direction = directions[Math.floorMod(dateSeed + index, directions.size)]
+                            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text(zodiacNames.getValue(language)[index], style = MaterialTheme.typography.titleLarge, color = DeerCyan)
+                                    Text(horoscopeCopy.getValue(language)[index], color = DeerTextPrimary)
+                                    HorizontalDivider()
+                                    Text("Lucky number: $lucky", color = DeerTextPrimary)
+                                    Text("Lucky colour: $colour", color = DeerTextPrimary)
+                                    Text("Auspicious direction: $direction", color = DeerTextPrimary)
+                                    Text("Rahu time (Sri Lanka reference): ${rahuByDay[today.dayOfWeek.value % 7]}", color = DeerTextSecondary)
+                                }
+                            }
+                        }
+                    }
+                    Text("Astrology content is for entertainment and cultural interest only. Rahu time shown is a standard Sri Lanka reference and may vary with local sunrise/sunset.", style = MaterialTheme.typography.labelSmall, color = DeerTextSecondary)
+                }
+            }
+            MediaMode.TV, MediaMode.RADIO -> {
+                Column(Modifier.fillMaxSize().padding(16.dp)) {
+                    var countryMenu by remember { mutableStateOf(false) }
+                    val countries = remember {
+                        Locale.getISOCountries().map { code ->
+                            val locale = Locale("", code)
+                            Triple(code, countryFlag(code), locale.getDisplayCountry(Locale.ENGLISH))
+                        }.sortedBy { it.third }
+                    }
+                    OutlinedButton(onClick = { countryMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("${countryFlag(selectedCountry)}  ${countries.firstOrNull { it.first == selectedCountry }?.third ?: selectedCountry}  ▾")
+                    }
+                    DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }, modifier = Modifier.heightIn(max = 420.dp)) {
+                        countries.forEach { (code, flag, name) ->
+                            DropdownMenuItem(text = { Text("$flag  $name") }, onClick = { selectedCountry = code; countryMenu = false })
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(if (mode == MediaMode.TV) "Free-to-watch Live TV" else "Free FM & Online Radio", style = MaterialTheme.typography.titleLarge)
+                    Text("Only verified, free-to-air streams are listed.", color = DeerTextSecondary)
+                    when {
+                        loading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        error != null -> Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                        channels.isEmpty() -> GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("No verified free channels available yet.", color = DeerTextPrimary, style = MaterialTheme.typography.titleMedium)
+                                Text("This country will show channels after official broadcaster stream URLs and free-to-air rights are verified and added to the DEER channel directory.", color = DeerTextSecondary)
+                            }
+                        }
+                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                            items(channels, key = { it.id }) { channel ->
+                                GlassCard(onClick = { selectedChannel = channel }, modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(14.dp)) {
+                                        Text(channel.name, style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
+                                        Text(listOf(channel.language, "Free-to-air").filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    selectedChannel?.let { channel ->
+        Dialog(onDismissRequest = { selectedChannel = null }) {
+            Column(Modifier.fillMaxWidth().background(DeerSurface, RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(channel.name, style = MaterialTheme.typography.titleLarge, color = DeerTextPrimary)
+                if (channel.type == "tv") {
+                    val player = remember(channel.id) {
+                        ExoPlayer.Builder(context).build().apply {
+                            setMediaItem(MediaItem.fromUri(channel.streamUrl))
+                            playWhenReady = true
+                            prepare()
+                        }
+                    }
+                    DisposableEffect(player) { onDispose { player.release() } }
+                    AndroidView(factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            useController = true
+                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            this.player = player
+                            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 230)
+                        }
+                    }, modifier = Modifier.fillMaxWidth().height(220.dp))
+                } else {
+                    val player = remember(channel.id) {
+                        ExoPlayer.Builder(context).build().apply {
+                            setMediaItem(MediaItem.fromUri(channel.streamUrl))
+                            playWhenReady = false
+                            prepare()
+                        }
+                    }
+                    var playing by remember(channel.id) { mutableStateOf(false) }
+                    DisposableEffect(player) { onDispose { player.release() } }
+                    Button(onClick = { if (playing) player.pause() else player.play(); playing = !playing }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (playing) "Pause radio" else "Play radio")
+                    }
+                }
+                if (channel.sourceUrl.startsWith("https://")) {
+                    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(channel.sourceUrl))) } }) { Text("Official stream source") }
+                }
+                TextButton(onClick = { selectedChannel = null }, modifier = Modifier.align(Alignment.End)) { Text("Close") }
+            }
+        }
+    }
+}
