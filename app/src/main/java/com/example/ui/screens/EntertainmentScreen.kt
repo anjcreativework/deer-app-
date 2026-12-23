@@ -237,7 +237,7 @@ private fun sriLankaTvDirectory(): List<FreeChannel> {
         Tv("Nethra TV", "itn.lk", "https://edge3-moblive.yuppcdn.net/transsd/smil:chii02.smil/playlist.m3u8?dvr="),
         Tv("Rupavahini", "rupavahini.lk", "https://edge2-moblive.yuppcdn.net/transsd/smil:runi01.smil/playlist.m3u8?dvr"),
         Tv("Shakthi TV", "shakthitv.lk", "https://edge4-moblive.yuppcdn.net/transsd/smil:saktv10.smil/playlist.m3u8?dvr=", "https://i.imgur.com/RX6IwK8.png"),
-        Tv("Sirasa TV", "sirasa.tv", "https://edge2-moblive.yuppcdn.net/transsd/smil:sirtv09.smil/playlist.m3u8?dvr="),
+        Tv("Sirasa TV", "sirasatv.lk", "https://str001.peotv.lk/ndrm/live/sirasa/master.m3u8", "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Sirasa_TV_Logo.png/500px-Sirasa_TV_Logo.png"),
         Tv("Siyatha TV", "siyathatv.lk", "https://rtmp01.voaplus.com/hls/6x6ik312qk4grfxocfcv.m3u8", "https://i.imgur.com/9Zc8G7i.png"),
         Tv("Star Tamil TV", "startamil.lk", "https://edge4-moblive.yuppcdn.net/trans1sd/smil:strtml19.smil/playlist.m3u8?dvr="),
         Tv("Swarnavahini", "swarnavahini.lk", "https://jk3lz8xklw79-hls-live.5centscdn.com/live/6226f7cbe59e99a90b5cef6f94f966fd.sdp/playlist.m3u8", "https://i.imgur.com/0hnpeq9.png"),
@@ -345,10 +345,11 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
     val context = LocalContext.current
     val db = remember { Firebase.firestore }
 
+    val sriLankaTimeZone = remember { java.util.TimeZone.getTimeZone("Asia/Colombo") }
     LaunchedEffect(Unit) {
         while (true) {
             today = Date()
-            val nextMidnight = Calendar.getInstance().apply {
+            val nextMidnight = Calendar.getInstance(sriLankaTimeZone).apply {
                 add(Calendar.DAY_OF_YEAR, 1)
                 set(Calendar.HOUR_OF_DAY, 0)
                 set(Calendar.MINUTE, 0)
@@ -356,11 +357,12 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                 set(Calendar.MILLISECOND, 0)
             }.timeInMillis
             delay((nextMidnight - System.currentTimeMillis()).coerceAtLeast(1000L))
+            today = Date()
         }
     }
 
-    LaunchedEffect(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(today), language) {
-        val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(today)
+    LaunchedEffect(SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = sriLankaTimeZone }.format(today), language) {
+        val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = sriLankaTimeZone }.format(today)
         horoscopeLoading = true
         horoscopeError = null
         try {
@@ -434,18 +436,14 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                 Column(Modifier.fillMaxSize().padding(16.dp)) {
                     Text("Daily Lagna Palapala", style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        dailyHoroscopes.firstOrNull()?.providerDate?.let { providerDate ->
-                            val shownDate = runCatching { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).format(SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(providerDate)!!) }.getOrDefault(providerDate)
+                        runCatching {
+                            val localDate = SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).apply { timeZone = sriLankaTimeZone }.format(today)
                             when (language) {
-                                HoroscopeLanguage.SI -> "දත්ත දිනය: $shownDate (UTC)"
-                                HoroscopeLanguage.EN -> "Reading date: $shownDate (UTC)"
-                                HoroscopeLanguage.TA -> "பலன் தேதி: $shownDate (UTC)"
+                                HoroscopeLanguage.SI -> "අද දිනය: $localDate (ශ්‍රී ලංකා වේලාව)"
+                                HoroscopeLanguage.EN -> "Today: $localDate (Sri Lanka time)"
+                                HoroscopeLanguage.TA -> "இன்றைய தேதி: $localDate (இலங்கை நேரம்)"
                             }
-                        } ?: when (language) {
-                            HoroscopeLanguage.SI -> "දෛනික පලාපල ලබාගනිමින්…"
-                            HoroscopeLanguage.EN -> "Loading today's reading…"
-                            HoroscopeLanguage.TA -> "இன்றைய பலன் ஏற்றப்படுகிறது…"
-                        },
+                        }.getOrDefault(""),
                         color = DeerTextSecondary
                     )
                     Spacer(Modifier.height(12.dp))
@@ -687,8 +685,16 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     var playbackError by remember(channel.id) { mutableStateOf<String?>(null) }
                     var isBuffering by remember(channel.id) { mutableStateOf(true) }
                     val player = remember(channel.id) {
+                        val requestHeaders = buildMap {
+                            put("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+                            if (channel.name.equals("Sirasa TV", ignoreCase = true)) {
+                                put("Referer", "https://www.sirasatv.lk/")
+                                put("Origin", "https://www.sirasatv.lk")
+                            }
+                        }
                         val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                            .setUserAgent("DEER-Android/1.0 (Media3)")
+                            .setUserAgent(requestHeaders["User-Agent"]!!)
+                            .setDefaultRequestProperties(requestHeaders)
                             .setAllowCrossProtocolRedirects(true)
                         val mediaFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(httpFactory)
                         ExoPlayer.Builder(context).setMediaSourceFactory(mediaFactory).build().apply {
