@@ -342,13 +342,13 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
     var horoscopeError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     var today by remember { mutableStateOf(Date()) }
+    var horoscopeRefreshToken by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val db = remember { Firebase.firestore }
 
     val sriLankaTimeZone = remember { java.util.TimeZone.getTimeZone("Asia/Colombo") }
     LaunchedEffect(Unit) {
         while (true) {
-            today = Date()
             val nextMidnight = Calendar.getInstance(sriLankaTimeZone).apply {
                 add(Calendar.DAY_OF_YEAR, 1)
                 set(Calendar.HOUR_OF_DAY, 0)
@@ -358,10 +358,23 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
             }.timeInMillis
             delay((nextMidnight - System.currentTimeMillis()).coerceAtLeast(1000L))
             today = Date()
+            horoscopeRefreshToken++
+
+            // The current free horoscope source rolls over at 00:00 UTC (05:30 Sri Lanka).
+            // Retry after that rollover so the new source-day reading replaces the cached one.
+            val providerRollover = Calendar.getInstance(sriLankaTimeZone).apply {
+                set(Calendar.HOUR_OF_DAY, 5)
+                set(Calendar.MINUTE, 35)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            delay((providerRollover - System.currentTimeMillis()).coerceAtLeast(1000L))
+            today = Date()
+            horoscopeRefreshToken++
         }
     }
 
-    LaunchedEffect(SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = sriLankaTimeZone }.format(today), language) {
+    LaunchedEffect(SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = sriLankaTimeZone }.format(today), language, horoscopeRefreshToken) {
         val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = sriLankaTimeZone }.format(today)
         horoscopeLoading = true
         horoscopeError = null
