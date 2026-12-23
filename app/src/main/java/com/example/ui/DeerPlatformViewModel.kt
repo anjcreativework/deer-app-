@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+// Monetization lifecycle: server-timestamp countdown and expired survey-history cleanup.
 class DeerPlatformViewModel(
     private val postsRepo: SocialPostsRepository,
     private val monetizationRepo: MonetizationRepository,
