@@ -36,7 +36,12 @@ import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.FieldValue
 import kotlinx.coroutines.launch
-import com.google.firebase.firestore.firestore
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
@@ -57,6 +62,56 @@ private data class FreeChannel(
     val sourceUrl: String,
     val logoUrl: String
 )
+
+
+private data class DailyHoroscope(val reading: String, val luckyNumber: String, val luckyColour: String, val direction: String, val rahuTime: String)
+
+private fun httpGet(url: String): String {
+    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 10000
+        readTimeout = 15000
+        setRequestProperty("Accept", "application/json")
+        setRequestProperty("User-Agent", "DEER-Android/1.0")
+    }
+    return try {
+        if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP ${connection.responseCode}")
+        connection.inputStream.bufferedReader().use { it.readText() }
+    } finally { connection.disconnect() }
+}
+
+private suspend fun fetchDailyHoroscopes(date: String, language: HoroscopeLanguage): List<DailyHoroscope> = withContext(Dispatchers.IO) {
+    val data = JSONObject(httpGet("https://freehoroscopeapi.com/api/v1/get-horoscope/all?period=daily")).optJSONObject("data")
+        ?: throw IllegalStateException("Horoscope service returned no data")
+    if (data.optString("date") < date) throw IllegalStateException("Daily horoscope is not updated yet")
+    val items = data.optJSONArray("horoscopes") ?: throw IllegalStateException("Missing zodiac readings")
+    val times = JSONObject(httpGet("https://freehoroscopeapi.com/api/v1/times?lat=6.5854&lng=79.9607&date=$date&timeformat=24"))
+    val rahuObject = times.optJSONObject("rahukaalam")
+    val rahu = if (rahuObject == null) "Unavailable" else {
+        val start = rahuObject.optString("start")
+        val end = rahuObject.optString("end")
+        if (start.isNotBlank() && end.isNotBlank()) "$start – $end" else rahuObject.optString("time", "Unavailable")
+    }
+    val pair = when (language) { HoroscopeLanguage.SI -> "en|si"; HoroscopeLanguage.EN -> null; HoroscopeLanguage.TA -> "en|ta" }
+    val colors = listOf("Red", "White", "Yellow", "Green", "Blue", "Pink", "Violet", "Orange", "Gold", "Silver", "Turquoise", "Purple")
+    val directions = listOf("East", "South", "West", "North", "North-East", "South-East", "North-West", "South-West", "East", "South", "West", "North")
+    (0 until items.length()).map { index ->
+        val item = items.getJSONObject(index)
+        val original = item.optString("horoscope")
+        val reading = if (pair == null) original else runCatching {
+            val query = URLEncoder.encode(original.take(4500), "UTF-8")
+            val translated = JSONObject(httpGet("https://api.mymemory.translated.net/get?q=$query&langpair=$pair"))
+            translated.optJSONObject("responseData")?.optString("translatedText")?.takeIf { it.isNotBlank() && !it.contains("QUERY LENGTH LIMIT") } ?: original
+        }.getOrDefault(original)
+        val lucky = item.optJSONArray("lucky_numbers")?.let { if (it.length() > 0) it.opt(0).toString() else "—" } ?: "—"
+        val colour = when (language) {
+            HoroscopeLanguage.EN -> item.optString("lucky_color", colors[index % 12])
+            HoroscopeLanguage.SI -> listOf("රතු","සුදු","කහ","කොළ","නිල්","රෝස","දම්","තැඹිලි","රන්වන්","රිදී","පච්ච","දම්")[index % 12]
+            HoroscopeLanguage.TA -> listOf("சிவப்பு","வெள்ளை","மஞ்சள்","பச்சை","நீலம்","இளஞ்சிவப்பு","ஊதா","ஆரஞ்சு","தங்கம்","வெள்ளி","நீலப்பச்சை","ஊதா")[index % 12]
+        }
+        DailyHoroscope(reading, lucky, colour, directions[index % 12], rahu)
+    }
+}
 
 private val zodiacNames = mapOf(
     HoroscopeLanguage.SI to listOf("මේෂ", "වෘෂභ", "මිථුන", "කටක", "සිංහ", "කන්‍යා", "තුලා", "වෘශ්චික", "ධනු", "මකර", "කුම්භ", "මීන"),
@@ -130,6 +185,9 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
     var newLanguage by remember { mutableStateOf("") }
     var newSourceUrl by remember { mutableStateOf("") }
     var saveMessage by remember { mutableStateOf<String?>(null) }
+    var dailyHoroscopes by remember { mutableStateOf<List<DailyHoroscope>>(emptyList()) }
+    var horoscopeLoading by remember { mutableStateOf(false) }
+    var horoscopeError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     var today by remember { mutableStateOf(Date()) }
     val context = LocalContext.current
@@ -147,6 +205,19 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
             }.timeInMillis
             delay((nextMidnight - System.currentTimeMillis()).coerceAtLeast(1000L))
         }
+    }
+
+    LaunchedEffect(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(today), language) {
+        val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(today)
+        horoscopeLoading = true
+        horoscopeError = null
+        try {
+            val loaded = fetchDailyHoroscopes(day, language)
+            if (loaded.size != 12) throw IllegalStateException("Incomplete zodiac readings")
+            dailyHoroscopes = loaded
+        } catch (e: Exception) {
+            horoscopeError = e.localizedMessage ?: "Daily horoscope service is unavailable."
+        } finally { horoscopeLoading = false }
     }
 
     LaunchedEffect(selectedCountry, mode) {
@@ -211,50 +282,28 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-                        items(zodiacNames.getValue(language).indices.toList()) { index ->
-                            val dateSeed = (today.time / 86_400_000L).toInt()
-                            val lucky = ((dateSeed + index * 7) % 9 + 1)
-                            val colour = colours[Math.floorMod(dateSeed + index * 3, colours.size)]
-                            val direction = directions[Math.floorMod(dateSeed + index, directions.size)]
-                            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    Text(zodiacNames.getValue(language)[index], style = MaterialTheme.typography.titleLarge, color = DeerCyan)
-                                    Text(horoscopeCopy.getValue(language)[Math.floorMod(index + dateSeed, 12)], color = DeerTextPrimary)
-                                    HorizontalDivider()
-                                    Text(
-                                        when (language) {
-                                            HoroscopeLanguage.SI -> "ජය අංකය: $lucky"
-                                            HoroscopeLanguage.EN -> "Lucky number: $lucky"
-                                            HoroscopeLanguage.TA -> "அதிர்ஷ்ட எண்: $lucky"
-                                        }, color = DeerTextPrimary
-                                    )
-                                    Text(
-                                        when (language) {
-                                            HoroscopeLanguage.SI -> "ජය වර්ණය: $colour"
-                                            HoroscopeLanguage.EN -> "Lucky colour: $colour"
-                                            HoroscopeLanguage.TA -> "அதிர்ஷ்ட நிறம்: $colour"
-                                        }, color = DeerTextPrimary
-                                    )
-                                    Text(
-                                        when (language) {
-                                            HoroscopeLanguage.SI -> "සුභ දිශාව: $direction"
-                                            HoroscopeLanguage.EN -> "Auspicious direction: $direction"
-                                            HoroscopeLanguage.TA -> "அதிர்ஷ்ட திசை: $direction"
-                                        }, color = DeerTextPrimary
-                                    )
-                                    Text(
-                                        when (language) {
-                                            HoroscopeLanguage.SI -> "රාහු කාලය (ශ්‍රී ලංකා සම්මතය): ${rahuByDay[(Calendar.getInstance().apply { time = today }.get(Calendar.DAY_OF_WEEK) - 1) % 7]}"
-                                            HoroscopeLanguage.EN -> "Rahu time (Sri Lanka reference): ${rahuByDay[today.dayOfWeek.value % 7]}"
-                                            HoroscopeLanguage.TA -> "ராகு காலம் (இலங்கை குறிப்பு): ${rahuByDay[today.dayOfWeek.value % 7]}"
-                                        }, color = DeerTextSecondary
-                                    )
+                    when {
+                        horoscopeLoading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        horoscopeError != null -> Text("Daily update unavailable: ${horoscopeError.orEmpty()}", color = MaterialTheme.colorScheme.error)
+                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                            items(zodiacNames.getValue(language).indices.toList()) { index ->
+                                dailyHoroscopes.getOrNull(index)?.let { entry ->
+                                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Text(zodiacNames.getValue(language)[index], style = MaterialTheme.typography.titleLarge, color = DeerCyan)
+                                            Text(entry.reading, color = DeerTextPrimary)
+                                            HorizontalDivider()
+                                            Text(when(language) { HoroscopeLanguage.SI -> "ජය අංකය: ${entry.luckyNumber}"; HoroscopeLanguage.EN -> "Lucky number: ${entry.luckyNumber}"; HoroscopeLanguage.TA -> "அதிர்ஷ்ட எண்: ${entry.luckyNumber}" }, color = DeerTextPrimary)
+                                            Text(when(language) { HoroscopeLanguage.SI -> "ජය වර්ණය: ${entry.luckyColour}"; HoroscopeLanguage.EN -> "Lucky colour: ${entry.luckyColour}"; HoroscopeLanguage.TA -> "அதிர்ஷ்ட நிறம்: ${entry.luckyColour}" }, color = DeerTextPrimary)
+                                            Text(when(language) { HoroscopeLanguage.SI -> "සුභ දිශාව: ${entry.direction}"; HoroscopeLanguage.EN -> "Auspicious direction: ${entry.direction}"; HoroscopeLanguage.TA -> "அதிர்ஷ்ட திசை: ${entry.direction}" }, color = DeerTextPrimary)
+                                            Text(when(language) { HoroscopeLanguage.SI -> "රාහු කාලය (කළුතර): ${entry.rahuTime}"; HoroscopeLanguage.EN -> "Rahu Kaal (Kalutara): ${entry.rahuTime}"; HoroscopeLanguage.TA -> "ராகு காலம் (களுத்துறை): ${entry.rahuTime}" }, color = DeerTextSecondary)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                    Text("Astrology content is for entertainment and cultural interest only. Rahu time shown is a standard Sri Lanka reference and may vary with local sunrise/sunset.", style = MaterialTheme.typography.labelSmall, color = DeerTextSecondary)
+                    Text("Daily horoscope is for entertainment only. Rahu Kaal is calculated for Kalutara, Sri Lanka; local times vary by location.", style = MaterialTheme.typography.labelSmall, color = DeerTextSecondary)
                 }
             }
             MediaMode.TV, MediaMode.RADIO -> {
