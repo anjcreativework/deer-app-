@@ -220,27 +220,24 @@ private fun isNativeStreamUrl(url: String, type: String): Boolean {
  * publishes a direct authorised HLS/DASH URL, the entry is shown as catalogue-only.
  */
 private fun sriLankaTvDirectory(): List<FreeChannel> {
+    // Public HLS endpoints currently listed in a public Sri Lankan IPTV directory.
+    // Geo-blocked/DRM-protected endpoints are deliberately excluded.
+    // Stream availability and broadcaster permissions can change; the player reports failures.
     val channels = listOf(
-        Triple("Rupavahini", "rupavahini.lk", "https://rupavahini.lk/"),
-        Triple("ITN", "itn.lk", "https://itn.lk/"),
-        Triple("Vasantham TV", "itn.lk", "https://itn.lk/"),
-        Triple("TV Derana", "derana.lk", "https://www.derana.lk/"),
-        Triple("Swarnavahini", "swarnavahini.lk", "https://swarnavahini.lk/"),
-        Triple("Sirasa TV", "sirasa.tv", "https://www.sirasa.tv/"),
-        Triple("Shakthi TV", "shakthitv.lk", "https://shakthitv.lk/"),
-        Triple("TV1", "tv1.lk", "https://tv1.lk/"),
-        Triple("Hiru TV", "hirutv.lk", "https://www.hirutv.lk/"),
-        Triple("Supreme TV", "supremetv.lk", "https://supremetv.lk/"),
-        Triple("ART Television", "arttv.lk", "https://arttv.lk/"),
-        Triple("Ada Derana 24x7", "adaderana.lk", "https://www.adaderana.lk/"),
-        Triple("Siyatha TV", "siyathatv.lk", "https://siyathatv.lk/"),
-        Triple("Buddhist TV", "buddhist.tv", "https://buddhist.tv/"),
-        Triple("Shraddha TV", "shraddha.tv", "https://shraddha.tv/"),
-        Triple("Jaya TV", "jayatv.lk", "https://jayatv.lk/")
+        arrayOf("Ahasa TV", "ahasatv.lk", "https://ahasatv.lk/live-stream/rewind-3600.m3u8"),
+        arrayOf("Asia TV", "asiatvnet.com", "https://stream.asiatvnet.com/1/live/master.m3u8"),
+        arrayOf("Charana TV", "charanatv.lk", "https://edge3-moblive.yuppcdn.net/transhd2/smil:chtv05.smil/index.m3u8"),
+        arrayOf("Hiru TV", "hirutv.lk", "https://tv.hiruhost.com:1936/8012/8012/playlist.m3u8"),
+        arrayOf("Jaya TV", "jayatv.lk", "https://live.jayatv.lk/hls/stream.m3u8"),
+        arrayOf("Rupavahini", "rupavahini.lk", "https://rpn.bozztv.com/slrclive/slrc/slrclive/index.m3u8"),
+        arrayOf("Siyatha TV", "siyathatv.lk", "https://rtmp01.voaplus.com/hls/6x6ik312qk4grfxocfcv.m3u8")
     )
     return channels.mapIndexed { index, item ->
-        FreeChannel("lk_tv_$index", item.first, "LK", "tv", "", "Sinhala / Tamil / English",
-            item.third, "https://www.google.com/s2/favicons?domain=" + item.second + "&sz=256")
+        FreeChannel(
+            "lk_tv_live_$index", item[0], "LK", "tv", item[2],
+            "Sinhala / Tamil / English", "", 
+            "https://www.google.com/s2/favicons?domain=" + item[1] + "&sz=256"
+        )
     }
 }
 
@@ -663,6 +660,9 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         val mediaFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(httpFactory)
                         ExoPlayer.Builder(context).setMediaSourceFactory(mediaFactory).build().apply {
                             val itemBuilder = MediaItem.Builder().setUri(channel.streamUrl)
+                            if (channel.type == "tv" && channel.streamUrl.substringBefore("?").endsWith(".m3u8", true)) {
+                                itemBuilder.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+                            }
                             if (channel.type == "radio") {
                                 val mime = if (channel.streamUrl.contains("thestreamtech", true)) "audio/aac" else "audio/mpeg"
                                 itemBuilder.setMimeType(mime)
