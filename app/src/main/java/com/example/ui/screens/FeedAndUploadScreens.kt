@@ -70,6 +70,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +78,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -116,6 +118,11 @@ import com.example.ui.theme.DeerViolet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import com.example.BuildConfig
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
@@ -360,12 +367,42 @@ private fun VideoReelPage(
                 )
             }
     ) {
-        Image(
-            painter = painterResource(posterDrawableForPreset(video.posterPreset)),
-            contentDescription = video.caption,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
+        if (video.mediaUri.startsWith("https://") || video.mediaUri.startsWith("http://")) {
+            val context = LocalContext.current
+            val player = remember(video.id, video.mediaUri) {
+                ExoPlayer.Builder(context).build().apply {
+                    setMediaItem(MediaItem.fromUri(video.mediaUri))
+                    repeatMode = Player.REPEAT_MODE_ONE
+                    playWhenReady = true
+                    prepare()
+                }
+            }
+            LaunchedEffect(player, paused) {
+                player.playWhenReady = !paused
+            }
+            DisposableEffect(player) {
+                onDispose { player.release() }
+            }
+            AndroidView(
+                factory = { viewContext ->
+                    PlayerView(viewContext).apply {
+                        useController = false
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        this.player = player
+                        setKeepContentOnPlayerReset(true)
+                    }
+                },
+                update = { view -> if (view.player !== player) view.player = player },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Image(
+                painter = painterResource(posterDrawableForPreset(video.posterPreset)),
+                contentDescription = video.caption,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         // Subtle vignette gradients for readability
         Box(
             modifier = Modifier
