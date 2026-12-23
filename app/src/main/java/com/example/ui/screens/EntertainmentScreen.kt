@@ -36,9 +36,9 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 private enum class MediaMode { HOROSCOPE, TV, RADIO }
@@ -121,17 +121,21 @@ fun EntertainmentScreen(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var selectedChannel by remember { mutableStateOf<FreeChannel?>(null) }
-    var today by remember { mutableStateOf(LocalDate.now()) }
+    var today by remember { mutableStateOf(Date()) }
     val context = LocalContext.current
     val db = remember { Firebase.firestore }
 
     LaunchedEffect(Unit) {
         while (true) {
-            today = LocalDate.now()
-            val zone = ZoneId.systemDefault()
-            val now = java.time.ZonedDateTime.now(zone)
-            val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay(zone)
-            delay((nextMidnight.toInstant().toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(1000L))
+            today = Date()
+            val nextMidnight = Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR, 1)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            delay((nextMidnight - System.currentTimeMillis()).coerceAtLeast(1000L))
         }
     }
 
@@ -177,7 +181,7 @@ fun EntertainmentScreen(onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
             Text("DEER Explore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text(today.format(DateTimeFormatter.ISO_LOCAL_DATE), color = DeerCyan, style = MaterialTheme.typography.labelMedium)
+            Text(SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(today), color = DeerCyan, style = MaterialTheme.typography.labelMedium)
         }
         ScrollableTabRow(selectedTabIndex = mode.ordinal, edgePadding = 12.dp) {
             listOf("Daily Horoscope", "Live TV", "FM Radio").forEachIndexed { index, label ->
@@ -189,7 +193,7 @@ fun EntertainmentScreen(onBack: () -> Unit) {
             MediaMode.HOROSCOPE -> {
                 Column(Modifier.fillMaxSize().padding(16.dp)) {
                     Text("Daily Lagna Palapala", style = MaterialTheme.typography.headlineSmall)
-                    Text("Updated for ${today.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))}", color = DeerTextSecondary)
+                    Text("Updated for ${SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(today)}", color = DeerTextSecondary)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         HoroscopeLanguage.entries.forEach { lang ->
@@ -199,7 +203,7 @@ fun EntertainmentScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                         items(zodiacNames.getValue(language).indices.toList()) { index ->
-                            val dateSeed = today.toEpochDay().toInt()
+                            val dateSeed = (today.time / 86_400_000L).toInt()
                             val lucky = ((dateSeed + index * 7) % 9 + 1)
                             val colour = colours[Math.floorMod(dateSeed + index * 3, colours.size)]
                             val direction = directions[Math.floorMod(dateSeed + index, directions.size)]
@@ -231,7 +235,7 @@ fun EntertainmentScreen(onBack: () -> Unit) {
                                     )
                                     Text(
                                         when (language) {
-                                            HoroscopeLanguage.SI -> "රාහු කාලය (ශ්‍රී ලංකා සම්මතය): ${rahuByDay[today.dayOfWeek.value % 7]}"
+                                            HoroscopeLanguage.SI -> "රාහු කාලය (ශ්‍රී ලංකා සම්මතය): ${rahuByDay[(Calendar.getInstance().apply { time = today }.get(Calendar.DAY_OF_WEEK) - 1) % 7]}"
                                             HoroscopeLanguage.EN -> "Rahu time (Sri Lanka reference): ${rahuByDay[today.dayOfWeek.value % 7]}"
                                             HoroscopeLanguage.TA -> "ராகு காலம் (இலங்கை குறிப்பு): ${rahuByDay[today.dayOfWeek.value % 7]}"
                                         }, color = DeerTextSecondary
