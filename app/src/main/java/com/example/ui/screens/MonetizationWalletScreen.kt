@@ -118,6 +118,7 @@ fun MonetizationWalletScreen(
     giftsReceived: List<GiftTransaction>,
     payouts: List<PayoutRequest>,
     kyc: KycVerification?,
+    dailyBonusLastClaimAt: Long? = null,
     config: MonetizationConfig,
     adConfig: AdConfig,
     giftBurst: GiftOption?,
@@ -143,6 +144,23 @@ fun MonetizationWalletScreen(
     val clipboard = LocalClipboardManager.current
     val adContext = LocalContext.current
     val adScope = rememberCoroutineScope()
+    var dailyBonusClock by remember { mutableStateOf(System.currentTimeMillis()) }
+    val dailyBonusRemaining = ((dailyBonusLastClaimAt ?: 0L) + 24L * 60L * 60L * 1000L - dailyBonusClock).coerceAtLeast(0L)
+    LaunchedEffect(dailyBonusLastClaimAt) {
+        while (dailyBonusLastClaimAt != null && dailyBonusRemaining > 0L) {
+            dailyBonusClock = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+    LaunchedEffect(dailyBonusLastClaimAt) {
+        while (dailyBonusLastClaimAt != null &&
+            (dailyBonusLastClaimAt + 24L * 60L * 60L * 1000L - System.currentTimeMillis()) > 0L) {
+            dailyBonusClock = System.currentTimeMillis()
+            delay(1000L)
+        }
+        dailyBonusClock = System.currentTimeMillis()
+    }
+
     var rewardedAd by remember { mutableStateOf<RewardedAd?>(null) }
     var rewardedAdLoading by remember { mutableStateOf(false) }
     var preparingRewardedAd by remember { mutableStateOf(false) }
@@ -286,11 +304,23 @@ fun MonetizationWalletScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                if (dailyBonusRemaining > 0L) {
+                                    val totalSeconds = (dailyBonusRemaining + 999L) / 1000L
+                                    val hours = totalSeconds / 3600L
+                                    val minutes = (totalSeconds % 3600L) / 60L
+                                    val seconds = totalSeconds % 60L
+                                    Text(
+                                        "Next daily bonus in %02d:%02d:%02d".format(hours, minutes, seconds),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                                 Button(
                                     onClick = onClaimDailyBonus,
+                                    enabled = dailyBonusRemaining <= 0L,
                                     modifier = Modifier.fillMaxWidth().testTag("claim_daily_bonus_button")
                                 ) {
-                                    Text("Claim Daily Bonus")
+                                    Text(if (dailyBonusRemaining > 0L) "Bonus already claimed" else "Claim Daily Bonus")
                                 }
                             }
                         }
