@@ -348,6 +348,17 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
 
     val sriLankaTimeZone = remember { java.util.TimeZone.getTimeZone("Asia/Colombo") }
     LaunchedEffect(Unit) {
+        val startupRollover = Calendar.getInstance(sriLankaTimeZone).apply {
+            set(Calendar.HOUR_OF_DAY, 5)
+            set(Calendar.MINUTE, 35)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        if (System.currentTimeMillis() < startupRollover) {
+            delay(startupRollover - System.currentTimeMillis())
+            today = Date()
+            horoscopeRefreshToken++
+        }
         while (true) {
             val nextMidnight = Calendar.getInstance(sriLankaTimeZone).apply {
                 add(Calendar.DAY_OF_YEAR, 1)
