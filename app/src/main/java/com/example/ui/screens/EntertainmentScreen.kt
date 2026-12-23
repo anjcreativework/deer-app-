@@ -200,20 +200,20 @@ private fun officialSriLankaPages(type: String): List<FreeChannel> {
     val pages = if (type == "tv") listOf(
         FreeChannel("official_rupavahini_live", "Sri Lanka Rupavahini – Official Live", "LK", "tv",
             "https://www.youtube.com/@rupavahiniLiveStream", "Sinhala / Tamil / English",
-            "https://www.youtube.com/@SriLankaRupavahinitv", ""),
+            "https://www.youtube.com/@SriLankaRupavahinitv", "", "https://www.youtube.com/@rupavahiniLiveStream", "youtube"),
         FreeChannel("official_derana_live", "TV Derana LIVE – Official", "LK", "tv",
             "https://www.youtube.com/@TVDeranaLIVE", "Sinhala",
-            "https://www.youtube.com/@TVDeranaOfficial", "")
+            "https://www.youtube.com/@TVDeranaOfficial", "", "https://www.youtube.com/@TVDeranaLIVE", "youtube")
     ) else listOf(
         FreeChannel("official_hiru_fm", "Hiru FM – Listen Live", "LK", "radio",
             "https://www.hirufm.lk/", "Sinhala",
-            "https://www.hirufm.lk/", ""),
+            "https://www.hirufm.lk/", "", "https://www.hirufm.lk/", "web"),
         FreeChannel("official_siyatha_fm", "Siyatha FM – Listen Live", "LK", "radio",
             "https://www.siyathafm.lk/", "Sinhala",
-            "https://www.siyathafm.lk/", ""),
+            "https://www.siyathafm.lk/", "", "https://www.siyathafm.lk/", "web"),
         FreeChannel("official_rangiri_radio", "Rangiri Radio 104.4 / 105.7", "LK", "radio",
             "https://rangirisrilanka.lk/radio", "Sinhala",
-            "https://rangirisrilanka.lk/radio", "")
+            "https://rangirisrilanka.lk/radio", "", "https://rangirisrilanka.lk/radio", "web")
     )
     return pages
 }
@@ -400,13 +400,9 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                             items(channels, key = { it.id }) { channel ->
                                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f).clickable {
-                                            if (channel.id.startsWith("official_")) {
-                                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(channel.streamUrl))) }
-                                            } else selectedChannel = channel
-                                        }) {
+                                        Column(Modifier.weight(1f).clickable { selectedChannel = channel }) {
                                             Text(channel.name, style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
-                                            Text(listOf(channel.language, if (channel.id.startsWith("official_")) "Official live page" else "Verified free-to-air").filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                            Text(listOf(channel.language, if (channel.playbackKind == "youtube" || channel.playbackKind == "web") "In-app official player" else "Verified free-to-air").filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
                                         }
                                         if (isAdmin) IconButton(onClick = {
                                             scope.launch {
