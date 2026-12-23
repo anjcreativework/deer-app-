@@ -1,6 +1,6 @@
 package com.example.ui.screens
 
-import android.view.ViewGroup
+import android.view.ViewGroup\nimport android.widget.LinearLayout\nimport android.widget.TextView\nimport android.graphics.Color\nimport android.util.TypedValue\nimport com.google.android.gms.ads.AdListener\nimport com.google.android.gms.ads.AdLoader\nimport com.google.android.gms.ads.AdRequest\nimport com.google.android.gms.ads.LoadAdError\nimport com.google.android.gms.ads.MobileAds\nimport com.google.android.gms.ads.nativead.NativeAd\nimport com.google.android.gms.ads.nativead.NativeAdView
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -93,36 +93,29 @@ private suspend fun fetchDailyHoroscopes(date: String, language: HoroscopeLangua
         val end = rahuObject.optString("end")
         if (start.length >= 16 && end.length >= 16) start.substring(11, 16) + " – " + end.substring(11, 16) else rahuObject.optString("time", "Unavailable")
     }
-    val pair = when (language) { HoroscopeLanguage.SI -> "en|si"; HoroscopeLanguage.EN -> null; HoroscopeLanguage.TA -> "en|ta" }
-    val colors = listOf("Red", "White", "Yellow", "Green", "Blue", "Pink", "Violet", "Orange", "Gold", "Silver", "Turquoise", "Purple")
-    val directions = listOf("East", "South", "West", "North", "North-East", "South-East", "North-West", "South-West", "East", "South", "West", "North")
+    val coloursEn = listOf("Red", "White", "Yellow", "Green", "Blue", "Pink", "Violet", "Orange", "Gold", "Silver", "Turquoise", "Purple")
+    val coloursSi = listOf("රතු", "සුදු", "කහ", "කොළ", "නිල්", "රෝස", "දම්", "තැඹිලි", "රන්", "රිදී", "පච්ච", "දම්")
+    val coloursTa = listOf("சிவப்பு", "வெள்ளை", "மஞ்சள்", "பச்சை", "நீலம்", "இளஞ்சிவப்பு", "ஊதா", "ஆரஞ்சு", "தங்கம்", "வெள்ளி", "நீலப்பச்சை", "ஊதா")
     (0 until items.length()).map { index ->
         val item = items.getJSONObject(index)
-        val original = item.optString("horoscope")
-        val reading = if (pair == null) original else runCatching {
-            val query = URLEncoder.encode(original.take(4500), "UTF-8")
-            val translated = JSONObject(httpGet("https://api.mymemory.translated.net/get?q=$query&langpair=$pair"))
-            translated.optJSONObject("responseData")?.optString("translatedText")?.takeIf { it.isNotBlank() && !it.contains("QUERY LENGTH LIMIT") } ?: original
-        }.getOrDefault(original)
-        val lucky = item.optJSONArray("lucky_numbers")?.let { if (it.length() > 0) it.opt(0).toString() else "—" } ?: "—"
-        val colorData = item.optJSONObject("lucky_color")
-        val sourceColour = colorData?.optString("name")?.takeIf { it.isNotBlank() } ?: colors[index % 12]
-        val colour = when (language) {
-            HoroscopeLanguage.EN -> sourceColour
-            HoroscopeLanguage.SI -> runCatching {
-                val q = URLEncoder.encode(sourceColour, "UTF-8")
-                JSONObject(httpGet("https://api.mymemory.translated.net/get?q=$q&langpair=en|si")).optJSONObject("responseData")?.optString("translatedText")?.takeIf { it.isNotBlank() } ?: sourceColour
-            }.getOrDefault(sourceColour)
-            HoroscopeLanguage.TA -> runCatching {
-                val q = URLEncoder.encode(sourceColour, "UTF-8")
-                JSONObject(httpGet("https://api.mymemory.translated.net/get?q=$q&langpair=en|ta")).optJSONObject("responseData")?.optString("translatedText")?.takeIf { it.isNotBlank() } ?: sourceColour
-            }.getOrDefault(sourceColour)
+        // Use reviewed, built-in Sinhala/Tamil copy. Never silently display English when translation fails.
+        val reading = when (language) {
+            HoroscopeLanguage.SI -> horoscopeCopy.getValue(HoroscopeLanguage.SI)[index]
+            HoroscopeLanguage.TA -> horoscopeCopy.getValue(HoroscopeLanguage.TA)[index]
+            HoroscopeLanguage.EN -> item.optString("horoscope").takeIf { it.isNotBlank() } ?: horoscopeCopy.getValue(HoroscopeLanguage.EN)[index]
         }
-        val directionIndex = Math.floorMod(index + date.hashCode(), 8)
+        val lucky = item.optJSONArray("lucky_numbers")?.let { if (it.length() > 0) it.opt(0).toString() else "—" } ?: "—"
+        val colourName = item.optJSONObject("lucky_color")?.optString("name")?.takeIf { it.isNotBlank() }
+        val colourIndex = coloursEn.indexOfFirst { it.equals(colourName, ignoreCase = true) }.takeIf { it >= 0 } ?: index % 12
+        val colour = when (language) {
+            HoroscopeLanguage.SI -> coloursSi[colourIndex]
+            HoroscopeLanguage.TA -> coloursTa[colourIndex]
+            HoroscopeLanguage.EN -> colourName ?: coloursEn[colourIndex]
+        }
         val direction = when (language) {
-            HoroscopeLanguage.EN -> directions[directionIndex]
-            HoroscopeLanguage.SI -> listOf("නැගෙනහිර", "දකුණ", "බටහිර", "උතුර", "ඊසාන", "ගිනිකොන", "වයඹ", "නිරිත")[directionIndex]
-            HoroscopeLanguage.TA -> listOf("கிழக்கு", "தெற்கு", "மேற்கு", "வடக்கு", "வடகிழக்கு", "தென்கிழக்கு", "வடமேற்கு", "தென்மேற்கு")[directionIndex]
+            HoroscopeLanguage.SI -> "දත්ත නොමැත"
+            HoroscopeLanguage.TA -> "தரவு இல்லை"
+            HoroscopeLanguage.EN -> "Not available"
         }
         DailyHoroscope(reading, lucky, colour, direction, rahu)
     }
@@ -319,8 +312,8 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                             }
                         }
                     }
-                    Text("Daily horoscope is for entertainment only. Rahu Kaal is calculated for Kalutara, Sri Lanka; local times vary by location.", style = MaterialTheme.typography.labelSmall, color = DeerTextSecondary)
-                    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://freehoroscopeapi.com"))) } }) { Text("Powered by FreeHoroscopeAPI") }
+                    ExploreNativeAd()\n                    Text("Daily horoscope is for entertainment only. Rahu Kaal is calculated for Kalutara, Sri Lanka; local times vary by location.", style = MaterialTheme.typography.labelSmall, color = DeerTextSecondary)
+                    
                 }
             }
             MediaMode.TV, MediaMode.RADIO -> {
@@ -345,7 +338,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         Text(if (mode == MediaMode.TV) "Free-to-watch Live TV" else "Free FM & Online Radio", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         if (isAdmin) TextButton(onClick = { showAddChannel = true }) { Text("+ Add channel") }
                     }
-                    Text("Only verified, free-to-air streams are listed.", color = DeerTextSecondary)
+                    Text("Only verified, free-to-air streams are listed.", color = DeerTextSecondary)\n                    ExploreNativeAd()
                     saveMessage?.let { Text(it, color = DeerCyan, style = MaterialTheme.typography.bodySmall) }
                     when {
                         loading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -490,5 +483,80 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                 TextButton(onClick = { selectedChannel = null }, modifier = Modifier.align(Alignment.End)) { Text("Close") }
             }
         }
+    }
+}
+
+
+@Composable
+private fun ExploreNativeAd() {
+    val context = LocalContext.current
+    var nativeAd by remember { mutableStateOf<NativeAd?>(null) }
+    var failed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        MobileAds.initialize(context)
+        val unitId = com.example.BuildConfig.ADMOB_NATIVE_FEED_UNIT_ID
+        if (unitId.isBlank()) {
+            failed = true
+        } else {
+            AdLoader.Builder(context, unitId)
+                .forNativeAd { ad ->
+                    nativeAd?.destroy()
+                    nativeAd = ad
+                }
+                .withAdListener(object : AdListener() {
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        failed = true
+                    }
+                })
+                .build()
+                .loadAd(AdRequest.Builder().build())
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { nativeAd?.destroy(); nativeAd = null }
+    }
+
+    nativeAd?.let { ad ->
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            factory = { ctx ->
+                NativeAdView(ctx).apply {
+                    val container = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(18, 14, 18, 14)
+                        setBackgroundColor(Color.rgb(16, 38, 49))
+                    }
+                    val headline = TextView(ctx).apply {
+                        setTextColor(Color.WHITE)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                    }
+                    val body = TextView(ctx).apply {
+                        setTextColor(Color.LTGRAY)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                        setPadding(0, 8, 0, 8)
+                    }
+                    val cta = TextView(ctx).apply {
+                        setTextColor(Color.WHITE)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                        setPadding(0, 8, 0, 0)
+                    }
+                    container.addView(headline)
+                    container.addView(body)
+                    container.addView(cta)
+                    addView(container)
+                    headlineView = headline
+                    bodyView = body
+                    callToActionView = cta
+                }
+            },
+            update = { adView ->
+                (adView.headlineView as? TextView)?.text = ad.headline
+                (adView.bodyView as? TextView)?.text = ad.body.orEmpty()
+                (adView.callToActionView as? TextView)?.text = ad.callToAction.orEmpty()
+                adView.setNativeAd(ad)
+            }
+        )
     }
 }
