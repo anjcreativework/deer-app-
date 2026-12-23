@@ -323,7 +323,8 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                             }
                         }
                     }
-                    ExploreNativeAd()\n                    Text("Daily horoscope is for entertainment only. Rahu Kaal is calculated for Kalutara, Sri Lanka; local times vary by location.", style = MaterialTheme.typography.labelSmall, color = DeerTextSecondary)
+                    ExploreNativeAd()
+                    Text("Daily horoscope is for entertainment only. Rahu Kaal is calculated for Kalutara, Sri Lanka; local times vary by location.", style = MaterialTheme.typography.labelSmall, color = DeerTextSecondary)
                     
                 }
             }
@@ -349,7 +350,8 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         Text(if (mode == MediaMode.TV) "Free-to-watch Live TV" else "Free FM & Online Radio", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         if (isAdmin) TextButton(onClick = { showAddChannel = true }) { Text("+ Add channel") }
                     }
-                    Text("Only verified, free-to-air streams are listed.", color = DeerTextSecondary)\n                    ExploreNativeAd()
+                    Text("Only verified, free-to-air streams are listed.", color = DeerTextSecondary)
+                    ExploreNativeAd()
                     saveMessage?.let { Text(it, color = DeerCyan, style = MaterialTheme.typography.bodySmall) }
                     when {
                         loading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
