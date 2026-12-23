@@ -16,6 +16,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import coil.compose.AsyncImage
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -58,6 +59,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
@@ -702,17 +704,21 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                             }) { Text("Retry stream") }
                         }
                     }
-                    AndroidView(
-                        modifier = Modifier.fillMaxWidth().then(if (channel.type == "tv") Modifier.weight(1f) else Modifier.height(92.dp)),
-                        factory = { ctx ->
-                            PlayerView(ctx).apply {
-                                useController = true
-                                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                this.player = player
-                            }
-                        },
-                        update = { it.player = player }
-                    )
+                    if (channel.type == "radio") {
+                        DeerRadioLiveVisual(channelName = channel.name, isPlaying = player.isPlaying, isBuffering = isBuffering)
+                    } else {
+                        AndroidView(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            factory = { ctx ->
+                                PlayerView(ctx).apply {
+                                    useController = true
+                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                    this.player = player
+                                }
+                            },
+                            update = { it.player = player }
+                        )
+                    }
                 }
                 if (channel.type == "radio") {
                     OutlinedButton(
@@ -740,6 +746,70 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
     }
 }
 
+
+@Composable
+private fun DeerRadioLiveVisual(channelName: String, isPlaying: Boolean, isBuffering: Boolean) {
+    val transition = rememberInfiniteTransition(label = "deer-radio-visual")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (Math.PI * 2).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wave-phase"
+    )
+    Box(
+        modifier = Modifier.fillMaxWidth().height(176.dp)
+            .background(
+                brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                    listOf(
+                        androidx.compose.ui.graphics.Color(0xFF071A28),
+                        androidx.compose.ui.graphics.Color(0xFF0D3545),
+                        androidx.compose.ui.graphics.Color(0xFF10152B)
+                    )
+                ),
+                shape = RoundedCornerShape(18.dp)
+            ).padding(14.dp)
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val count = 30
+            val gap = size.width * 0.012f
+            val barWidth = (size.width - gap * (count - 1)) / count
+            for (i in 0 until count) {
+                val wave = (sin(phase + i * 0.48f) * 0.5f + 0.5f).toFloat()
+                val secondary = (sin(phase * 0.63f + i * 0.21f) * 0.5f + 0.5f).toFloat()
+                val active = if (isPlaying) 0.18f + wave * 0.72f else 0.10f + secondary * 0.12f
+                val barHeight = size.height * active
+                val x = i * (barWidth + gap)
+                drawRoundRect(
+                    color = androidx.compose.ui.graphics.Color(0xFF27D9E8).copy(alpha = if (isPlaying) 0.92f else 0.35f),
+                    topLeft = androidx.compose.ui.geometry.Offset(x, (size.height - barHeight) / 2f),
+                    size = androidx.compose.ui.geometry.Size(barWidth, barHeight),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2f)
+                )
+            }
+        }
+        Column(modifier = Modifier.align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(7.dp).background(
+                    if (isPlaying) androidx.compose.ui.graphics.Color(0xFFFF4D6D) else DeerCyan,
+                    RoundedCornerShape(50)
+                ))
+                Text(if (isBuffering) "CONNECTING" else if (isPlaying) "ON AIR · LIVE" else "DEER FM",
+                    color = androidx.compose.ui.graphics.Color.White,
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
+            Text(channelName, color = androidx.compose.ui.graphics.Color.White,
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(if (isBuffering) "Connecting to station…" else "DEER LIVE RADIO",
+                color = androidx.compose.ui.graphics.Color(0xFF9CBBC8), style = MaterialTheme.typography.labelSmall)
+        }
+        Text("DEER", modifier = Modifier.align(Alignment.BottomEnd),
+            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.78f),
+            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold)
+    }
+}
 
 @Composable
 private fun ExploreNativeAd() {
