@@ -605,7 +605,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                                 if (state == Player.STATE_READY) playbackError = null
                             }
                             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                                playbackError = error.message ?: "Stream playback failed (\${error.errorCodeName})."
+                                playbackError = error.message ?: "Stream playback failed (${error.errorCodeName})."
                                 isBuffering = false
                             }
                         }
