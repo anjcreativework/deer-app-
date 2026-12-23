@@ -85,7 +85,6 @@ private data class FreeChannel(
     val language: String,
     val sourceUrl: String,
     val logoUrl: String,
-    val playbackUrl: String = streamUrl,
 )
 
 
@@ -249,20 +248,20 @@ private fun sriLankaTvDirectory(): List<FreeChannel> {
         Tv("Ahasa TV", "ahasatv.lk", liveUrl = "https://ahasatv.lk/"),
         Tv("Asia TV", "asiatvnet.com", liveUrl = "https://asiatvnet.com/"),
         Tv("Charana TV", "charanatv.lk", liveUrl = "https://charanatv.lk/"),
-        Tv("Channel Eye", "channeleye.lk", liveUrl = "https://www.youtube.com/@ChannelEyeRupavahini/live"),
+        Tv("Channel Eye", "channeleye.lk", liveUrl = ""),
         Tv("Hiru TV", "hirutv.lk", "https://i.imgur.com/M66UqPB.png", "https://hirutv.lk/"),
-        Tv("ITN", "itn.lk", "https://i.imgur.com/NLu3guG.png", "https://www.youtube.com/@ITNSriLanka/live"),
+        Tv("ITN", "itn.lk", "https://i.imgur.com/NLu3guG.png", ""),
         Tv("Monara TV", "monaratv.lk", liveUrl = "https://monaratv.lk/"),
         Tv("NDTV Lanka", "ndtvlanka.lk", liveUrl = "https://ndtvlanka.lk/"),
-        Tv("Nethra TV", "nethratv.lk", liveUrl = "https://www.youtube.com/@NethraTV/live"),
-        Tv("Rupavahini", "rupavahini.lk", liveUrl = "https://www.youtube.com/embed/live_stream?channel=UCT83ymyAGm7Gnk_4ifxjxIA", youtubeChannelId = "UCT83ymyAGm7Gnk_4ifxjxIA"),
-        Tv("Shakthi TV", "shakthitv.lk", "https://i.imgur.com/RX6IwK8.png", "https://www.youtube.com/@ShakthiTVOfficial/live"),
-        Tv("Sirasa TV", "sirasatv.lk", "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Sirasa_TV_Logo.png/500px-Sirasa_TV_Logo.png", "https://www.youtube.com/embed/live_stream?channel=UCn0XmAUFv6d2tofMFEesSNw", "UCn0XmAUFv6d2tofMFEesSNw"),
-        Tv("Siyatha TV", "siyathatv.lk", "https://i.imgur.com/9Zc8G7i.png", "https://www.youtube.com/embed/live_stream?channel=UCc30sTBdN9LRSxEuHaXV_bQ", "UCc30sTBdN9LRSxEuHaXV_bQ"),
+        Tv("Nethra TV", "nethratv.lk", liveUrl = ""),
+        Tv("Rupavahini", "rupavahini.lk", liveUrl = ""),
+        Tv("Shakthi TV", "shakthitv.lk", "https://i.imgur.com/RX6IwK8.png", ""),
+        Tv("Sirasa TV", "sirasatv.lk", "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Sirasa_TV_Logo.png/500px-Sirasa_TV_Logo.png", ""),
+        Tv("Siyatha TV", "siyathatv.lk", "https://i.imgur.com/9Zc8G7i.png", ""),
         Tv("Star Tamil TV", "startamil.lk", liveUrl = "https://startamil.lk/"),
-        Tv("Swarnavahini", "swarnavahini.lk", "https://i.imgur.com/0hnpeq9.png", "https://www.youtube.com/@swarnavahinitv/live"),
+        Tv("Swarnavahini", "swarnavahini.lk", "https://i.imgur.com/0hnpeq9.png", ""),
         Tv("TNL TV", "tnl.lk", liveUrl = "https://tnl.lk/"),
-        Tv("TV Derana", "derana.lk", "https://i.imgur.com/vToOI2s.png", "https://www.youtube.com/embed/live_stream?channel=UCc9qiiRqqKKo9rgyj3bysAg", "UCc9qiiRqqKKo9rgyj3bysAg"),
+        Tv("TV Derana", "derana.lk", "https://i.imgur.com/vToOI2s.png", ""),
         Tv("Verbum TV", "verbumtv.com", liveUrl = "https://verbumtv.com/"),
         Tv("Talent TV", "talenttv.lk", liveUrl = "https://talenttv.lk/")
     )
@@ -276,7 +275,6 @@ private fun sriLankaTvDirectory(): List<FreeChannel> {
             language = "Sinhala / Tamil / English",
             sourceUrl = item.liveUrl,
             logoUrl = item.logo.ifBlank { "https://www.google.com/s2/favicons?domain=${item.host}&sz=256" },
-            playbackUrl = if (item.youtubeChannelId.isNotBlank()) "https://www.youtube.com/embed/live_stream?channel=${item.youtubeChannelId}" else item.liveUrl
         )
     }
 }
@@ -546,7 +544,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         Text(if (mode == MediaMode.TV) "Free-to-watch Live TV" else "Free FM & Online Radio", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         if (isAdmin) TextButton(onClick = { showAddChannel = true }) { Text("+ Add channel") }
                     }
-                    Text(if (mode == MediaMode.TV) "Sri Lanka TV directory · direct stream where available; otherwise broadcaster website" else "Sri Lanka online radio · direct audio streams", color = DeerTextSecondary)
+                    Text(if (mode == MediaMode.TV) "Sri Lanka TV · authorized direct streams only · DEER native player" else "Sri Lanka online radio · direct audio streams", color = DeerTextSecondary)
                     if (mode == MediaMode.RADIO) {
                         Spacer(Modifier.height(10.dp))
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -582,7 +580,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                                             else Box(Modifier.size(48.dp).background(DeerCyan.copy(alpha = 0.16f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Text(channel.name.take(2).uppercase(), color = DeerCyan, fontWeight = FontWeight.Bold) }
                                             Column(Modifier.weight(1f)) {
                                             Text(channel.name, style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
-                                            Text(listOf(channel.language, when { channel.streamUrl.isNotBlank() -> "Direct stream"; channel.sourceUrl.isNotBlank() -> "Official live page"; else -> "Stream unavailable" }).filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                            Text(listOf(channel.language, if (channel.streamUrl.isNotBlank()) "Native live stream" else "Direct stream not configured").filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
                                             }
                                         }
                                         IconButton(
@@ -723,34 +721,12 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     TextButton(onClick = { selectedChannel = null }) { Text("Close") }
                 }
                 if (channel.streamUrl.isBlank()) {
-                    if (channel.type == "tv" && channel.sourceUrl.startsWith("https://")) {
-                        Text("Playing the broadcaster's own live player inside DEER. The channel must currently be broadcasting online.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
-                        AndroidView(
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                            factory = { ctx ->
-                                android.webkit.WebView(ctx).apply {
-                                    setBackgroundColor(android.graphics.Color.BLACK)
-                                    settings.javaScriptEnabled = true
-                                    settings.domStorageEnabled = true
-                                    settings.databaseEnabled = true
-                                    settings.mediaPlaybackRequiresUserGesture = false
-                                    settings.loadWithOverviewMode = true
-                                    settings.useWideViewPort = true
-                                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                                    webChromeClient = android.webkit.WebChromeClient()
-                                    webViewClient = android.webkit.WebViewClient()
-                                    loadUrl(channel.playbackUrl)
-                                }
-                            },
-                            update = { view -> if (view.url.isNullOrBlank()) view.loadUrl(channel.sourceUrl) }
-                        )
-                        OutlinedButton(onClick = {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(channel.sourceUrl))) }
-                                .onFailure { saveMessage = it.localizedMessage ?: "Unable to open broadcaster page." }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Open official player") }
-                    } else {
-                        Text("No playable stream or official page is configured for this station.", color = DeerTextSecondary, style = MaterialTheme.typography.bodyMedium)
-                    }
+                    Text(
+                        "Authorized direct stream is not configured for this channel yet. DEER will play it here once the broadcaster supplies or approves an HLS/DASH stream URL.",
+                        color = DeerTextSecondary,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text("External video services and website embeds are disabled.", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
                 } else {
                     var playbackError by remember(channel.id) { mutableStateOf<String?>(null) }
                     var isBuffering by remember(channel.id) { mutableStateOf(true) }
