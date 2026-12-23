@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.google.firebase.Firebase
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -844,12 +845,16 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
                         "createdAt" to FieldValue.serverTimestamp()
                     ))
                 }
-                transaction.update(claimRef, mapOf(
+                val reviewUpdate = mutableMapOf<String, Any>(
                     "status" to decision,
                     "reviewedBy" to admin.userId,
                     "adminNote" to if (decision == "approved") "Manually approved by DEER admin" else "Rejected by DEER admin",
                     "reviewedAt" to FieldValue.serverTimestamp()
-                ))
+                )
+                if (decision == "approved") {
+                    reviewUpdate["expiresAt"] = Timestamp(Date(System.currentTimeMillis() + 24L * 60L * 60L * 1000L))
+                }
+                transaction.update(claimRef, reviewUpdate)
                 coins
             }.await()
             runCatching { logAdminAction(admin, "survey_${decision}", "survey_claim", claim.id, "User ${claim.userId}") }
