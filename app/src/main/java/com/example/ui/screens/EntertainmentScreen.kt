@@ -239,28 +239,9 @@ private fun sriLankaTvDirectory(): List<FreeChannel> {
  */
 private fun sriLankaRadioDirectory(): List<FreeChannel> {
     val stations = listOf(
-        Triple("Drive Radio", "", "drivelauncher.lk"),
-        Triple("Sirasa FM", "", "sirasa.lk"),
-        Triple("Y FM", "", "yfm.lk"),
-        Triple("V FM", "", "vfm.lk"),
-        Triple("ISIRA Radio", "", "isira.lk"),
-        Triple("Kothmale FM", "", "slbc.lk"),
-        Triple("Lakviru Radio", "", "lakviru.lk"),
-        Triple("SLBC Swadeshiya Sewaya", "", "slbc.lk"),
-        Triple("SLBC City FM", "", "slbc.lk"),
-        Triple("SLBC Welanda Sewaya", "", "slbc.lk"),
-        Triple("SLBC Rajarata Sewaya", "", "slbc.lk"),
-        Triple("SLBC Kandurata FM", "", "slbc.lk"),
-        Triple("Sun FM", "", "sunfm.lk"),
-        Triple("Gold FM", "", "goldfm.lk"),
-        Triple("Yes FM", "", "yesfm.lk"),
-        Triple("Legends 96.6", "", "legends.lk"),
-        Triple("SLBC Radio Sri Lanka", "", "slbc.lk"),
-        Triple("Vasantham FM", "", "itn.lk"),
-        Triple("SLBC Thendral FM", "", "slbc.lk"),
         Triple("Sooriyan FM", "https://radio.lotustechnologieslk.net:8006/", "hirufm.lk"),
-        Triple("Shakthi FM", "https://mbc.thestreamtech.com:8086/stream", "mbc.lk"),
-        Triple("SLBC Tamil National Service", "https://stream-32.zeno.fm/xekhrn4zetzuv?zs=KXT1gTNYSemcxyslV6-vdA", "slbc.lk"),
+        Triple("Shakthi FM", "https://mbc.thestreamtech.com:8086/stream", "shakthifm.com"),
+        Triple("SLBC Tamil National Service", "https://stream-32.zeno.fm/xekhrn4zetzuv", "slbc.lk"),
         Triple("Isai FM Tamil", "https://stream.tamilocean.com/isailive/", "tamilocean.com"),
         Triple("Neth FM", "https://cp11.serverse.com/proxy/nethfm/stream", "nethfm.lk"),
         Triple("Ran FM", "https://a3.asurahosting.com/listen/ranfm/radio.mp3", "ranfm.lk"),
@@ -270,12 +251,14 @@ private fun sriLankaRadioDirectory(): List<FreeChannel> {
         Triple("Star FM Sri Lanka", "https://stream.starfm.lk:12025/stream", "starfm.lk"),
         Triple("Kiss FM Sri Lanka", "https://srv02.onlineradio.voaplus.com/kissfm", "kissfm.lk"),
         Triple("Gee FM", "https://stream.zeno.fm/jiylwkly3ufvv", "geefm.lk"),
+        Triple("Sun FM", "https://radio.lotustechnologieslk.net:2020/sunfmgarden", "sunfm.lk"),
         Triple("Real Radio 97.1", "https://srv02.onlineradio.voaplus.com/realfm", "realradio.lk"),
         Triple("Sangu Naatham", "https://radio-station.widhura.lk/listen/sangu-naatham/radio.mp3", "widhura.lk"),
         Triple("Radio Udugama", "https://radio-station.widhura.lk/listen/radio-udugama/radio.mp3", "widhura.lk"),
         Triple("Saknada Radio", "https://radio-station.widhura.lk/listen/saknada-radio/radio.mp3", "widhura.lk"),
         Triple("Lite 87.8", "https://srv02.onlineradio.voaplus.com/lite878", "lite878.lk"),
         Triple("Pothikai FM", "https://pothikaifm-unicast2u.radioca.st/stream.mp3", "pothikaifm.com")
+
     )
     return stations.mapIndexed { index, station ->
         FreeChannel("lk_radio_$index", station.first, "LK", "radio", station.second,
@@ -594,14 +577,58 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     Text("මෙම නාලිකාව සඳහා නිල direct live stream එකක් තවම ලබාදී නැහැ.",
                         color = DeerTextSecondary, style = MaterialTheme.typography.bodyMedium)
                 } else {
+                    var playbackError by remember(channel.id) { mutableStateOf<String?>(null) }
+                    var isBuffering by remember(channel.id) { mutableStateOf(true) }
                     val player = remember(channel.id) {
                         ExoPlayer.Builder(context).build().apply {
-                            setMediaItem(MediaItem.fromUri(channel.streamUrl))
+                            val itemBuilder = MediaItem.Builder().setUri(channel.streamUrl)
+                            if (channel.type == "radio") {
+                                val mime = if (channel.streamUrl.contains("thestreamtech", true)) "audio/aac" else "audio/mpeg"
+                                itemBuilder.setMimeType(mime)
+                                setAudioAttributes(
+                                    androidx.media3.common.AudioAttributes.Builder()
+                                        .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                                        .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MUSIC)
+                                        .build(),
+                                    true
+                                )
+                            }
+                            setMediaItem(itemBuilder.build())
                             playWhenReady = true
                             prepare()
                         }
                     }
-                    DisposableEffect(player) { onDispose { player.release() } }
+                    DisposableEffect(player) {
+                        val listener = object : Player.Listener {
+                            override fun onPlaybackStateChanged(state: Int) {
+                                isBuffering = state == Player.STATE_BUFFERING || state == Player.STATE_IDLE
+                                if (state == Player.STATE_READY) playbackError = null
+                            }
+                            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                                playbackError = error.message ?: "Stream playback failed (\${error.errorCodeName})."
+                                isBuffering = false
+                            }
+                        }
+                        player.addListener(listener)
+                        onDispose { player.removeListener(listener); player.release() }
+                    }
+                    if (isBuffering && playbackError == null) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text("Connecting to live stream…", color = DeerTextSecondary)
+                        }
+                    }
+                    playbackError?.let { message ->
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Playback error: $message", color = MaterialTheme.colorScheme.error)
+                            TextButton(onClick = {
+                                playbackError = null
+                                isBuffering = true
+                                player.prepare()
+                                player.playWhenReady = true
+                            }) { Text("Retry stream") }
+                        }
+                    }
                     AndroidView(
                         modifier = Modifier.fillMaxWidth().then(if (channel.type == "tv") Modifier.weight(1f) else Modifier.height(92.dp)),
                         factory = { ctx ->
