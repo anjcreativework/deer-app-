@@ -104,12 +104,25 @@ private suspend fun fetchDailyHoroscopes(date: String, language: HoroscopeLangua
             translated.optJSONObject("responseData")?.optString("translatedText")?.takeIf { it.isNotBlank() && !it.contains("QUERY LENGTH LIMIT") } ?: original
         }.getOrDefault(original)
         val lucky = item.optJSONArray("lucky_numbers")?.let { if (it.length() > 0) it.opt(0).toString() else "—" } ?: "—"
+        val colorData = item.optJSONObject("lucky_color")
+        val sourceColour = colorData?.optString("name")?.takeIf { it.isNotBlank() } ?: colors[index % 12]
         val colour = when (language) {
-            HoroscopeLanguage.EN -> item.optString("lucky_color", colors[index % 12])
-            HoroscopeLanguage.SI -> listOf("රතු","සුදු","කහ","කොළ","නිල්","රෝස","දම්","තැඹිලි","රන්වන්","රිදී","පච්ච","දම්")[index % 12]
-            HoroscopeLanguage.TA -> listOf("சிவப்பு","வெள்ளை","மஞ்சள்","பச்சை","நீலம்","இளஞ்சிவப்பு","ஊதா","ஆரஞ்சு","தங்கம்","வெள்ளி","நீலப்பச்சை","ஊதா")[index % 12]
+            HoroscopeLanguage.EN -> sourceColour
+            HoroscopeLanguage.SI -> runCatching {
+                val q = URLEncoder.encode(sourceColour, "UTF-8")
+                JSONObject(httpGet("https://api.mymemory.translated.net/get?q=$q&langpair=en|si")).optJSONObject("responseData")?.optString("translatedText")?.takeIf { it.isNotBlank() } ?: sourceColour
+            }.getOrDefault(sourceColour)
+            HoroscopeLanguage.TA -> runCatching {
+                val q = URLEncoder.encode(sourceColour, "UTF-8")
+                JSONObject(httpGet("https://api.mymemory.translated.net/get?q=$q&langpair=en|ta")).optJSONObject("responseData")?.optString("translatedText")?.takeIf { it.isNotBlank() } ?: sourceColour
+            }.getOrDefault(sourceColour)
         }
-        DailyHoroscope(reading, lucky, colour, directions[index % 12], rahu)
+        val direction = when (language) {
+            HoroscopeLanguage.EN -> directions[index % 12]
+            HoroscopeLanguage.SI -> listOf("නැගෙනහිර", "දකුණ", "බටහිර", "උතුර", "ඊසාන", "ගිනිකොන", "වයඹ", "නිරිත", "නැගෙනහිර", "දකුණ", "බටහිර", "උතුර")[index % 12]
+            HoroscopeLanguage.TA -> listOf("கிழக்கு", "தெற்கு", "மேற்கு", "வடக்கு", "வடகிழக்கு", "தென்கிழக்கு", "வடமேற்கு", "தென்மேற்கு", "கிழக்கு", "தெற்கு", "மேற்கு", "வடக்கு")[index % 12]
+        }
+        DailyHoroscope(reading, lucky, colour, direction, rahu)
     }
 }
 
