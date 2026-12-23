@@ -526,8 +526,23 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
     selectedChannel?.let { channel ->
         val activity = context as? android.app.Activity
         DisposableEffect(channel.id) {
-            if (channel.type == "tv") activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+            val window = activity?.window
+            val oldOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            val oldUiFlags = window?.decorView?.systemUiVisibility ?: 0
+            if (channel.type == "tv") {
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                window?.decorView?.systemUiVisibility =
+                    (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                        or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        or android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+            }
+            onDispose {
+                activity?.requestedOrientation = oldOrientation
+                window?.decorView?.systemUiVisibility = oldUiFlags
+            }
         }
         Dialog(onDismissRequest = { selectedChannel = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column((if (channel.type == "tv") Modifier.fillMaxSize() else Modifier.fillMaxWidth()).background(DeerSurface, RoundedCornerShape(22.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
