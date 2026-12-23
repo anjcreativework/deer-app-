@@ -170,6 +170,11 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
             }
             .catch { if (it is CancellationException) throw it; emit(emptyList()) }
 
+    fun observeDailyClaim(uid: String): Flow<Long?> =
+        db.collection("daily_claims").document(uid).snapshots()
+            .map { snap -> snap.getTimestamp("lastClaimAt")?.toDate()?.time }
+            .catch { if (it is CancellationException) throw it; emit(null) }
+
     fun observeMyKyc(uid: String): Flow<KycVerification?> =
         db.collection("kyc_verifications").document(uid)
             .snapshots()
