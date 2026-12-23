@@ -18,6 +18,7 @@ import com.example.data.MarketplaceOrder
 import com.example.data.ModerationReport
 import com.example.data.PlatformConfig
 import com.example.data.SocialRepository
+import com.example.data.CloudflareMediaUploader
 import com.example.data.UserPrivate
 import com.example.data.UserProfile
 import com.example.data.VideoComment
@@ -335,9 +336,13 @@ class DeerViewModel(
     ) {
         val profile = _myProfile.value ?: return
         viewModelScope.launch {
-            val res = socialRepo.createVideoPost(
-                profile, caption, soundTitle, category, hashtagsRaw, posterPreset, mediaUri, status, allowComments
-            )
+            val res = runCatching {
+                require(!mediaUri.isNullOrBlank()) { "Please select a video from your phone before publishing." }
+                val uploadedVideoUrl = CloudflareMediaUploader.uploadVideo(Uri.parse(mediaUri))
+                socialRepo.createVideoPost(
+                    profile, caption, soundTitle, category, hashtagsRaw, posterPreset, uploadedVideoUrl, status, allowComments
+                ).getOrThrow()
+            }
             res.onSuccess {
                 emitToast(if (status == "draft") "Saved as draft" else "Reel published to Deer!")
                 onSuccess()
