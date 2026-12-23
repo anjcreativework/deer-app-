@@ -222,7 +222,6 @@ private fun sriLankaTvDirectory(): List<FreeChannel> {
  */
 private fun sriLankaRadioDirectory(): List<FreeChannel> {
     val stations = listOf(
-        Triple("Hiru FM", "https://radio.lotustechnologieslk.net:2020/stream/1/", "hirufm.lk"),
         Triple("Sooriyan FM", "https://radio.lotustechnologieslk.net:8006/", "hirufm.lk"),
         Triple("Shakthi FM", "https://mbc.thestreamtech.com:8086/stream", "mbc.lk"),
         Triple("SLBC Tamil National Service", "https://stream-32.zeno.fm/xekhrn4zetzuv?zs=KXT1gTNYSemcxyslV6-vdA", "slbc.lk"),
@@ -234,15 +233,13 @@ private fun sriLankaRadioDirectory(): List<FreeChannel> {
         Triple("Siyatha FM", "https://srv01.onlineradio.voaplus.com/siyathafm", "siyathafm.lk"),
         Triple("Star FM Sri Lanka", "https://stream.starfm.lk:12025/stream", "starfm.lk"),
         Triple("Kiss FM Sri Lanka", "https://srv02.onlineradio.voaplus.com/kissfm", "kissfm.lk"),
-        Triple("Sun FM", "https://radio.lotustechnologieslk.net:2020/sunfmgarden", "sunfm.lk"),
         Triple("Gee FM", "https://stream.zeno.fm/jiylwkly3ufvv", "geefm.lk"),
         Triple("Real Radio 97.1", "https://srv02.onlineradio.voaplus.com/realfm", "realradio.lk"),
         Triple("Sangu Naatham", "https://radio-station.widhura.lk/listen/sangu-naatham/radio.mp3", "widhura.lk"),
         Triple("Radio Udugama", "https://radio-station.widhura.lk/listen/radio-udugama/radio.mp3", "widhura.lk"),
         Triple("Saknada Radio", "https://radio-station.widhura.lk/listen/saknada-radio/radio.mp3", "widhura.lk"),
         Triple("Lite 87.8", "https://srv02.onlineradio.voaplus.com/lite878", "lite878.lk"),
-        Triple("Pothikai FM", "https://pothikaifm-unicast2u.radioca.st/stream.mp3", "pothikaifm.com"),
-        Triple("Gold FM", "https://radio.lotustechnologieslk.net:8000/", "goldfm.lk")
+        Triple("Pothikai FM", "https://pothikaifm-unicast2u.radioca.st/stream.mp3", "pothikaifm.com")
     )
     return stations.mapIndexed { index, station ->
         FreeChannel("lk_radio_$index", station.first, "LK", "radio", station.second,
