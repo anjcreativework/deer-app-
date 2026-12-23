@@ -184,6 +184,33 @@ private val directions = listOf("නැගෙනහිර / East / கிழக�
 
 private fun countryFlag(code: String): String = code.uppercase(Locale.ROOT).map { c -> String(Character.toChars(0x1F1E6 + c.code - 'A'.code)) }.joinToString("")
 
+/**
+ * Official broadcaster live pages for Sri Lanka.
+ * These open the broadcaster's own player/app; DEER does not re-host or extract streams.
+ */
+private fun officialSriLankaPages(type: String): List<FreeChannel> {
+    val pages = if (type == "tv") listOf(
+        FreeChannel("official_rupavahini_live", "Sri Lanka Rupavahini – Official Live", "LK", "tv",
+            "https://www.youtube.com/@rupavahiniLiveStream", "Sinhala / Tamil / English",
+            "https://www.youtube.com/@SriLankaRupavahinitv", ""),
+        FreeChannel("official_derana_live", "TV Derana LIVE – Official", "LK", "tv",
+            "https://www.youtube.com/@TVDeranaLIVE", "Sinhala",
+            "https://www.youtube.com/@TVDeranaOfficial", "")
+    ) else listOf(
+        FreeChannel("official_hiru_fm", "Hiru FM – Listen Live", "LK", "radio",
+            "https://www.hirufm.lk/", "Sinhala",
+            "https://www.hirufm.lk/", ""),
+        FreeChannel("official_siyatha_fm", "Siyatha FM – Listen Live", "LK", "radio",
+            "https://www.siyathafm.lk/", "Sinhala",
+            "https://www.siyathafm.lk/", ""),
+        FreeChannel("official_rangiri_radio", "Rangiri Radio 104.4 / 105.7", "LK", "radio",
+            "https://rangirisrilanka.lk/radio", "Sinhala",
+            "https://rangirisrilanka.lk/radio", "")
+    )
+    return pages
+}
+
+
 @Composable
 fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
     var mode by remember { mutableStateOf(MediaMode.HOROSCOPE) }
@@ -247,7 +274,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                 .whereEqualTo("isFree", true)
                 .whereEqualTo("isVerified", true)
                 .get().await()
-            channels = result.documents.mapNotNull { doc ->
+            val databaseChannels = result.documents.mapNotNull { doc ->
                 val url = doc.getString("streamUrl").orEmpty()
                 val uri = runCatching { android.net.Uri.parse(url) }.getOrNull()
                 if (url.isBlank() || (uri?.scheme != "https" && uri?.scheme != "http")) null else FreeChannel(
@@ -260,7 +287,12 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     sourceUrl = doc.getString("sourceUrl").orEmpty(),
                     logoUrl = doc.getString("logoUrl").orEmpty()
                 )
-            }.sortedBy { it.name.lowercase() }
+            }
+            // Use official broadcaster pages as a safe starter catalogue when no direct
+            // streams have been reviewed and published in Firestore for Sri Lanka.
+            channels = (databaseChannels.ifEmpty {
+                if (selectedCountry == "LK") officialSriLankaPages(type) else emptyList()
+            }).sortedBy { it.name.lowercase() }
         } catch (e: Exception) {
             channels = emptyList()
             error = e.localizedMessage ?: "Unable to load channels."
@@ -352,17 +384,21 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         error != null -> Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
                         channels.isEmpty() -> GlassCard(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("No verified free channels available yet.", color = DeerTextPrimary, style = MaterialTheme.typography.titleMedium)
-                                Text("This country will show channels after official broadcaster stream URLs and free-to-air rights are verified and added to the DEER channel directory.", color = DeerTextSecondary)
+                                Text("No official live pages are configured for this country yet.", color = DeerTextPrimary, style = MaterialTheme.typography.titleMedium)
+                                Text("DEER will list a broadcaster only after its official live page or authorised stream is checked and added.", color = DeerTextSecondary)
                             }
                         }
                         else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                             items(channels, key = { it.id }) { channel ->
                                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f).clickable { selectedChannel = channel }) {
+                                        Column(Modifier.weight(1f).clickable {
+                                            if (channel.id.startsWith("official_")) {
+                                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(channel.streamUrl))) }
+                                            } else selectedChannel = channel
+                                        }) {
                                             Text(channel.name, style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
-                                            Text(listOf(channel.language, "Free-to-air").filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                            Text(listOf(channel.language, if (channel.id.startsWith("official_")) "Official live page" else "Verified free-to-air").filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
                                         }
                                         if (isAdmin) IconButton(onClick = {
                                             scope.launch {
