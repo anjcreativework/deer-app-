@@ -292,7 +292,7 @@ private fun sriLankaRadioDirectory(): List<FreeChannel> {
     return stations.mapIndexed { index, station ->
         FreeChannel("lk_radio_$index", station.first, "LK", "radio", station.second,
             "Sri Lanka", "https://www.freqtrail.com/stations/LK", 
-            "https://www.google.com/s2/favicons?domain=${station.third}&sz=128")
+            "https://www.google.com/s2/favicons?domain=${station.third}&sz=256")
     }
 }
 
@@ -500,7 +500,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                                             else Box(Modifier.size(48.dp).background(DeerCyan.copy(alpha = 0.16f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Text(channel.name.take(2).uppercase(), color = DeerCyan, fontWeight = FontWeight.Bold) }
                                             Column(Modifier.weight(1f)) {
                                             Text(channel.name, style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
-                                            Text(listOf(channel.language, if (channel.streamUrl.isBlank()) "Stream not supplied" else "Direct stream").filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                            Text(listOf(channel.language, when { channel.streamUrl.isNotBlank() -> "Direct stream"; channel.sourceUrl.isNotBlank() -> "Official live page"; else -> "Stream unavailable" }).filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
                                             }
                                         }
                                         IconButton(
