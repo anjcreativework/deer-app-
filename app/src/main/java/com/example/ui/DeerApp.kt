@@ -222,6 +222,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
     val gifts by platformVm.gifts.collectAsStateWithLifecycle()
     val myPayouts by platformVm.myPayouts.collectAsStateWithLifecycle()
     val myKyc by platformVm.myKyc.collectAsStateWithLifecycle()
+    val dailyBonusLastClaimAt by platformVm.dailyBonusLastClaimAt.collectAsStateWithLifecycle()
     val monetizationConfig by platformVm.monetizationConfig.collectAsStateWithLifecycle()
     val adConfig by platformVm.adConfig.collectAsStateWithLifecycle()
     val datingProfiles by platformVm.datingProfiles.collectAsStateWithLifecycle()
@@ -470,6 +471,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             giftsReceived = gifts,
                             payouts = myPayouts,
                             kyc = myKyc,
+                            dailyBonusLastClaimAt = dailyBonusLastClaimAt,
                             config = monetizationConfig,
                             adConfig = adConfig,
                             giftBurst = giftBurst,
