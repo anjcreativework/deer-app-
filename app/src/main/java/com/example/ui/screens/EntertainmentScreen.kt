@@ -42,6 +42,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.example.media.RadioPlaybackService
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.DeerCyan
 import com.example.ui.theme.DeerSurface
@@ -276,6 +277,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var selectedChannel by remember { mutableStateOf<FreeChannel?>(null) }
+    var backgroundStation by remember { mutableStateOf<FreeChannel?>(null) }
     var showAddChannel by remember { mutableStateOf(false) }
     var newChannelName by remember { mutableStateOf("") }
     var newStreamUrl by remember { mutableStateOf("") }
@@ -483,6 +485,23 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
         }
     }
 
+    backgroundStation?.let { station ->
+        GlassCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("♫", color = DeerCyan, style = MaterialTheme.typography.headlineMedium)
+                Column(Modifier.weight(1f)) {
+                    Text("DEER RHYTHM · PLAYING", color = DeerCyan, style = MaterialTheme.typography.labelSmall)
+                    Text(station.name, color = DeerTextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Background radio is on", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                }
+                TextButton(onClick = {
+                    context.startService(Intent(context, RadioPlaybackService::class.java).setAction(RadioPlaybackService.ACTION_STOP))
+                    backgroundStation = null
+                }) { Text("STOP") }
+            }
+        }
+    }
+
     if (showAddChannel && isAdmin) {
         AlertDialog(
             onDismissRequest = { showAddChannel = false },
@@ -650,6 +669,26 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         },
                         update = { it.player = player }
                     )
+                }
+                if (channel.type == "radio") {
+                    OutlinedButton(
+                        onClick = {
+                            val intent = Intent(context, RadioPlaybackService::class.java).apply {
+                                action = RadioPlaybackService.ACTION_PLAY
+                                putExtra(RadioPlaybackService.EXTRA_URL, channel.streamUrl)
+                                putExtra(RadioPlaybackService.EXTRA_TITLE, channel.name)
+                                putExtra(RadioPlaybackService.EXTRA_LOGO, channel.logoUrl)
+                            }
+                            androidx.core.content.ContextCompat.startForegroundService(context, intent)
+                            backgroundStation = channel
+                            selectedChannel = null
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Play in background")
+                    }
                 }
                 Text("DEER Native Player · direct stream playback", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
             }
