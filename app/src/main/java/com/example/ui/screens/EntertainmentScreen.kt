@@ -90,7 +90,7 @@ private suspend fun fetchDailyHoroscopes(date: String, language: HoroscopeLangua
     val rahu = if (rahuObject == null) "Unavailable" else {
         val start = rahuObject.optString("start")
         val end = rahuObject.optString("end")
-        if (start.isNotBlank() && end.isNotBlank()) "$start – $end" else rahuObject.optString("time", "Unavailable")
+        if (start.length >= 16 && end.length >= 16) start.substring(11, 16) + " – " + end.substring(11, 16) else rahuObject.optString("time", "Unavailable")
     }
     val pair = when (language) { HoroscopeLanguage.SI -> "en|si"; HoroscopeLanguage.EN -> null; HoroscopeLanguage.TA -> "en|ta" }
     val colors = listOf("Red", "White", "Yellow", "Green", "Blue", "Pink", "Violet", "Orange", "Gold", "Silver", "Turquoise", "Purple")
@@ -117,10 +117,11 @@ private suspend fun fetchDailyHoroscopes(date: String, language: HoroscopeLangua
                 JSONObject(httpGet("https://api.mymemory.translated.net/get?q=$q&langpair=en|ta")).optJSONObject("responseData")?.optString("translatedText")?.takeIf { it.isNotBlank() } ?: sourceColour
             }.getOrDefault(sourceColour)
         }
+        val directionIndex = Math.floorMod(index + date.hashCode(), 8)
         val direction = when (language) {
-            HoroscopeLanguage.EN -> directions[index % 12]
-            HoroscopeLanguage.SI -> listOf("නැගෙනහිර", "දකුණ", "බටහිර", "උතුර", "ඊසාන", "ගිනිකොන", "වයඹ", "නිරිත", "නැගෙනහිර", "දකුණ", "බටහිර", "උතුර")[index % 12]
-            HoroscopeLanguage.TA -> listOf("கிழக்கு", "தெற்கு", "மேற்கு", "வடக்கு", "வடகிழக்கு", "தென்கிழக்கு", "வடமேற்கு", "தென்மேற்கு", "கிழக்கு", "தெற்கு", "மேற்கு", "வடக்கு")[index % 12]
+            HoroscopeLanguage.EN -> directions[directionIndex]
+            HoroscopeLanguage.SI -> listOf("නැගෙනහිර", "දකුණ", "බටහිර", "උතුර", "ඊසාන", "ගිනිකොන", "වයඹ", "නිරිත")[directionIndex]
+            HoroscopeLanguage.TA -> listOf("கிழக்கு", "தெற்கு", "மேற்கு", "வடக்கு", "வடகிழக்கு", "தென்கிழக்கு", "வடமேற்கு", "தென்மேற்கு")[directionIndex]
         }
         DailyHoroscope(reading, lucky, colour, direction, rahu)
     }
@@ -197,6 +198,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
     var newStreamUrl by remember { mutableStateOf("") }
     var newLanguage by remember { mutableStateOf("") }
     var newSourceUrl by remember { mutableStateOf("") }
+    var confirmFreeRights by remember { mutableStateOf(false) }
     var saveMessage by remember { mutableStateOf<String?>(null) }
     var dailyHoroscopes by remember { mutableStateOf<List<DailyHoroscope>>(emptyList()) }
     var horoscopeLoading by remember { mutableStateOf(false) }
@@ -380,14 +382,18 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     OutlinedTextField(value = newLanguage, onValueChange = { newLanguage = it }, label = { Text("Language") }, singleLine = true)
                     OutlinedTextField(value = newSourceUrl, onValueChange = { newSourceUrl = it }, label = { Text("Official source / rights URL") }, singleLine = true)
                     Text("Only add streams that are officially free-to-air and authorised for redistribution.", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = confirmFreeRights, onCheckedChange = { confirmFreeRights = it })
+                        Text("I verified this is an official, free stream and its source permits public viewing.", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     val streamOk = newStreamUrl.startsWith("https://")
                     val sourceOk = newSourceUrl.startsWith("https://")
-                    if (newChannelName.isBlank() || !streamOk || !sourceOk) {
-                        saveMessage = "Enter a name and valid HTTPS stream and official source URLs."
+                    if (newChannelName.isBlank() || !streamOk || !sourceOk || !confirmFreeRights) {
+                        saveMessage = "Enter channel details and confirm its official free-to-air status."
                     } else {
                         val channelType = if (mode == MediaMode.TV) "tv" else "radio"
                         scope.launch {
@@ -401,11 +407,12 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                                     "sourceUrl" to newSourceUrl.trim(),
                                     "isFree" to true,
                                     "isVerified" to true,
+                                    "verifiedAt" to FieldValue.serverTimestamp(),
                                     "createdAt" to FieldValue.serverTimestamp()
                                 )).await()
                                 saveMessage = "Channel added. Reloading directory…"
                                 showAddChannel = false
-                                newChannelName = ""; newStreamUrl = ""; newLanguage = ""; newSourceUrl = ""
+                                newChannelName = ""; newStreamUrl = ""; newLanguage = ""; newSourceUrl = ""; confirmFreeRights = false
                                 val result = db.collection("public_media_channels")
                                     .whereEqualTo("countryCode", selectedCountry)
                                     .whereEqualTo("type", channelType)
