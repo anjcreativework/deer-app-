@@ -709,6 +709,16 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin() && isValidId(surveyId);
     }
 
+    // Public media directory: only verified, free-to-air streams are readable by users.
+    match /public_media_channels/{channelId} {
+      allow get, list: if request.auth != null &&
+        resource.data.isFree == true &&
+        resource.data.isVerified == true;
+      allow create, update, delete: if request.auth != null &&
+        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+         request.auth.token.email == 'asampathdk@gmail.com');
+    }
+
     match /survey_claims/{claimId} {
       allow get, list: if isSignedIn() && existing().userId == request.auth.uid;
       allow create: if isAdmin() && isValidId(claimId) &&
