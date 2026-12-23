@@ -580,7 +580,11 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     var playbackError by remember(channel.id) { mutableStateOf<String?>(null) }
                     var isBuffering by remember(channel.id) { mutableStateOf(true) }
                     val player = remember(channel.id) {
-                        ExoPlayer.Builder(context).build().apply {
+                        val httpFactory = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                            .setUserAgent("DEER-Android/1.0 (Media3)")
+                            .setAllowCrossProtocolRedirects(true)
+                        val mediaFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(httpFactory)
+                        ExoPlayer.Builder(context).setMediaSourceFactory(mediaFactory).build().apply {
                             val itemBuilder = MediaItem.Builder().setUri(channel.streamUrl)
                             if (channel.type == "radio") {
                                 val mime = if (channel.streamUrl.contains("thestreamtech", true)) "audio/aac" else "audio/mpeg"
