@@ -750,7 +750,7 @@ fun UploadVideoScreen(
                             color = DeerTextPrimary
                         )
                         Text(
-                            "Zero-permission Android Photo Picker",
+                            if (pickedMediaUri != null) "Your selected video will be uploaded to DEER storage" else "Choose a video from Gallery · MP4 / WebM · max 50 MB",
                             style = MaterialTheme.typography.labelSmall,
                             color = DeerTextSecondary
                         )
@@ -850,7 +850,7 @@ fun UploadVideoScreen(
                 onClick = {
                     onPublish(caption, soundTitle, category, hashtags, posterPreset, pickedMediaUri?.toString(), "draft", allowComments)
                 },
-                enabled = uploadsEnabled && caption.trim().isNotEmpty(),
+                enabled = uploadsEnabled && caption.trim().isNotEmpty() && pickedMediaUri != null,
                 border = BorderStroke(1.dp, DeerBorder),
                 modifier = Modifier.weight(1f).height(50.dp)
             ) {
@@ -867,7 +867,7 @@ fun UploadVideoScreen(
         }
 
         Text(
-            "Note: Cloud video CDN transcoding requires enabling Firebase Storage in the Firebase Console. Deer saves reel metadata, cover previews, and Photo Picker references to Firestore.",
+            "Your original video is uploaded to DEER cloud storage before the Reel is published. MP4 / WebM videos up to 50 MB are supported.",
             style = MaterialTheme.typography.labelSmall,
             color = DeerTextSecondary
         )
