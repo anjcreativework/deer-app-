@@ -764,13 +764,22 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     }
                     playbackError?.let { message ->
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Playback error: $message", color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = {
-                                playbackError = null
-                                isBuffering = true
-                                player.prepare()
-                                player.playWhenReady = true
-                            }) { Text("Retry stream") }
+                            Text("Direct stream unavailable: $message", color = MaterialTheme.colorScheme.error)
+                            Text("This broadcaster may block external players. You can retry or open its official website.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = {
+                                    playbackError = null
+                                    isBuffering = true
+                                    player.prepare()
+                                    player.playWhenReady = true
+                                }) { Text("Retry stream") }
+                                if (channel.sourceUrl.startsWith("https://")) {
+                                    TextButton(onClick = {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(channel.sourceUrl))) }
+                                            .onFailure { playbackError = it.localizedMessage ?: "Unable to open broadcaster page." }
+                                    }) { Text("Open official website") }
+                                }
+                            }
                         }
                     }
                     if (channel.type == "radio") {
