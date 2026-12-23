@@ -1,6 +1,17 @@
 package com.example.ui.screens
 
-import android.view.ViewGroup\nimport android.widget.LinearLayout\nimport android.widget.TextView\nimport android.graphics.Color\nimport android.util.TypedValue\nimport com.google.android.gms.ads.AdListener\nimport com.google.android.gms.ads.AdLoader\nimport com.google.android.gms.ads.AdRequest\nimport com.google.android.gms.ads.LoadAdError\nimport com.google.android.gms.ads.MobileAds\nimport com.google.android.gms.ads.nativead.NativeAd\nimport com.google.android.gms.ads.nativead.NativeAdView
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.graphics.Color
+import android.util.TypedValue
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdLoader
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.nativead.NativeAd
+import com.google.android.gms.ads.nativead.NativeAdView
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
