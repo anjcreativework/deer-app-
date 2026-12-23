@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -115,6 +116,7 @@ fun AdminControlCenterScreen(
     onSavePlatformConfig: (announcement: String, uploads: Boolean, market: Boolean, maint: Boolean) -> Unit
 ) {
     BackHandler { onBack() }
+    var expandedKycUserId by remember { mutableStateOf<String?>(null) }
 
     if (!isAdmin) {
         Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -308,73 +310,88 @@ fun AdminControlCenterScreen(
                         }
                     }
                 }
-                "KYC" -> items(kycList, key = { it.userId }) { k ->
+                "KYC" -> items(kycList.sortedBy { it.createdAt?.seconds ?: Long.MAX_VALUE }, key = { it.userId }) { k ->
+                    val orderedProfiles = profiles.sortedBy { it.createdAt?.seconds ?: Long.MAX_VALUE }
+                    val userNumber = orderedProfiles.indexOfFirst { it.userId == k.userId }.let { if (it >= 0) it + 1 else kycList.indexOfFirst { entry -> entry.userId == k.userId } + 1 }
+                    val expanded = expandedKycUserId == k.userId
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("${k.fullName} (@${k.userHandle}) — ${k.status.uppercase()}", style = MaterialTheme.typography.titleSmall)
-                            Text("${k.idDocumentType.replace("_", " ").uppercase()} · ID ending ${k.idLastFour} · ${k.country} · ${k.phoneNumber}", style = MaterialTheme.typography.bodySmall)
-                            if (k.idDocumentKey.isNotBlank()) {
-                                Text("Front of ID", style = MaterialTheme.typography.labelMedium)
-                                PrivateKycImage(k.idDocumentKey, "Submitted government ID front")
-                            } else if (k.idDocumentUrl.isNotBlank()) {
-                                AsyncImage(model = k.idDocumentUrl, contentDescription = "Legacy submitted government ID", modifier = Modifier.fillMaxWidth().height(190.dp))
-                            } else {
-                                Text("ID image not uploaded", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    expandedKycUserId = if (expanded) null else k.userId
+                                },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("User $userNumber", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                                    Text("@${k.userHandle} · ${k.status.uppercase()}", style = MaterialTheme.typography.bodyMedium)
+                                }
+                                Text(if (expanded) "Hide details ▲" else "View details ▼", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             }
-                            if (k.idBackDocumentKey.isNotBlank()) {
-                                Text("Back of ID", style = MaterialTheme.typography.labelMedium)
-                                PrivateKycImage(k.idBackDocumentKey, "Submitted government ID back")
-                            } else if (k.idBackDocumentUrl.isNotBlank()) {
-                                AsyncImage(model = k.idBackDocumentUrl, contentDescription = "Legacy submitted government ID back", modifier = Modifier.fillMaxWidth().height(190.dp))
-                            }
-                            if (k.status == "verified") {
-                                Text("✓ KYC VERIFIED", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-                            } else {
-                                var showRejectDialog by remember(k.userId) { mutableStateOf(false) }
-                                var rejectReason by remember(k.userId) { mutableStateOf("Document is unclear or unreadable") }
-                                if (showRejectDialog) {
-                                    androidx.compose.material3.AlertDialog(
-                                        onDismissRequest = { showRejectDialog = false },
-                                        title = { Text("Reject KYC application") },
-                                        text = {
-                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Text("Select a rejection reason. The user will see this reason.")
-                                                listOf(
-                                                    "Document is unclear or unreadable",
-                                                    "Expired identity document",
-                                                    "Name does not match the submitted ID",
-                                                    "ID number does not match the document",
-                                                    "Front or back side is missing",
-                                                    "Document appears altered or invalid",
-                                                    "Selfie does not match the ID photo",
-                                                    "Document type is not accepted",
-                                                    "Duplicate ID already used by another account",
-                                                    "Other — contact DEER Support"
-                                                ).forEach { reason ->
-                                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        androidx.compose.material3.RadioButton(
-                                                            selected = rejectReason == reason,
-                                                            onClick = { rejectReason = reason }
-                                                        )
-                                                        Text(reason, style = MaterialTheme.typography.bodyMedium)
+                            if (expanded) {
+                                Text(k.fullName, style = MaterialTheme.typography.titleSmall)
+                                Text("${k.idDocumentType.replace("_", " ").uppercase()} · ID ending ${k.idLastFour} · ${k.country} · ${k.phoneNumber}", style = MaterialTheme.typography.bodySmall)
+                                if (k.idDocumentKey.isNotBlank()) {
+                                    Text("Front of ID", style = MaterialTheme.typography.labelMedium)
+                                    PrivateKycImage(k.idDocumentKey, "Submitted government ID front")
+                                } else if (k.idDocumentUrl.isNotBlank()) {
+                                    AsyncImage(model = k.idDocumentUrl, contentDescription = "Legacy submitted government ID", modifier = Modifier.fillMaxWidth().height(190.dp))
+                                } else {
+                                    Text("ID image not uploaded", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (k.idBackDocumentKey.isNotBlank()) {
+                                    Text("Back of ID", style = MaterialTheme.typography.labelMedium)
+                                    PrivateKycImage(k.idBackDocumentKey, "Submitted government ID back")
+                                } else if (k.idBackDocumentUrl.isNotBlank()) {
+                                    AsyncImage(model = k.idBackDocumentUrl, contentDescription = "Legacy submitted government ID back", modifier = Modifier.fillMaxWidth().height(190.dp))
+                                }
+                                if (k.status == "verified") {
+                                    Text("✓ KYC VERIFIED", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                                } else {
+                                    var showRejectDialog by remember(k.userId) { mutableStateOf(false) }
+                                    var rejectReason by remember(k.userId) { mutableStateOf("Document is unclear or unreadable") }
+                                    if (showRejectDialog) {
+                                        androidx.compose.material3.AlertDialog(
+                                            onDismissRequest = { showRejectDialog = false },
+                                            title = { Text("Reject KYC application") },
+                                            text = {
+                                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Text("Select a rejection reason. The user will see this reason.")
+                                                    listOf(
+                                                        "Document is unclear or unreadable",
+                                                        "Expired identity document",
+                                                        "Name does not match the submitted ID",
+                                                        "ID number does not match the document",
+                                                        "Front or back side is missing",
+                                                        "Document appears altered or invalid",
+                                                        "Selfie does not match the ID photo",
+                                                        "Document type is not accepted",
+                                                        "Duplicate ID already used by another account",
+                                                        "Other — contact DEER Support"
+                                                    ).forEach { reason ->
+                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            androidx.compose.material3.RadioButton(selected = rejectReason == reason, onClick = { rejectReason = reason })
+                                                            Text(reason, style = MaterialTheme.typography.bodyMedium)
+                                                        }
                                                     }
                                                 }
+                                            },
+                                            confirmButton = {
+                                                Button(onClick = {
+                                                    onReviewKyc(k, "rejected", rejectReason)
+                                                    showRejectDialog = false
+                                                }) { Text("Confirm Reject") }
+                                            },
+                                            dismissButton = {
+                                                OutlinedButton(onClick = { showRejectDialog = false }) { Text("Cancel") }
                                             }
-                                        },
-                                        confirmButton = {
-                                            Button(onClick = {
-                                                onReviewKyc(k, "rejected", rejectReason)
-                                                showRejectDialog = false
-                                            }) { Text("Confirm Reject") }
-                                        },
-                                        dismissButton = {
-                                            OutlinedButton(onClick = { showRejectDialog = false }) { Text("Cancel") }
-                                        }
-                                    )
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = { showRejectDialog = true }) { Text("Reject") }
-                                    Button(onClick = { onReviewKyc(k, "verified", "Identity verified") }) { Text("Verify") }
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = { showRejectDialog = true }) { Text("Reject") }
+                                        Button(onClick = { onReviewKyc(k, "verified", "Identity verified") }) { Text("Verify") }
+                                    }
                                 }
                             }
                         }
