@@ -201,7 +201,7 @@ private fun isNativeStreamUrl(url: String, type: String): Boolean {
     } else {
         path.endsWith(".mp3") || path.endsWith(".aac") || path.endsWith(".m4a") ||
             path.endsWith(".ogg") || path.endsWith(".m3u8") ||
-            path.contains("/stream") || path.contains("/listen/")
+            path.contains("/stream") || path.contains("/listen/") || uri.encodedQuery.orEmpty().contains("stream", ignoreCase = true)
     }
 }
 
@@ -258,7 +258,9 @@ private fun sriLankaRadioDirectory(): List<FreeChannel> {
         Triple("Radio Udugama", "https://radio-station.widhura.lk/listen/radio-udugama/radio.mp3", "widhura.lk"),
         Triple("Saknada Radio", "https://radio-station.widhura.lk/listen/saknada-radio/radio.mp3", "widhura.lk"),
         Triple("Lite 87.8", "https://srv02.onlineradio.voaplus.com/lite878", "lite878.lk"),
-        Triple("Pothikai FM", "https://pothikaifm-unicast2u.radioca.st/stream.mp3", "pothikaifm.com")
+        Triple("Pothikai FM", "https://pothikaifm-unicast2u.radioca.st/stream.mp3", "pothikaifm.com"),
+        Triple("Y FM", "https://mbc.thestreamtech.com:7032/", "mbc.thestreamtech.com"),
+        Triple("Lakhanda FM", "https://cp12.serverse.com/proxy/itnfm?mp=/stream", "itn.lk")
 
     )
     return stations.mapIndexed { index, station ->
@@ -437,6 +439,21 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         if (isAdmin) TextButton(onClick = { showAddChannel = true }) { Text("+ Add channel") }
                     }
                     Text(if (mode == MediaMode.TV) "Sri Lanka free-channel directory · direct authorised streams only" else "Sri Lanka online radio · direct audio streams", color = DeerTextSecondary)
+                    if (mode == MediaMode.RADIO) {
+                        Spacer(Modifier.height(10.dp))
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(Modifier.size(48.dp).background(DeerCyan.copy(alpha = 0.13f), RoundedCornerShape(50)), contentAlignment = Alignment.Center) { Text("♫", color = DeerCyan, style = MaterialTheme.typography.headlineMedium) }
+                                Column(Modifier.weight(1f)) {
+                                    Text("DEER RHYTHM", color = DeerCyan, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                                    Text("Sri Lanka Radio Experience", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    listOf(9, 18, 13, 23, 11, 19, 8).forEach { h -> Box(Modifier.width(3.dp).height(h.dp).background(DeerCyan.copy(alpha = if (backgroundStation != null) 0.95f else 0.35f), RoundedCornerShape(3.dp))) }
+                                }
+                            }
+                        }
+                    }
                     ExploreNativeAd()
                     saveMessage?.let { Text(it, color = DeerCyan, style = MaterialTheme.typography.bodySmall) }
                     when {
