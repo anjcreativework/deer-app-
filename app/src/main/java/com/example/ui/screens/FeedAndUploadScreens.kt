@@ -898,7 +898,7 @@ fun UploadVideoScreen(
                 onClick = {
                     onPublish(caption, soundTitle, category, hashtags, posterPreset, pickedMediaUri?.toString(), "active", allowComments)
                 },
-                enabled = uploadsEnabled && caption.trim().isNotEmpty(),
+                enabled = uploadsEnabled && caption.trim().isNotEmpty() && pickedMediaUri != null,
                 modifier = Modifier.weight(1f).testTag("publish_reel_button")
             )
         }
