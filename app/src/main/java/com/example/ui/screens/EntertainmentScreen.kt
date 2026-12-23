@@ -512,8 +512,6 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                 }
             }
         }
-    }
-
     backgroundStation?.let { station ->
         GlassCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -529,6 +527,8 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                 }) { Text("STOP") }
             }
         }
+    }
+
     }
 
     if (showAddChannel && isAdmin) {
