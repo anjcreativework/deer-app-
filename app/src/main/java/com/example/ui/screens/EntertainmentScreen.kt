@@ -201,7 +201,7 @@ private fun isNativeStreamUrl(url: String, type: String): Boolean {
     } else {
         path.endsWith(".mp3") || path.endsWith(".aac") || path.endsWith(".m4a") ||
             path.endsWith(".ogg") || path.endsWith(".m3u8") ||
-            path.contains("/stream") || path.contains("/listen/") || uri.encodedQuery.orEmpty().contains("stream", ignoreCase = true)
+            path.contains("/stream") || path.contains("/listen/") || uri.encodedQuery.orEmpty().contains("stream", ignoreCase = true) || host.endsWith("thestreamtech.com")
     }
 }
 
@@ -272,7 +272,18 @@ private fun sriLankaRadioDirectory(): List<FreeChannel> {
         Triple("Radio Plus Sri Lanka", "https://altair.streamerr.co/stream/8036", "radioplus.lk"),
         Triple("Youth FM", "https://ec6.yesstreaming.net:1920/stream", "yesstreaming.net"),
         Triple("Classic Radio", "https://cp11.serverse.com/proxy/classic/stream", "serverse.com"),
-        Triple("Legends 96.6 FM", "https://mbc.thestreamtech.com:8585/stream", "mbc.thestreamtech.com")
+        Triple("Legends 96.6 FM", "https://mbc.thestreamtech.com:8585/stream", "mbc.thestreamtech.com"),
+        Triple("Hiru FM", "https://radio.lotustechnologieslk.net:2020/stream/hirufmgarden/stream/1/", "hirufm.lk"),
+        Triple("FM Derana", "https://cp12.serverse.com/proxy/fmderana/stream", "fmderana.lk"),
+        Triple("Lak FM", "https://r1.comcities.com/proxy/oxmycwll/stream", "lakfm.lk"),
+        Triple("Sirasa FM", "https://mbc.thestreamtech.com:8087/index.html", "sirasafm.lk"),
+        Triple("Gold FM", "https://radio.lotustechnologieslk.net:8000/", "goldfm.lk"),
+        Triple("E FM 88.3", "https://a3.asurahosting.com/listen/efm/radio.mp3", "efm.lk"),
+        Triple("Radio Plus Evergreen", "https://altair.streamerr.co:8072/evergreenlive", "radioplus.lk"),
+        Triple("Radio LK", "https://stream.zeno.fm/fz1quc2fzacuv", "radio.lk"),
+        Triple("Free FM", "https://stream.zeno.fm/1tcs4fbw7rquv", "freefm.lk"),
+        Triple("Hadawatha FM", "https://radio-station.hadawatha.lk/listen/hadawatha-fm/radio.mp3", "hadawatha.lk"),
+        Triple("Radio Conch Wave", "https://radio-station.widhura.lk/listen/radio-conch-wave/radio.mp3", "widhura.lk")
 
     )
     return stations.mapIndexed { index, station ->
