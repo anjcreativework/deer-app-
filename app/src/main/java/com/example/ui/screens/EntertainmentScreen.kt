@@ -34,6 +34,8 @@ import com.example.ui.theme.DeerTextPrimary
 import com.example.ui.theme.DeerTextSecondary
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
+import com.google.firebase.firestore.FieldValue
+import kotlinx.coroutines.launch
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
@@ -114,7 +116,7 @@ private val directions = listOf("නැගෙනහිර / East / கிழக�
 private fun countryFlag(code: String): String = code.uppercase(Locale.ROOT).map { c -> String(Character.toChars(0x1F1E6 + c.code - 'A'.code)) }.joinToString("")
 
 @Composable
-fun EntertainmentScreen(onBack: () -> Unit) {
+fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
     var mode by remember { mutableStateOf(MediaMode.HOROSCOPE) }
     var language by remember { mutableStateOf(HoroscopeLanguage.SI) }
     var selectedCountry by remember { mutableStateOf("LK") }
@@ -122,6 +124,13 @@ fun EntertainmentScreen(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var selectedChannel by remember { mutableStateOf<FreeChannel?>(null) }
+    var showAddChannel by remember { mutableStateOf(false) }
+    var newChannelName by remember { mutableStateOf("") }
+    var newStreamUrl by remember { mutableStateOf("") }
+    var newLanguage by remember { mutableStateOf("") }
+    var newSourceUrl by remember { mutableStateOf("") }
+    var saveMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     var today by remember { mutableStateOf(Date()) }
     val context = LocalContext.current
     val db = remember { Firebase.firestore }
@@ -266,8 +275,12 @@ fun EntertainmentScreen(onBack: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text(if (mode == MediaMode.TV) "Free-to-watch Live TV" else "Free FM & Online Radio", style = MaterialTheme.typography.titleLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (mode == MediaMode.TV) "Free-to-watch Live TV" else "Free FM & Online Radio", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        if (isAdmin) TextButton(onClick = { showAddChannel = true }) { Text("+ Add channel") }
+                    }
                     Text("Only verified, free-to-air streams are listed.", color = DeerTextSecondary)
+                    saveMessage?.let { Text(it, color = DeerCyan, style = MaterialTheme.typography.bodySmall) }
                     when {
                         loading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         error != null -> Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
@@ -291,6 +304,65 @@ fun EntertainmentScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (showAddChannel && isAdmin) {
+        AlertDialog(
+            onDismissRequest = { showAddChannel = false },
+            title = { Text("Add verified free channel") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Country: $selectedCountry · Type: ${if (mode == MediaMode.TV) "TV" else "Radio"}")
+                    OutlinedTextField(value = newChannelName, onValueChange = { newChannelName = it }, label = { Text("Channel name") }, singleLine = true)
+                    OutlinedTextField(value = newStreamUrl, onValueChange = { newStreamUrl = it }, label = { Text("HTTPS stream URL") }, singleLine = true)
+                    OutlinedTextField(value = newLanguage, onValueChange = { newLanguage = it }, label = { Text("Language") }, singleLine = true)
+                    OutlinedTextField(value = newSourceUrl, onValueChange = { newSourceUrl = it }, label = { Text("Official source / rights URL") }, singleLine = true)
+                    Text("Only add streams that are officially free-to-air and authorised for redistribution.", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val streamOk = newStreamUrl.startsWith("https://")
+                    val sourceOk = newSourceUrl.startsWith("https://")
+                    if (newChannelName.isBlank() || !streamOk || !sourceOk) {
+                        saveMessage = "Enter a name and valid HTTPS stream and official source URLs."
+                    } else {
+                        val channelType = if (mode == MediaMode.TV) "tv" else "radio"
+                        scope.launch {
+                            try {
+                                db.collection("public_media_channels").add(mapOf(
+                                    "name" to newChannelName.trim(),
+                                    "countryCode" to selectedCountry,
+                                    "type" to channelType,
+                                    "streamUrl" to newStreamUrl.trim(),
+                                    "language" to newLanguage.trim(),
+                                    "sourceUrl" to newSourceUrl.trim(),
+                                    "isFree" to true,
+                                    "isVerified" to true,
+                                    "createdAt" to FieldValue.serverTimestamp()
+                                )).await()
+                                saveMessage = "Channel added. Reloading directory…"
+                                showAddChannel = false
+                                newChannelName = ""; newStreamUrl = ""; newLanguage = ""; newSourceUrl = ""
+                                val result = db.collection("public_media_channels")
+                                    .whereEqualTo("countryCode", selectedCountry)
+                                    .whereEqualTo("type", channelType)
+                                    .whereEqualTo("isFree", true)
+                                    .whereEqualTo("isVerified", true)
+                                    .get().await()
+                                channels = result.documents.mapNotNull { doc ->
+                                    val url = doc.getString("streamUrl").orEmpty()
+                                    if (url.startsWith("https://")) FreeChannel(doc.id, doc.getString("name").orEmpty(), selectedCountry, channelType, url, doc.getString("language").orEmpty(), doc.getString("sourceUrl").orEmpty(), doc.getString("logoUrl").orEmpty()) else null
+                                }.sortedBy { it.name.lowercase() }
+                            } catch (e: Exception) {
+                                saveMessage = e.localizedMessage ?: "Could not add channel."
+                            }
+                        }
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showAddChannel = false }) { Text("Cancel") } }
+        )
     }
 
     selectedChannel?.let { channel ->
