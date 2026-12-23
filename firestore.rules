@@ -713,7 +713,20 @@ service cloud.firestore {
       allow get, list: if isSignedIn() && existing().userId == request.auth.uid;
       allow create: if isAdmin() && isValidId(claimId) &&
                        isValidTimestamp(incoming().createdAt);
-      allow update, delete: if false;
+      // Only admins may review pending claims; approval adds a 24-hour expiry.
+      allow update: if isAdmin() &&
+                       existing().status == 'pending_review' &&
+                       incoming().status in ['approved', 'rejected'] &&
+                       incoming().userId == existing().userId &&
+                       incoming().surveyId == existing().surveyId &&
+                       incoming().rewardCoins == existing().rewardCoins;
+      // Users can remove only their own approved history after its expiry.
+      // Coin transactions and wallet balances are separate, immutable records.
+      allow delete: if isSignedIn() &&
+                       existing().userId == request.auth.uid &&
+                       existing().status == 'approved' &&
+                       existing().expiresAt is timestamp &&
+                       request.time >= existing().expiresAt;
     }
 
     match /ad_claims/{claimId} {
