@@ -458,6 +458,12 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                                             Text(listOf(channel.language, if (channel.streamUrl.isBlank()) "Stream not supplied" else "Direct stream").filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
                                             }
                                         }
+                                        IconButton(
+                                            enabled = channel.streamUrl.isNotBlank(),
+                                            onClick = { selectedChannel = channel }
+                                        ) {
+                                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${channel.name}", tint = if (channel.streamUrl.isNotBlank()) DeerCyan else DeerTextSecondary)
+                                        }
                                         if (isAdmin) IconButton(onClick = {
                                             scope.launch {
                                                 runCatching {
