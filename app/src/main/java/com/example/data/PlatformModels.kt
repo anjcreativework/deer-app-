@@ -136,7 +136,8 @@ data class SurveyClaim(
     val reviewedBy: String = "",
     val adminNote: String = "",
     @ServerTimestamp val reviewedAt: Timestamp? = null,
-    @ServerTimestamp val createdAt: Timestamp? = null
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    val expiresAt: Timestamp? = null
 )
 
 @Keep
