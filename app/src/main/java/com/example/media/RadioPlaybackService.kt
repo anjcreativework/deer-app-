@@ -39,6 +39,7 @@ class RadioPlaybackService : MediaSessionService() {
                         setMediaItem(
                             MediaItem.Builder()
                                 .setUri(url)
+                                .setMimeType(if (url.contains("thestreamtech.com", true)) "audio/aac" else "audio/mpeg")
                                 .setMediaMetadata(
                                     MediaMetadata.Builder()
                                         .setTitle(title)
@@ -63,7 +64,8 @@ class RadioPlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onDestroy() {
-        mediaSession?.run { player.release(); release() }
+        mediaSession?.release()
+        player?.release()
         mediaSession = null
         player = null
         super.onDestroy()
