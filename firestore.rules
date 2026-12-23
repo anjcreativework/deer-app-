@@ -711,12 +711,15 @@ service cloud.firestore {
 
     // Public media directory: only verified, free-to-air streams are readable by users.
     match /public_media_channels/{channelId} {
-      allow get, list: if request.auth != null &&
-        resource.data.isFree == true &&
+      // Public directory entries are intentionally readable without sign-in.
+      // The client query must still filter to verified free-to-air records.
+      allow get, list: if resource.data.isFree == true &&
         resource.data.isVerified == true;
-      allow create, update, delete: if request.auth != null &&
-        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-         request.auth.token.email == 'asampathdk@gmail.com');
+      // Only the configured admin account / admin document may manage entries.
+      allow create, update, delete: if isAdmin() ||
+        (request.auth != null &&
+         request.auth.token.email == 'asampathdk@gmail.com' &&
+         request.auth.token.email_verified == true);
     }
 
     match /survey_claims/{claimId} {
