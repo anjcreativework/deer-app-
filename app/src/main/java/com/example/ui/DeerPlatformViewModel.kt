@@ -36,6 +36,7 @@ import com.example.data.friendlyError
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -86,6 +87,15 @@ class DeerPlatformViewModel(
     private val _allSurveyClaims = MutableStateFlow<List<SurveyClaim>>(emptyList())
     val allSurveyClaims: StateFlow<List<SurveyClaim>> = _allSurveyClaims.asStateFlow()
     private var adminStarted = false
+
+    init {
+        viewModelScope.launch {
+            while (true) {
+                runCatching { monetizationRepo.purgeExpiredSurveyClaims(currentUserId) }
+                delay(60L * 60L * 1000L)
+            }
+        }
+    }
 
     val posts: StateFlow<List<SocialPost>> = postsRepo.observePublicPosts()
         .catch { e -> handleStreamError("posts", e); emit(emptyList()) }
