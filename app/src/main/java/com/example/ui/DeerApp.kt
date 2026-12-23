@@ -532,7 +532,8 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                             }
                         )
                         SubRoute.Entertainment -> EntertainmentScreen(
-                            onBack = { subRoute = SubRoute.None }
+                            onBack = { subRoute = SubRoute.None },
+                            isAdmin = isAdmin
                         )
                         SubRoute.Live -> LiveHubScreen(
                             selfProfile = safeProfile,
