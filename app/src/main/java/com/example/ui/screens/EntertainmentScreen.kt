@@ -14,10 +14,6 @@ import com.google.android.gms.ads.nativead.NativeAd
 import com.google.android.gms.ads.nativead.NativeAdView
 import android.content.Intent
 import android.content.pm.ActivityInfo
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.webkit.WebChromeClient
-import android.webkit.WebSettings
 import coil.compose.AsyncImage
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -81,7 +77,6 @@ private data class FreeChannel(
     val sourceUrl: String,
     val logoUrl: String,
     val playbackUrl: String = streamUrl,
-    val playbackKind: String = "media3"
 )
 
 
@@ -194,31 +189,67 @@ private val directions = listOf("නැගෙනහිර / East / கிழக�
 private fun countryFlag(code: String): String = code.uppercase(Locale.ROOT).map { c -> String(Character.toChars(0x1F1E6 + c.code - 'A'.code)) }.joinToString("")
 
 /**
- * Official broadcaster live pages for Sri Lanka.
- * These open the broadcaster's own player/app; DEER does not re-host or extract streams.
+ * Sri Lankan TV directory: channel names are taken from the public Dialog free-channel
+ * lineup. A directory listing is NOT proof of an online stream licence. Until a broadcaster
+ * publishes a direct authorised HLS/DASH URL, the entry is shown as catalogue-only.
  */
-private fun officialSriLankaPages(type: String): List<FreeChannel> {
-    val pages = if (type == "tv") listOf(
-        FreeChannel("official_rupavahini_live", "Sri Lanka Rupavahini – Official Live", "LK", "tv",
-            "https://www.youtube.com/@rupavahiniLiveStream", "Sinhala / Tamil / English",
-            "https://www.youtube.com/@SriLankaRupavahinitv", "https://www.google.com/s2/favicons?domain=rupavahini.lk&sz=128", "https://www.youtube.com/@rupavahiniLiveStream", "youtube"),
-        FreeChannel("official_derana_live", "TV Derana LIVE – Official", "LK", "tv",
-            "https://www.youtube.com/@TVDeranaLIVE", "Sinhala",
-            "https://www.youtube.com/@TVDeranaOfficial", "https://www.google.com/s2/favicons?domain=derana.lk&sz=128", "https://www.youtube.com/@TVDeranaLIVE", "youtube")
-    ) else listOf(
-        FreeChannel("official_hiru_fm", "Hiru FM – Listen Live", "LK", "radio",
-            "https://www.hirufm.lk/", "Sinhala",
-            "https://www.hirufm.lk/", "https://www.google.com/s2/favicons?domain=hirufm.lk&sz=128", "https://www.hirufm.lk/", "web"),
-        FreeChannel("official_siyatha_fm", "Siyatha FM – Listen Live", "LK", "radio",
-            "https://www.siyathafm.lk/", "Sinhala",
-            "https://www.siyathafm.lk/", "https://www.google.com/s2/favicons?domain=siyathafm.lk&sz=128", "https://www.siyathafm.lk/", "web"),
-        FreeChannel("official_rangiri_radio", "Rangiri Radio 104.4 / 105.7", "LK", "radio",
-            "https://rangirisrilanka.lk/radio", "Sinhala",
-            "https://rangirisrilanka.lk/radio", "https://www.google.com/s2/favicons?domain=rangirisrilanka.lk&sz=128", "https://rangirisrilanka.lk/radio", "web")
+private fun sriLankaTvDirectory(): List<FreeChannel> {
+    val channels = listOf(
+        "Channel One" to "channelone.lk", "Rupavahini" to "rupavahini.lk",
+        "Nethra TV" to "slt.lk", "ITN" to "itn.lk", "Vasantham TV" to "itn.lk",
+        "TV Derana" to "derana.lk", "Swarnavahini" to "swarnavahini.lk",
+        "Sirasa TV" to "sirasa.tv", "Shakthi TV" to "shakthi.tv",
+        "TV1" to "tv1.lk", "Hiru TV" to "hirutv.lk",
+        "Supreme TV" to "supremetv.lk", "ART Television" to "arttv.lk",
+        "Ada Derana 24x7" to "adaderana.lk", "Siyatha TV" to "siyathatv.lk",
+        "Haritha TV" to "harithatv.lk", "TV Didula" to "tvdidula.lk",
+        "Ridee TV" to "rideetv.lk", "Citi Hitz" to "citihitz.lk",
+        "Rangiri Sri Lanka" to "rangirisrilanka.lk", "Hi TV" to "hitv.lk",
+        "Pragna TV" to "pragnatv.lk", "Damsathara TV" to "damsathara.lk",
+        "Jaya TV" to "jayatv.lk", "Buddhist TV" to "buddhist.tv",
+        "Shraddha TV" to "shraddha.tv", "Swarga TV" to "swargatv.lk"
     )
-    return pages
+    return channels.mapIndexed { index, item ->
+        FreeChannel("lk_tv_$index", item.first, "LK", "tv", "", "Sinhala / Tamil / English",
+            "", "https://www.google.com/s2/favicons?domain=${item.second}&sz=128")
+    }
 }
 
+/**
+ * Public direct audio endpoints listed as currently working by FreqTrail's Sri Lanka
+ * directory. These are third-party directory discoveries, not a claim of broadcaster
+ * endorsement. Stream owners may change URLs; failed streams are surfaced to the user.
+ */
+private fun sriLankaRadioDirectory(): List<FreeChannel> {
+    val stations = listOf(
+        Triple("Hiru FM", "https://radio.lotustechnologieslk.net:2020/stream/1/", "hirufm.lk"),
+        Triple("Sooriyan FM", "https://radio.lotustechnologieslk.net:8006/", "hirufm.lk"),
+        Triple("Shakthi FM", "https://mbc.thestreamtech.com:8086/stream", "mbc.lk"),
+        Triple("SLBC Tamil National Service", "https://stream-32.zeno.fm/xekhrn4zetzuv?zs=KXT1gTNYSemcxyslV6-vdA", "slbc.lk"),
+        Triple("Isai FM Tamil", "https://stream.tamilocean.com/isailive/", "tamilocean.com"),
+        Triple("Neth FM", "https://cp11.serverse.com/proxy/nethfm/stream", "nethfm.lk"),
+        Triple("Ran FM", "https://a3.asurahosting.com/listen/ranfm/radio.mp3", "ranfm.lk"),
+        Triple("Radio Plus Hitz", "https://altair.streamerr.co:8054/hitzlive", "radioplus.lk"),
+        Triple("Rangiri Radio", "https://rangiri.radioca.st/stream", "rangirisrilanka.lk"),
+        Triple("Siyatha FM", "https://srv01.onlineradio.voaplus.com/siyathafm", "siyathafm.lk"),
+        Triple("Star FM Sri Lanka", "https://stream.starfm.lk:12025/stream", "starfm.lk"),
+        Triple("Kiss FM Sri Lanka", "https://srv02.onlineradio.voaplus.com/kissfm", "kissfm.lk"),
+        Triple("Sun FM", "https://radio.lotustechnologieslk.net:2020/sunfmgarden", "sunfm.lk"),
+        Triple("Gee FM", "https://stream.zeno.fm/jiylwkly3ufvv", "geefm.lk"),
+        Triple("Real Radio 97.1", "https://srv02.onlineradio.voaplus.com/realfm", "realradio.lk"),
+        Triple("Sangu Naatham", "https://radio-station.widhura.lk/listen/sangu-naatham/radio.mp3", "widhura.lk"),
+        Triple("Radio Udugama", "https://radio-station.widhura.lk/listen/radio-udugama/radio.mp3", "widhura.lk"),
+        Triple("Saknada Radio", "https://radio-station.widhura.lk/listen/saknada-radio/radio.mp3", "widhura.lk"),
+        Triple("Lite 87.8", "https://srv02.onlineradio.voaplus.com/lite878", "lite878.lk"),
+        Triple("Pothikai FM", "https://pothikaifm-unicast2u.radioca.st/stream.mp3", "pothikaifm.com"),
+        Triple("Gold FM", "https://radio.lotustechnologieslk.net:8000/", "goldfm.lk")
+    )
+    return stations.mapIndexed { index, station ->
+        FreeChannel("lk_radio_$index", station.first, "LK", "radio", station.second,
+            "Sri Lanka", "https://www.freqtrail.com/stations/LK", 
+            "https://www.google.com/s2/favicons?domain=${station.third}&sz=128")
+    }
+}
 
 @Composable
 fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
@@ -297,10 +328,13 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     logoUrl = doc.getString("logoUrl").orEmpty()
                 )
             }
-            // Use official broadcaster pages as a safe starter catalogue when no direct
-            // streams have been reviewed and published in Firestore for Sri Lanka.
-            channels = (databaseChannels.ifEmpty {
-                if (selectedCountry == "LK") officialSriLankaPages(type) else emptyList()
+            // Sri Lanka gets a populated station directory. TV catalogue entries remain
+            // non-playable until the broadcaster supplies a direct authorised stream.
+            val localDirectory = if (selectedCountry == "LK") {
+                if (type == "tv") sriLankaTvDirectory() else sriLankaRadioDirectory()
+            } else emptyList()
+            channels = (databaseChannels + localDirectory.filterNot { local ->
+                databaseChannels.any { it.name.equals(local.name, ignoreCase = true) }
             }).sortedBy { it.name.lowercase() }
         } catch (e: Exception) {
             channels = emptyList()
@@ -385,7 +419,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         Text(if (mode == MediaMode.TV) "Free-to-watch Live TV" else "Free FM & Online Radio", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         if (isAdmin) TextButton(onClick = { showAddChannel = true }) { Text("+ Add channel") }
                     }
-                    Text("Official broadcaster pages and authorised free-to-air streams.", color = DeerTextSecondary)
+                    Text(if (mode == MediaMode.TV) "Sri Lanka free-channel directory · direct authorised streams only" else "Sri Lanka online radio · direct audio streams", color = DeerTextSecondary)
                     ExploreNativeAd()
                     saveMessage?.let { Text(it, color = DeerCyan, style = MaterialTheme.typography.bodySmall) }
                     when {
@@ -401,12 +435,12 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                             items(channels, key = { it.id }) { channel ->
                                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Row(Modifier.weight(1f).clickable { selectedChannel = channel }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Row(Modifier.weight(1f).clickable { if (channel.streamUrl.isNotBlank()) selectedChannel = channel else saveMessage = "මෙම channel එකට තවම සෘජු live stream එකක් නැහැ." }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             if (channel.logoUrl.isNotBlank()) AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(48.dp))
                                             else Box(Modifier.size(48.dp).background(DeerCyan.copy(alpha = 0.16f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Text(channel.name.take(2).uppercase(), color = DeerCyan, fontWeight = FontWeight.Bold) }
                                             Column(Modifier.weight(1f)) {
                                             Text(channel.name, style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
-                                            Text(listOf(channel.language, if (channel.playbackKind == "youtube" || channel.playbackKind == "web") "In-app official player" else "Verified free-to-air").filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                            Text(listOf(channel.language, if (channel.streamUrl.isBlank()) "Stream not supplied" else "Direct stream").filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
                                             }
                                         }
                                         if (isAdmin) IconButton(onClick = {
@@ -509,41 +543,31 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     }
                     TextButton(onClick = { selectedChannel = null }) { Text("Close") }
                 }
-                if (channel.playbackKind == "youtube" || channel.playbackKind == "web") {
-                    AndroidView(modifier = Modifier.fillMaxWidth().height(if (channel.type == "tv") 230.dp else 170.dp), factory = { ctx ->
-                        WebView(ctx).apply {
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.mediaPlaybackRequiresUserGesture = false
-                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                            webViewClient = WebViewClient()
-                            webChromeClient = WebChromeClient()
-                            loadUrl(channel.playbackUrl)
-                        }
-                    })
+                if (channel.streamUrl.isBlank()) {
+                    Text("මෙම නාලිකාව සඳහා නිල direct live stream එකක් තවම ලබාදී නැහැ.",
+                        color = DeerTextSecondary, style = MaterialTheme.typography.bodyMedium)
                 } else {
                     val player = remember(channel.id) {
                         ExoPlayer.Builder(context).build().apply {
                             setMediaItem(MediaItem.fromUri(channel.streamUrl))
-                            playWhenReady = channel.type == "tv"
+                            playWhenReady = true
                             prepare()
                         }
                     }
-                    var playing by remember(channel.id) { mutableStateOf(channel.type == "tv") }
                     DisposableEffect(player) { onDispose { player.release() } }
-                    AndroidView(modifier = Modifier.fillMaxWidth().height(if (channel.type == "tv") 230.dp else 90.dp), factory = { ctx ->
-                        PlayerView(ctx).apply { useController = true; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; this.player = player }
-                    }, update = { it.player = player })
-                    if (channel.type == "radio") {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                            Button(onClick = { if (playing) player.pause() else player.play(); playing = !playing }) {
-                                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
-                                Spacer(Modifier.width(8.dp)); Text(if (playing) "Pause" else "Play")
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().then(if (channel.type == "tv") Modifier.weight(1f) else Modifier.height(92.dp)),
+                        factory = { ctx ->
+                            PlayerView(ctx).apply {
+                                useController = true
+                                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                this.player = player
                             }
-                        }
-                    }
+                        },
+                        update = { it.player = player }
+                    )
                 }
-                Text("Official broadcaster content · DEER does not re-broadcast this channel.", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                Text("DEER Native Player · direct stream playback", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
