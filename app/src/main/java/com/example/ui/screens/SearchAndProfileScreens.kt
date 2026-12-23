@@ -117,7 +117,8 @@ fun SearchDiscoverScreen(
     marketplaceItems: List<MarketplaceItem>,
     onOpenCreatorProfile: (String) -> Unit,
     onOpenFeed: () -> Unit,
-    onOpenMarketplace: () -> Unit
+    onOpenMarketplace: () -> Unit,
+    onOpenEntertainment: () -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
@@ -153,6 +154,21 @@ fun SearchDiscoverScreen(
     ) {
         item {
             Text("Discover", style = MaterialTheme.typography.headlineLarge, color = DeerTextPrimary)
+            Spacer(Modifier.height(10.dp))
+            GlassCard(onClick = onOpenEntertainment, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Filled.LiveTv, contentDescription = null, tint = DeerCyan)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("DEER Explore", style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
+                        Text("Daily Horoscope · Free Live TV · FM Radio", style = MaterialTheme.typography.bodySmall, color = DeerTextSecondary)
+                    }
+                    Text("Open  ›", color = DeerCyan)
+                }
+            }
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = query,
