@@ -802,6 +802,26 @@ fun ProfileScreen(
             }
         }
     }
+    videoPendingDelete?.let { video ->
+        AlertDialog(
+            onDismissRequest = { videoPendingDelete = null },
+            title = { Text("Delete Reel?") },
+            text = { Text("This Reel will be removed from your profile and the DEER feed. This action cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteVideo(video)
+                    videoPendingDelete = null
+                }) { Text("Delete", color = DeerRose) }
+            },
+            dismissButton = {
+                TextButton(onClick = { videoPendingDelete = null }) { Text("Cancel") }
+            },
+            containerColor = DeerSurface,
+            titleContentColor = DeerTextPrimary,
+            textContentColor = DeerTextSecondary
+        )
+    }
+
     if (showEditDialog) {
         EditProfileDialog(
             profile = profile,
@@ -907,23 +927,4 @@ private fun EditProfileDialog(
         }
     }
 
-    videoPendingDelete?.let { video ->
-        AlertDialog(
-            onDismissRequest = { videoPendingDelete = null },
-            title = { Text("Delete Reel?") },
-            text = { Text("This Reel will be removed from your profile and the DEER feed. This action cannot be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDeleteVideo(video)
-                    videoPendingDelete = null
-                }) { Text("Delete", color = DeerRose) }
-            },
-            dismissButton = {
-                TextButton(onClick = { videoPendingDelete = null }) { Text("Cancel") }
-            },
-            containerColor = DeerSurface,
-            titleContentColor = DeerTextPrimary,
-            textContentColor = DeerTextSecondary
-        )
-    }
 }
