@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -319,6 +320,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         }
                     }
                     Text("Daily horoscope is for entertainment only. Rahu Kaal is calculated for Kalutara, Sri Lanka; local times vary by location.", style = MaterialTheme.typography.labelSmall, color = DeerTextSecondary)
+                    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://freehoroscopeapi.com"))) } }) { Text("Powered by FreeHoroscopeAPI") }
                 }
             }
             MediaMode.TV, MediaMode.RADIO -> {
@@ -356,10 +358,21 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         }
                         else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                             items(channels, key = { it.id }) { channel ->
-                                GlassCard(onClick = { selectedChannel = channel }, modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(14.dp)) {
-                                        Text(channel.name, style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
-                                        Text(listOf(channel.language, "Free-to-air").filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f).clickable { selectedChannel = channel }) {
+                                            Text(channel.name, style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
+                                            Text(listOf(channel.language, "Free-to-air").filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        if (isAdmin) IconButton(onClick = {
+                                            scope.launch {
+                                                runCatching {
+                                                    db.collection("public_media_channels").document(channel.id).delete().await()
+                                                    channels = channels.filterNot { it.id == channel.id }
+                                                    saveMessage = "Channel removed from public directory."
+                                                }.onFailure { saveMessage = it.localizedMessage ?: "Could not remove channel." }
+                                            }
+                                        }) { Icon(Icons.Filled.Delete, contentDescription = "Remove channel", tint = MaterialTheme.colorScheme.error) }
                                     }
                                 }
                             }
