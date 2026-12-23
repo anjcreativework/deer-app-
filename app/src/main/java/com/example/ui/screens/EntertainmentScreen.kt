@@ -495,7 +495,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                             items(channels, key = { it.id }) { channel ->
                                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Row(Modifier.weight(1f).clickable { if (channel.streamUrl.isNotBlank()) selectedChannel = channel else saveMessage = "මෙම channel එකට තවම සෘජු live stream එකක් නැහැ." }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Row(Modifier.weight(1f).clickable { selectedChannel = channel }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             if (channel.logoUrl.isNotBlank()) AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(48.dp))
                                             else Box(Modifier.size(48.dp).background(DeerCyan.copy(alpha = 0.16f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Text(channel.name.take(2).uppercase(), color = DeerCyan, fontWeight = FontWeight.Bold) }
                                             Column(Modifier.weight(1f)) {
@@ -504,7 +504,6 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                                             }
                                         }
                                         IconButton(
-                                            enabled = channel.streamUrl.isNotBlank(),
                                             onClick = { selectedChannel = channel }
                                         ) {
                                             Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${channel.name}", tint = if (channel.streamUrl.isNotBlank()) DeerCyan else DeerTextSecondary)
@@ -642,8 +641,10 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     TextButton(onClick = { selectedChannel = null }) { Text("Close") }
                 }
                 if (channel.streamUrl.isBlank()) {
-                    Text("මෙම නාලිකාව සඳහා නිල direct live stream එකක් තවම ලබාදී නැහැ.",
-                        color = DeerTextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text(if (channel.type == "tv") "Native stream unavailable. Open the official broadcaster page below." else "No playable audio stream is currently available.", color = DeerTextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    if (channel.sourceUrl.startsWith("https://")) {
+                        OutlinedButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(channel.sourceUrl))) }.onFailure { saveMessage = it.localizedMessage ?: "Unable to open broadcaster page." } }, modifier = Modifier.fillMaxWidth()) { Text("Open official broadcaster page") }
+                    }
                 } else {
                     var playbackError by remember(channel.id) { mutableStateOf<String?>(null) }
                     var isBuffering by remember(channel.id) { mutableStateOf(true) }
