@@ -376,7 +376,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         Text(if (mode == MediaMode.TV) "Free-to-watch Live TV" else "Free FM & Online Radio", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         if (isAdmin) TextButton(onClick = { showAddChannel = true }) { Text("+ Add channel") }
                     }
-                    Text("Only verified, free-to-air streams are listed.", color = DeerTextSecondary)
+                    Text("Official broadcaster pages and authorised free-to-air streams.", color = DeerTextSecondary)
                     ExploreNativeAd()
                     saveMessage?.let { Text(it, color = DeerCyan, style = MaterialTheme.typography.bodySmall) }
                     when {
