@@ -243,7 +243,7 @@ private fun sriLankaTvDirectory(): List<FreeChannel> {
  */
 private fun sriLankaRadioDirectory(): List<FreeChannel> {
     val stations = listOf(
-        Triple("Sooriyan FM", "https://radio.lotustechnologieslk.net:8006/", "hirufm.lk"),
+        Triple("Sooriyan FM", "https://radio.lotustechnologieslk.net:8006/", "sooriyanfm.lk"),
         Triple("Shakthi FM", "https://mbc.thestreamtech.com:8086/stream", "shakthifm.com"),
         Triple("SLBC Tamil National Service", "https://stream-32.zeno.fm/xekhrn4zetzuv", "slbc.lk"),
         Triple("Isai FM Tamil", "https://stream.tamilocean.com/isailive/", "tamilocean.com"),
