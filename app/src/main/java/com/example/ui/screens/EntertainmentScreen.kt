@@ -123,19 +123,21 @@ private suspend fun fetchDailyHoroscopes(date: String, language: HoroscopeLangua
     val coloursTa = listOf("சிவப்பு", "வெள்ளை", "மஞ்சள்", "பச்சை", "நீலம்", "இளஞ்சிவப்பு", "ஊதா", "ஆரஞ்சு", "தங்கம்", "வெள்ளி", "நீலப்பச்சை", "ஊதா")
     (0 until items.length()).map { index ->
         val item = items.getJSONObject(index)
-        // Use reviewed, built-in Sinhala/Tamil copy. Never silently display English when translation fails.
+        // Never substitute generic zodiac copy for a date-specific provider reading.
+        val originalReading = item.optString("horoscope").trim()
+        if (originalReading.isBlank()) throw IllegalStateException("A zodiac reading is missing from the provider response.")
         val reading = when (language) {
-            HoroscopeLanguage.SI -> horoscopeCopy.getValue(HoroscopeLanguage.SI)[index]
-            HoroscopeLanguage.TA -> horoscopeCopy.getValue(HoroscopeLanguage.TA)[index]
-            HoroscopeLanguage.EN -> item.optString("horoscope").takeIf { it.isNotBlank() } ?: horoscopeCopy.getValue(HoroscopeLanguage.EN)[index]
+            HoroscopeLanguage.SI -> "පරිවර්තනය ලබාගත නොහැක. මුල් කියවීම: $originalReading"
+            HoroscopeLanguage.TA -> "மொழிபெயர்ப்பு கிடைக்கவில்லை. மூல வாசிப்பு: $originalReading"
+            HoroscopeLanguage.EN -> originalReading
         }
         val lucky = item.optJSONArray("lucky_numbers")?.let { if (it.length() > 0) it.opt(0).toString() else "—" } ?: "—"
         val colourName = item.optJSONObject("lucky_color")?.optString("name")?.takeIf { it.isNotBlank() }
-        val colourIndex = coloursEn.indexOfFirst { it.equals(colourName, ignoreCase = true) }.takeIf { it >= 0 } ?: index % 12
+        val colourIndex = coloursEn.indexOfFirst { it.equals(colourName, ignoreCase = true) }.takeIf { it >= 0 }
         val colour = when (language) {
-            HoroscopeLanguage.SI -> coloursSi[colourIndex]
-            HoroscopeLanguage.TA -> coloursTa[colourIndex]
-            HoroscopeLanguage.EN -> colourName ?: coloursEn[colourIndex]
+            HoroscopeLanguage.SI -> colourIndex?.let { coloursSi[it] } ?: "—"
+            HoroscopeLanguage.TA -> colourIndex?.let { coloursTa[it] } ?: "—"
+            HoroscopeLanguage.EN -> colourName ?: "—"
         }
         DailyHoroscope(reading, lucky, colour, rahu, providerDate)
     }
@@ -224,27 +226,29 @@ private fun sriLankaTvDirectory(): List<FreeChannel> {
     // Publicly listed Sri Lankan free-to-air stream endpoints. Direct HLS sources
     // for in-app Media3 playback; availability and geo-access can change.
     // DRM-protected entries are intentionally excluded.
-    data class Tv(val name: String, val host: String, val stream: String, val logo: String = "")
+    data class Tv(val name: String, val host: String, val logo: String = "")
+    // Only Hiru public HLS endpoint is retained as a native stream.
+    // Historical third-party URLs were not verified and caused false live listings.
     val entries = listOf(
-        Tv("Ahasa TV", "ahasatv.lk", "https://ahasatv.lk/live-stream/rewind-3600.m3u8"),
-        Tv("Asia TV", "asiatvnet.com", "https://stream.asiatvnet.com/1/live/master.m3u8"),
-        Tv("Charana TV", "charanatv.lk", "https://edge3-moblive.yuppcdn.net/transhd2/smil:chtv05.smil/index.m3u8"),
-        Tv("Channel Eye", "channel-eye.lk", "https://edge4-moblive.yuppcdn.net/trans1sd/smil:nettv15.smil/playlist.m3u8"),
-        Tv("Hiru TV", "hirutv.lk", "https://tv.hiruhost.com:1936/8012/8012/playlist.m3u8", "https://i.imgur.com/M66UqPB.png"),
-        Tv("ITN", "itn.lk", "https://edge4-moblive.yuppcdn.net/transsd/smil:itn43.smil/playlist.m3u8", "https://i.imgur.com/NLu3guG.png"),
-        Tv("Monara TV", "monaratv.lk", "https://jk3lz8xklw79-hls-live.5centscdn.com/lpl/d0dbe915091d400bd8ee7f27f0791303.sdp/playlist.m3u8"),
-        Tv("NDTV Lanka", "ndtvlanka.lk", "https://g4wlkqqwl23a-hls-live.5centscdn.com/NDTVLANKA/1ff5fa54d14c3ff6c6bd3918bbb7db5d.sdp/playlist.m3u8"),
-        Tv("Nethra TV", "itn.lk", "https://edge3-moblive.yuppcdn.net/transsd/smil:chii02.smil/playlist.m3u8?dvr="),
-        Tv("Rupavahini", "rupavahini.lk", "https://edge2-moblive.yuppcdn.net/transsd/smil:runi01.smil/playlist.m3u8?dvr"),
-        Tv("Shakthi TV", "shakthitv.lk", "https://edge4-moblive.yuppcdn.net/transsd/smil:saktv10.smil/playlist.m3u8?dvr=", "https://i.imgur.com/RX6IwK8.png"),
-        Tv("Sirasa TV", "sirasatv.lk", "https://str001.peotv.lk/ndrm/live/sirasa/master.m3u8", "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Sirasa_TV_Logo.png/500px-Sirasa_TV_Logo.png"),
-        Tv("Siyatha TV", "siyathatv.lk", "https://rtmp01.voaplus.com/hls/6x6ik312qk4grfxocfcv.m3u8", "https://i.imgur.com/9Zc8G7i.png"),
-        Tv("Star Tamil TV", "startamil.lk", "https://edge4-moblive.yuppcdn.net/trans1sd/smil:strtml19.smil/playlist.m3u8?dvr="),
-        Tv("Swarnavahini", "swarnavahini.lk", "https://jk3lz8xklw79-hls-live.5centscdn.com/live/6226f7cbe59e99a90b5cef6f94f966fd.sdp/playlist.m3u8", "https://i.imgur.com/0hnpeq9.png"),
-        Tv("TNL TV", "tnl.lk", "https://edge3-moblive.yuppcdn.net/transsd/smil:tnl12.smil/playlist.m3u8?dvr="),
-        Tv("TV Derana", "derana.lk", "https://ythls.armelin.one/channel/UCbkMFGQ_RWIf0OiYeOpf6Ng.m3u8", "https://i.imgur.com/vToOI2s.png"),
-        Tv("Verbum TV", "verbumtv.com", "https://video-eu1.streamerr.co/hls/scb80244b91/live.m3u8"),
-        Tv("Talent TV", "talenttv.lk", "https://cast.talenttv.lk/hls/mcrlo1ygwpu8x4bj/index.m3u8")
+        Tv("Ahasa TV", "ahasatv.lk"),
+        Tv("Asia TV", "asiatvnet.com"),
+        Tv("Charana TV", "charanatv.lk"),
+        Tv("Channel Eye", "channel-eye.lk"),
+        Tv("Hiru TV", "hirutv.lk", "https://i.imgur.com/M66UqPB.png"),
+        Tv("ITN", "itn.lk", "https://i.imgur.com/NLu3guG.png"),
+        Tv("Monara TV", "monaratv.lk"),
+        Tv("NDTV Lanka", "ndtvlanka.lk"),
+        Tv("Nethra TV", "itn.lk"),
+        Tv("Rupavahini", "rupavahini.lk"),
+        Tv("Shakthi TV", "shakthitv.lk", "https://i.imgur.com/RX6IwK8.png"),
+        Tv("Sirasa TV", "sirasatv.lk", "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Sirasa_TV_Logo.png/500px-Sirasa_TV_Logo.png"),
+        Tv("Siyatha TV", "siyathatv.lk", "https://i.imgur.com/9Zc8G7i.png"),
+        Tv("Star Tamil TV", "startamil.lk"),
+        Tv("Swarnavahini", "swarnavahini.lk", "https://i.imgur.com/0hnpeq9.png"),
+        Tv("TNL TV", "tnl.lk"),
+        Tv("TV Derana", "derana.lk", "https://i.imgur.com/vToOI2s.png"),
+        Tv("Verbum TV", "verbumtv.com"),
+        Tv("Talent TV", "talenttv.lk")
     )
     return entries.mapIndexed { index, item ->
         FreeChannel(
@@ -252,7 +256,7 @@ private fun sriLankaTvDirectory(): List<FreeChannel> {
             name = item.name,
             countryCode = "LK",
             type = "tv",
-            streamUrl = item.stream,
+            streamUrl = if (item.name == "Hiru TV") "https://tv.hiruhost.com:1936/8012/8012/playlist.m3u8" else "",
             language = "Sinhala / Tamil / English",
             sourceUrl = "https://${item.host}/",
             logoUrl = item.logo.ifBlank { "https://www.google.com/s2/favicons?domain=${item.host}&sz=256" }
@@ -524,7 +528,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         Text(if (mode == MediaMode.TV) "Free-to-watch Live TV" else "Free FM & Online Radio", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         if (isAdmin) TextButton(onClick = { showAddChannel = true }) { Text("+ Add channel") }
                     }
-                    Text(if (mode == MediaMode.TV) "Sri Lanka free-channel directory · native live streams (availability may vary)" else "Sri Lanka online radio · direct audio streams", color = DeerTextSecondary)
+                    Text(if (mode == MediaMode.TV) "Sri Lanka TV directory · direct stream where available; otherwise broadcaster website" else "Sri Lanka online radio · direct audio streams", color = DeerTextSecondary)
                     if (mode == MediaMode.RADIO) {
                         Spacer(Modifier.height(10.dp))
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
