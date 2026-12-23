@@ -144,6 +144,20 @@ class MonetizationRepository(private val db: FirebaseFirestore) {
             .map { snap -> snap.toObjects(SurveyClaim::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
             .catch { if (it is CancellationException) throw it; emit(emptyList()) }
 
+    suspend fun purgeExpiredSurveyClaims(uid: String) {
+        if (uid.isBlank()) return
+        val now = System.currentTimeMillis()
+        val snapshot = db.collection("survey_claims")
+            .whereEqualTo("userId", uid)
+            .get().await()
+        snapshot.documents.forEach { doc ->
+            val expiry = doc.getTimestamp("expiresAt")?.toDate()?.time ?: return@forEach
+            if (doc.getString("status") == "approved" && expiry <= now) {
+                doc.reference.delete().await()
+            }
+        }
+    }
+
     fun observeMySubscriptions(uid: String): Flow<List<FanSubscription>> =
         db.collection("subscriptions")
             .whereEqualTo("subscriberId", uid)
