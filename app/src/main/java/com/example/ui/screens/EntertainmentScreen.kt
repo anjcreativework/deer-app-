@@ -188,6 +188,23 @@ private val directions = listOf("නැගෙනහිර / East / கிழக�
 
 private fun countryFlag(code: String): String = code.uppercase(Locale.ROOT).map { c -> String(Character.toChars(0x1F1E6 + c.code - 'A'.code)) }.joinToString("")
 
+private fun isNativeStreamUrl(url: String, type: String): Boolean {
+    val uri = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return false
+    if (uri.scheme != "https" || uri.host.isNullOrBlank()) return false
+    val host = uri.host!!.lowercase(Locale.ROOT)
+    if (host.contains("youtube.com") || host.contains("youtu.be") ||
+        host.contains("facebook.com") || host.contains("tiktok.com")) return false
+    val path = uri.path.orEmpty().lowercase(Locale.ROOT)
+    return if (type == "tv") {
+        path.endsWith(".m3u8") || path.endsWith(".mpd") || path.endsWith(".mp4") || path.endsWith(".m4v")
+    } else {
+        path.endsWith(".mp3") || path.endsWith(".aac") || path.endsWith(".m4a") ||
+            path.endsWith(".ogg") || path.endsWith(".m3u8") ||
+            path.contains("/stream") || path.contains("/listen/")
+    }
+}
+
+
 /**
  * Sri Lankan TV directory: channel names are taken from the public Dialog free-channel
  * lineup. A directory listing is NOT proof of an online stream licence. Until a broadcaster
@@ -332,8 +349,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                 .get().await()
             val databaseChannels = result.documents.mapNotNull { doc ->
                 val url = doc.getString("streamUrl").orEmpty()
-                val uri = runCatching { android.net.Uri.parse(url) }.getOrNull()
-                if (url.isBlank() || (uri?.scheme != "https" && uri?.scheme != "http")) null else FreeChannel(
+                if (!isNativeStreamUrl(url, type)) null else FreeChannel(
                     id = doc.id,
                     name = doc.getString("name").orEmpty(),
                     countryCode = selectedCountry,
@@ -498,12 +514,12 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val streamOk = newStreamUrl.startsWith("https://")
+                    val channelType = if (mode == MediaMode.TV) "tv" else "radio"
+                    val streamOk = isNativeStreamUrl(newStreamUrl.trim(), channelType)
                     val sourceOk = newSourceUrl.startsWith("https://")
                     if (newChannelName.isBlank() || !streamOk || !sourceOk || !confirmFreeRights) {
                         saveMessage = "Enter channel details and confirm its official free-to-air status."
                     } else {
-                        val channelType = if (mode == MediaMode.TV) "tv" else "radio"
                         scope.launch {
                             try {
                                 db.collection("public_media_channels").add(mapOf(
