@@ -131,6 +131,10 @@ class DeerPlatformViewModel(
         .catch { e -> handleStreamError("myPayouts", e); emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
+    val dailyBonusLastClaimAt: StateFlow<Long?> = monetizationRepo.observeDailyClaim(currentUserId)
+        .catch { e -> handleStreamError("dailyBonusClaim", e); emit(null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
+
     val myKyc: StateFlow<KycVerification?> = monetizationRepo.observeMyKyc(currentUserId)
         .catch { e -> handleStreamError("myKyc", e); emit(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
