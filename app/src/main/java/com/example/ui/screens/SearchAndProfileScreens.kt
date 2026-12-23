@@ -41,8 +41,10 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -371,11 +373,13 @@ fun ProfileScreen(
     onUploadProfileCover: (Uri) -> Unit = {},
     followers: List<UserProfile> = emptyList(),
     followingProfiles: List<UserProfile> = emptyList(),
-    onOpenListedProfile: (String) -> Unit = {}
+    onOpenListedProfile: (String) -> Unit = {},
+    onDeleteVideo: (VideoPost) -> Unit = {}
 ) {
     if (onBack != null) BackHandler { onBack() }
 
     val context = LocalContext.current
+    var videoPendingDelete by remember { mutableStateOf<VideoPost?>(null) }
     val themeMode by ThemePreferences.themeMode.collectAsStateWithLifecycle()
     var showEditDialog by remember { mutableStateOf(false) }
     var showPeopleList by remember { mutableStateOf<String?>(null) }
@@ -725,6 +729,14 @@ fun ProfileScreen(
                                     .fillMaxSize()
                                     .background(Brush.verticalGradient(listOf(Color.Transparent, DeerObsidian.copy(alpha = 0.85f))))
                             )
+                            if (isSelf) {
+                                IconButton(
+                                    onClick = { videoPendingDelete = video },
+                                    modifier = Modifier.align(Alignment.TopStart).padding(2.dp).size(40.dp)
+                                ) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete Reel", tint = DeerRose)
+                                }
+                            }
                             Surface(
                                 color = if (video.status == "active") DeerCyan.copy(alpha = 0.2f) else DeerSurfaceElevated,
                                 shape = RoundedCornerShape(8.dp),
@@ -893,5 +905,25 @@ private fun EditProfileDialog(
                 }
             }
         }
+    }
+
+    videoPendingDelete?.let { video ->
+        AlertDialog(
+            onDismissRequest = { videoPendingDelete = null },
+            title = { Text("Delete Reel?") },
+            text = { Text("This Reel will be removed from your profile and the DEER feed. This action cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteVideo(video)
+                    videoPendingDelete = null
+                }) { Text("Delete", color = DeerRose) }
+            },
+            dismissButton = {
+                TextButton(onClick = { videoPendingDelete = null }) { Text("Cancel") }
+            },
+            containerColor = DeerSurface,
+            titleContentColor = DeerTextPrimary,
+            textContentColor = DeerTextSecondary
+        )
     }
 }
