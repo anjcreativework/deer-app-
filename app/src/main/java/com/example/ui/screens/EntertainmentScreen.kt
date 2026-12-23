@@ -239,29 +239,29 @@ private fun sriLankaTvDirectory(): List<FreeChannel> {
     // Publicly listed Sri Lankan free-to-air stream endpoints. Direct HLS sources
     // for in-app Media3 playback; availability and geo-access can change.
     // DRM-protected entries are intentionally excluded.
-    data class Tv(val name: String, val host: String, val logo: String = "")
-    // Only Hiru public HLS endpoint is retained as a native stream.
-    // Historical third-party URLs were not verified and caused false live listings.
+    data class Tv(val name: String, val host: String, val logo: String = "", val livePage: String)
+    // Channel-specific live pages. These use broadcaster streams or official YouTube embeds.
+    // No unverified third-party HLS endpoints are invented.
     val entries = listOf(
-        Tv("Ahasa TV", "ahasatv.lk"),
-        Tv("Asia TV", "asiatvnet.com"),
-        Tv("Charana TV", "charanatv.lk"),
-        Tv("Channel Eye", "channel-eye.lk"),
-        Tv("Hiru TV", "hirutv.lk", "https://i.imgur.com/M66UqPB.png"),
-        Tv("ITN", "itn.lk", "https://i.imgur.com/NLu3guG.png"),
-        Tv("Monara TV", "monaratv.lk"),
-        Tv("NDTV Lanka", "ndtvlanka.lk"),
-        Tv("Nethra TV", "itn.lk"),
-        Tv("Rupavahini", "rupavahini.lk"),
-        Tv("Shakthi TV", "shakthitv.lk", "https://i.imgur.com/RX6IwK8.png"),
-        Tv("Sirasa TV", "sirasatv.lk", "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Sirasa_TV_Logo.png/500px-Sirasa_TV_Logo.png"),
-        Tv("Siyatha TV", "siyathatv.lk", "https://i.imgur.com/9Zc8G7i.png"),
-        Tv("Star Tamil TV", "startamil.lk"),
-        Tv("Swarnavahini", "swarnavahini.lk", "https://i.imgur.com/0hnpeq9.png"),
-        Tv("TNL TV", "tnl.lk"),
-        Tv("TV Derana", "derana.lk", "https://i.imgur.com/vToOI2s.png"),
-        Tv("Verbum TV", "verbumtv.com"),
-        Tv("Talent TV", "talenttv.lk")
+        Tv("Ahasa TV", "ahasatv.lk", livePage = "https://srilankan.tv/ahasa-tv-live/"),
+        Tv("Asia TV", "asiatvnet.com", livePage = "https://asiatvnet.com/"),
+        Tv("Charana TV", "charanatv.lk", livePage = "https://charanatv.lk/"),
+        Tv("Channel Eye", "channeleye.lk", livePage = "https://www.youtube.com/@ChannelEyeRupavahini/live"),
+        Tv("Hiru TV", "hirutv.lk", "https://i.imgur.com/M66UqPB.png", "https://srilankan.tv/hiru-tv-live/"),
+        Tv("ITN", "itn.lk", "https://i.imgur.com/NLu3guG.png", "https://srilankan.tv/itn-live/"),
+        Tv("Monara TV", "monaratv.lk", livePage = "https://monaratv.lk/"),
+        Tv("NDTV Lanka", "ndtvlanka.lk", livePage = "https://ndtvlanka.lk/"),
+        Tv("Nethra TV", "nethratv.lk", livePage = "https://www.youtube.com/@NethraTV/live"),
+        Tv("Rupavahini", "rupavahini.lk", livePage = "https://tv.rupavahini.lk/"),
+        Tv("Shakthi TV", "shakthitv.lk", "https://i.imgur.com/RX6IwK8.png", "https://srilankan.tv/shakthi-tv-live/"),
+        Tv("Sirasa TV", "sirasatv.lk", "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Sirasa_TV_Logo.png/500px-Sirasa_TV_Logo.png", "https://srilankan.tv/sirasa-tv-live/"),
+        Tv("Siyatha TV", "siyathatv.lk", "https://i.imgur.com/9Zc8G7i.png", "https://srilankan.tv/siyatha-tv-live/"),
+        Tv("Star Tamil TV", "startamil.lk", livePage = "https://startamil.lk/"),
+        Tv("Swarnavahini", "swarnavahini.lk", "https://i.imgur.com/0hnpeq9.png", "https://srilankan.tv/swarnavahini-live/"),
+        Tv("TNL TV", "tnl.lk", livePage = "https://tnl.lk/"),
+        Tv("TV Derana", "derana.lk", "https://i.imgur.com/vToOI2s.png", "https://srilankan.tv/derana-tv-live/"),
+        Tv("Verbum TV", "verbumtv.com", livePage = "https://srilankan.tv/verbum-tv-live/"),
+        Tv("Talent TV", "talenttv.lk", livePage = "https://talenttv.lk/")
     )
     return entries.mapIndexed { index, item ->
         FreeChannel(
@@ -271,7 +271,7 @@ private fun sriLankaTvDirectory(): List<FreeChannel> {
             type = "tv",
             streamUrl = if (item.name == "Hiru TV") "https://tv.hiruhost.com:1936/8012/8012/playlist.m3u8" else "",
             language = "Sinhala / Tamil / English",
-            sourceUrl = "https://${item.host}/",
+            sourceUrl = item.livePage,
             logoUrl = item.logo.ifBlank { "https://www.google.com/s2/favicons?domain=${item.host}&sz=256" }
         )
     }
@@ -720,7 +720,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                 }
                 if (channel.streamUrl.isBlank()) {
                     if (channel.type == "tv" && channel.sourceUrl.startsWith("https://")) {
-                        Text("Loading broadcaster's official page inside DEER. If the broadcaster blocks embedded playback, use the external page option.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
+                        Text("Opening ${channel.name} live page inside DEER. Playback depends on the broadcaster's current official stream and regional availability.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
                         AndroidView(
                             modifier = Modifier.fillMaxWidth().weight(1f),
                             factory = { ctx ->
@@ -728,9 +728,12 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                                     setBackgroundColor(android.graphics.Color.BLACK)
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
+                                    settings.databaseEnabled = true
                                     settings.mediaPlaybackRequiresUserGesture = false
                                     settings.loadWithOverviewMode = true
                                     settings.useWideViewPort = true
+                                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                                    webChromeClient = android.webkit.WebChromeClient()
                                     webViewClient = android.webkit.WebViewClient()
                                     loadUrl(channel.sourceUrl)
                                 }
