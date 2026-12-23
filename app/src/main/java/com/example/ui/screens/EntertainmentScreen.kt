@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -200,20 +201,20 @@ private fun officialSriLankaPages(type: String): List<FreeChannel> {
     val pages = if (type == "tv") listOf(
         FreeChannel("official_rupavahini_live", "Sri Lanka Rupavahini – Official Live", "LK", "tv",
             "https://www.youtube.com/@rupavahiniLiveStream", "Sinhala / Tamil / English",
-            "https://www.youtube.com/@SriLankaRupavahinitv", "", "https://www.youtube.com/@rupavahiniLiveStream", "youtube"),
+            "https://www.youtube.com/@SriLankaRupavahinitv", "https://www.google.com/s2/favicons?domain=rupavahini.lk&sz=128", "https://www.youtube.com/@rupavahiniLiveStream", "youtube"),
         FreeChannel("official_derana_live", "TV Derana LIVE – Official", "LK", "tv",
             "https://www.youtube.com/@TVDeranaLIVE", "Sinhala",
-            "https://www.youtube.com/@TVDeranaOfficial", "", "https://www.youtube.com/@TVDeranaLIVE", "youtube")
+            "https://www.youtube.com/@TVDeranaOfficial", "https://www.google.com/s2/favicons?domain=derana.lk&sz=128", "https://www.youtube.com/@TVDeranaLIVE", "youtube")
     ) else listOf(
         FreeChannel("official_hiru_fm", "Hiru FM – Listen Live", "LK", "radio",
             "https://www.hirufm.lk/", "Sinhala",
-            "https://www.hirufm.lk/", "", "https://www.hirufm.lk/", "web"),
+            "https://www.hirufm.lk/", "https://www.google.com/s2/favicons?domain=hirufm.lk&sz=128", "https://www.hirufm.lk/", "web"),
         FreeChannel("official_siyatha_fm", "Siyatha FM – Listen Live", "LK", "radio",
             "https://www.siyathafm.lk/", "Sinhala",
-            "https://www.siyathafm.lk/", "", "https://www.siyathafm.lk/", "web"),
+            "https://www.siyathafm.lk/", "https://www.google.com/s2/favicons?domain=siyathafm.lk&sz=128", "https://www.siyathafm.lk/", "web"),
         FreeChannel("official_rangiri_radio", "Rangiri Radio 104.4 / 105.7", "LK", "radio",
             "https://rangirisrilanka.lk/radio", "Sinhala",
-            "https://rangirisrilanka.lk/radio", "", "https://rangirisrilanka.lk/radio", "web")
+            "https://rangirisrilanka.lk/radio", "https://www.google.com/s2/favicons?domain=rangirisrilanka.lk&sz=128", "https://rangirisrilanka.lk/radio", "web")
     )
     return pages
 }
@@ -400,9 +401,13 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                             items(channels, key = { it.id }) { channel ->
                                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f).clickable { selectedChannel = channel }) {
+                                        Row(Modifier.weight(1f).clickable { selectedChannel = channel }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            if (channel.logoUrl.isNotBlank()) AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(48.dp))
+                                            else Box(Modifier.size(48.dp).background(DeerCyan.copy(alpha = 0.16f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Text(channel.name.take(2).uppercase(), color = DeerCyan, fontWeight = FontWeight.Bold) }
+                                            Column(Modifier.weight(1f)) {
                                             Text(channel.name, style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
                                             Text(listOf(channel.language, if (channel.playbackKind == "youtube" || channel.playbackKind == "web") "In-app official player" else "Verified free-to-air").filter { it.isNotBlank() }.joinToString(" · "), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                            }
                                         }
                                         if (isAdmin) IconButton(onClick = {
                                             scope.launch {
@@ -493,8 +498,8 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
             if (channel.type == "tv") activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
         }
-        Dialog(onDismissRequest = { selectedChannel = null }) {
-            Column(Modifier.fillMaxWidth().background(DeerSurface, RoundedCornerShape(22.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Dialog(onDismissRequest = { selectedChannel = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column((if (channel.type == "tv") Modifier.fillMaxSize() else Modifier.fillMaxWidth()).background(DeerSurface, RoundedCornerShape(22.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (channel.logoUrl.isNotBlank()) AsyncImage(model = channel.logoUrl, contentDescription = channel.name, modifier = Modifier.size(48.dp))
                     else Box(Modifier.size(48.dp).background(DeerCyan.copy(alpha = 0.16f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Text(channel.name.take(2).uppercase(), color = DeerCyan, fontWeight = FontWeight.Bold) }
