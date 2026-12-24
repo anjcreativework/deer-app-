@@ -338,3 +338,5 @@ print("DEER Bubble Shooter integration and game permissions prepared.")
 # Rebuild after fixing the Bubble Shooter canvas pre-initialization crash.
 
 # CI trigger: validate the virtual-HTTPS-origin WebView loader and single-file game asset.
+
+# Validate WebViewAssetLoader-based bundled game loading and JS readiness bridge.
