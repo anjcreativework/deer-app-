@@ -56,3 +56,61 @@ block = """    match /wallets/{userId} {
 """
 p.write_text(s[:start] + block + s[end:])
 print("Applied Firestore Spark daily claim rules.")
+
+
+# DEER HTML5 Games: explicit collection permissions (default deny remains intact).
+if "match /html5_games/{gameId}" not in s:
+    anchor = "    // --- GLOBAL CONFIGS ---"
+    if anchor not in s:
+        raise SystemExit("Could not locate safe Firestore rules insertion point")
+    games_rules = """    // --- HTML5 GAMES ---
+    match /html5_games/{gameId} {
+      allow get: if isSignedIn() && isValidId(gameId) &&
+                    (isAdmin() || existing().status == 'approved' ||
+                     existing().publisherId == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (isAdmin() || existing().status == 'approved' ||
+                      existing().publisherId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(gameId) &&
+                       incoming().publisherId == request.auth.uid &&
+                       incoming().title is string && incoming().title.size() >= 1 && incoming().title.size() <= 70 &&
+                       incoming().description is string && incoming().description.size() >= 1 && incoming().description.size() <= 400 &&
+                       incoming().category in ['Arcade', 'Puzzle', 'Racing', 'Strategy', 'Casual'] &&
+                       incoming().publisherName is string && incoming().publisherName.size() <= 160 &&
+                       incoming().sourceType in ['url', 'zip', 'both'] &&
+                       incoming().sourceUrl is string && incoming().sourceUrl.size() <= 2048 &&
+                       incoming().zipObject is string && incoming().zipObject.size() <= 512 &&
+                       incoming().playUrl == '' &&
+                       incoming().status == 'pending' &&
+                       incoming().playCount == 0 &&
+                       incoming().createdAt == request.time &&
+                       incoming().updatedAt == request.time &&
+                       incoming().keys().hasOnly(['title', 'description', 'category', 'publisherId', 'publisherName', 'sourceType', 'sourceUrl', 'zipObject', 'playUrl', 'status', 'playCount', 'createdAt', 'updatedAt']);
+      allow update: if isAdmin() && isValidId(gameId) &&
+                       incoming().publisherId == existing().publisherId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'playUrl', 'updatedAt', 'reviewedBy']) &&
+                       incoming().status in ['approved', 'rejected', 'suspended'];
+      allow update: if isSignedIn() && existing().status == 'approved' &&
+                       incoming().publisherId == existing().publisherId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['playCount', 'lastPlayedAt']) &&
+                       incoming().playCount == existing().playCount + 1 &&
+                       incoming().lastPlayedAt == request.time;
+      allow delete: if isAdmin() && isValidId(gameId);
+    }
+
+    match /game_invites/{inviteId} {
+      allow create: if isSignedIn() && isValidId(inviteId) &&
+                       incoming().gameId is string && incoming().gameId.size() >= 1 && incoming().gameId.size() <= 128 &&
+                       incoming().inviterId == request.auth.uid &&
+                       incoming().channel == 'share_sheet' &&
+                       incoming().createdAt == request.time &&
+                       incoming().keys().hasOnly(['gameId', 'inviterId', 'createdAt', 'channel']);
+      allow get, list: if isAdmin() || (isSignedIn() && existing().inviterId == request.auth.uid);
+      allow update, delete: if false;
+    }
+
+"""
+    s = s.replace(anchor, games_rules + anchor, 1)
+    p.write_text(s)
+    print("Applied DEER HTML5 Games Firestore rules.")
