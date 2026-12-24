@@ -73,8 +73,24 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private enum class MediaMode { HOROSCOPE, TV, RADIO }
+private enum class MediaMode { HOROSCOPE, JOBS, RADIO }
 private enum class HoroscopeLanguage { SI, EN, TA }
+
+private data class JobPortal(val title: String, val description: String, val url: String, val authority: String)
+private fun officialJobPortals(country: String): List<JobPortal> = when (country) {
+    "LK" -> listOf(
+        JobPortal("Department of Manpower & Employment – Career Go", "Sri Lanka public employment service and jobseeker / employer portal", "https://www.dme.lk/", "Government of Sri Lanka"),
+        JobPortal("Government Information Centre – Employment Opportunities", "Official information about employment services and BOI job banks", "https://gic.gov.lk/services/employment-information/employment-opportunities", "Government of Sri Lanka"),
+        JobPortal("Sri Lanka Government Gazette", "Official gazette notices; check recruitment notices and closing dates", "https://documents.gov.lk/", "Government of Sri Lanka"),
+        JobPortal("Sri Lanka Bureau of Foreign Employment", "Official foreign employment information and licensed recruitment guidance", "https://www.slbfe.lk/", "Government of Sri Lanka")
+    )
+    "US" -> listOf(JobPortal("USAJOBS", "Official US federal government vacancy search", "https://www.usajobs.gov/", "US Government"))
+    "GB" -> listOf(JobPortal("Find a job – GOV.UK", "Official UK job search service for England, Scotland and Wales", "https://www.gov.uk/find-a-job", "UK Government"))
+    "CA" -> listOf(JobPortal("Job Bank", "Government of Canada job search and vacancy listings", "https://www.jobbank.gc.ca/findajob", "Government of Canada"))
+    "AU" -> listOf(JobPortal("Workforce Australia", "Australian Government job search portal", "https://www.workforceaustralia.gov.au/individuals/jobs/search", "Australian Government"))
+    "IN" -> listOf(JobPortal("National Career Service", "Government of India employment and career portal", "https://www.ncs.gov.in/", "Government of India"))
+    else -> emptyList()
+}
 
 private data class FreeChannel(
     val id: String,
@@ -460,7 +476,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
             Text(SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(today), color = DeerCyan, style = MaterialTheme.typography.labelMedium)
         }
         ScrollableTabRow(selectedTabIndex = mode.ordinal, edgePadding = 12.dp) {
-            listOf("Daily Horoscope", "Live TV", "FM Radio").forEachIndexed { index, label ->
+            listOf("Daily Horoscope", "Job Directory", "FM Radio").forEachIndexed { index, label ->
                 Tab(selected = mode.ordinal == index, onClick = { mode = MediaMode.entries[index]; selectedChannel = null }, text = { Text(label) })
             }
         }
