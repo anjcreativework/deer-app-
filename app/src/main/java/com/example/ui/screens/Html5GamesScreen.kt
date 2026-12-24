@@ -8,6 +8,8 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -161,9 +163,16 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 Text("Submit a hosted HTTPS game URL or upload a ZIP package. Every submission stays private until admin approval.", color = DeerTextSecondary)
                                 OutlinedTextField(title, { title = it.take(70) }, label = { Text("Game title") }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(description, { description = it.take(400) }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     listOf("Arcade", "Puzzle", "Racing", "Strategy", "Casual").forEach { c ->
-                                        FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c) })
+                                        FilterChip(
+                                            selected = category == c,
+                                            onClick = { category = c },
+                                            label = { Text(c, maxLines = 1, softWrap = false) }
+                                        )
                                     }
                                 }
                                 OutlinedTextField(hostedUrl, { hostedUrl = it.trim() }, label = { Text("Hosted game HTTPS URL (optional)") }, modifier = Modifier.fillMaxWidth())
@@ -303,9 +312,9 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
                         WebView(ctx).apply {
-                            // The bundled Bubble Shooter is loaded from app assets. Keep file access
-                            // disabled for hosted games and permit only the trusted Android asset URL.
-                            val isLocalGame = game.playUrl.startsWith("file:///android_asset/")
+                            // Bundled games are loaded with an HTTPS base origin rather than file://.
+                            // This avoids Android WebView file-origin restrictions and enables DOM storage.
+                            val isLocalGame = game.sourceType == "builtin"
                             gameWebView = this
                             setBackgroundColor(android.graphics.Color.BLACK)
                             settings.javaScriptEnabled = true
@@ -315,7 +324,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                             settings.javaScriptCanOpenWindowsAutomatically = false
                             settings.setSupportMultipleWindows(false)
                             settings.mediaPlaybackRequiresUserGesture = false
-                            settings.allowFileAccess = isLocalGame
+                            settings.allowFileAccess = false
                             settings.allowContentAccess = false
                             settings.allowFileAccessFromFileURLs = false
                             settings.allowUniversalAccessFromFileURLs = false
@@ -350,14 +359,32 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                     val target = request.url
                                     if (isLocalGame) {
-                                        // Allow only the bundled app asset; block file/content intents elsewhere.
-                                        return !(target.scheme == "file" && target.path.orEmpty().startsWith("/android_asset/"))
+                                        // The bundled game uses an HTTPS app-assets base origin only.
+                                        return !(target.scheme == "https" && target.host == "appassets.androidplatform.net")
                                     }
                                     // Hosted games may redirect to a CDN or another HTTPS host.
                                     return target.scheme != "https"
                                 }
                             }
-                            loadUrl(game.playUrl)
+                            if (isLocalGame) {
+                                runCatching {
+                                    val html = ctx.assets.open("games/bubble-shooter/index.html")
+                                        .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                                    loadDataWithBaseURL(
+                                        "https://appassets.androidplatform.net/assets/games/bubble-shooter/",
+                                        html,
+                                        "text/html",
+                                        "UTF-8",
+                                        null
+                                    )
+                                }.onFailure { error ->
+                                    gameLoading = false
+                                    gameLoadError = "Unable to open bundled game: ${error.localizedMessage ?: error.javaClass.simpleName}"
+                                    android.util.Log.e("DEER_GAME_WEB", "Bubble Shooter asset load failed", error)
+                                }
+                            } else {
+                                loadUrl(game.playUrl)
+                            }
                         }
                     }
                 )
