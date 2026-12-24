@@ -1,0 +1,283 @@
+package com.example.ui.screens
+
+import android.content.Intent
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.ui.components.GlassCard
+import com.example.ui.theme.DeerCyan
+import com.example.ui.theme.DeerTextPrimary
+import com.example.ui.theme.DeerTextSecondary
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.firestore
+import com.google.firebase.storage.FirebaseStorage
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import java.util.Locale
+
+private data class Html5Game(
+    val id: String,
+    val title: String,
+    val description: String,
+    val category: String,
+    val publisherId: String,
+    val publisherName: String,
+    val sourceType: String,
+    val sourceUrl: String,
+    val zipObject: String,
+    val playUrl: String,
+    val status: String
+)
+
+@Composable
+fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val db = remember { Firebase.firestore }
+    val uid = Firebase.auth.currentUser?.uid.orEmpty()
+    val scope = rememberCoroutineScope()
+    var games by remember { mutableStateOf<List<Html5Game>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var selected by remember { mutableStateOf<Html5Game?>(null) }
+    var section by remember { mutableStateOf("Games") }
+    var title by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Arcade") }
+    var hostedUrl by remember { mutableStateOf("") }
+    var zipUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var zipName by remember { mutableStateOf("") }
+    var publishingUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var busy by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        zipUri = uri
+        zipName = uri?.lastPathSegment?.substringAfterLast('/') ?: "Selected ZIP"
+    }
+
+    LaunchedEffect(uid, isAdmin) {
+        val query = if (isAdmin) db.collection("html5_games") else db.collection("html5_games").whereEqualTo("status", "approved")
+        query.addSnapshotListener { snap, err ->
+            if (err != null) { message = err.localizedMessage ?: "Unable to load games."; loading = false }
+            else {
+                games = snap?.documents.orEmpty().mapNotNull { d ->
+                    val owner = d.getString("publisherId").orEmpty()
+                    if (!isAdmin && d.getString("status") != "approved") return@mapNotNull null
+                    if (!isAdmin && d.getString("playUrl").isNullOrBlank()) return@mapNotNull null
+                    Html5Game(d.id, d.getString("title").orEmpty(), d.getString("description").orEmpty(),
+                        d.getString("category").orEmpty(), owner, d.getString("publisherName").orEmpty(),
+                        d.getString("sourceType").orEmpty(), d.getString("sourceUrl").orEmpty(),
+                        d.getString("zipObject").orEmpty(), d.getString("playUrl").orEmpty(),
+                        d.getString("status").orEmpty())
+                }
+                loading = false
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Games", "Publisher").plus(if (isAdmin) listOf("Admin") else emptyList()).forEach { tab ->
+                FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(tab) })
+            }
+        }
+        when (section) {
+            "Games" -> {
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (games.filter { it.status == "approved" && it.playUrl.isNotBlank() }.isEmpty()) {
+                    Text("No approved games are available yet.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
+                    items(games.filter { it.status == "approved" && it.playUrl.isNotBlank() }, key = { it.id }) { game ->
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(game.title, style = MaterialTheme.typography.titleMedium, color = DeerCyan)
+                                Text(game.description, color = DeerTextPrimary)
+                                Text("${game.category} · Publisher: ${game.publisherName}", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { selected = game }, modifier = Modifier.weight(1f)) { Text("Play") }
+                                    OutlinedButton(onClick = {
+                                        val share = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, "Play ${game.title} on DEER Games: ${game.playUrl}")
+                                        }
+                                        context.startActivity(Intent.createChooser(share, "Invite friends to DEER Games"))
+                                        scope.launch {
+                                            runCatching {
+                                                db.collection("game_invites").add(mapOf(
+                                                    "gameId" to game.id, "inviterId" to uid,
+                                                    "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                                                    "channel" to "share_sheet"
+                                                )).await()
+                                            }
+                                        }
+                                    }) { Text("Invite") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            "Publisher" -> {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
+                    item {
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Submit a HTML5 game", style = MaterialTheme.typography.titleMedium)
+                                Text("Submit a hosted HTTPS game URL or upload a ZIP package. Every submission stays private until admin approval.", color = DeerTextSecondary)
+                                OutlinedTextField(title, { title = it.take(70) }, label = { Text("Game title") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(description, { description = it.take(400) }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("Arcade", "Puzzle", "Racing", "Strategy", "Casual").forEach { c ->
+                                        FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c) })
+                                    }
+                                }
+                                OutlinedTextField(hostedUrl, { hostedUrl = it.trim() }, label = { Text("Hosted game HTTPS URL (optional)") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedButton(onClick = { picker.launch("application/zip") }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (zipUri == null) "Choose HTML5 ZIP package" else "ZIP selected: $zipName")
+                                }
+                                Text("ZIP limit: 50 MB. ZIP files are stored as private submissions; an administrator must inspect, extract and publish them to the approved game host before they can be played.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
+                                Button(enabled = !busy && title.isNotBlank() && description.isNotBlank() &&
+                                    (hostedUrl.isNotBlank() || zipUri != null) &&
+                                    (hostedUrl.isBlank() || isSafeGameUrl(hostedUrl)),
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                val user = Firebase.auth.currentUser ?: error("Please sign in again.")
+                                                var objectKey = ""
+                                                if (zipUri != null) {
+                                                    val ref = FirebaseStorage.getInstance().reference.child("html5_game_submissions/${user.uid}/${System.currentTimeMillis()}_${zipName.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
+                                                    val metadata = com.google.firebase.storage.StorageMetadata.Builder()
+                                                        .setContentType("application/zip").build()
+                                                    ref.putFile(zipUri!!, metadata).await()
+                                                    objectKey = ref.path
+                                                }
+                                                val ref = db.collection("html5_games").document()
+                                                ref.set(mapOf(
+                                                    "title" to title.trim(), "description" to description.trim(),
+                                                    "category" to category, "publisherId" to user.uid,
+                                                    "publisherName" to (user.displayName ?: user.email ?: "Publisher"),
+                                                    "sourceType" to if (zipUri != null && hostedUrl.isNotBlank()) "both" else if (zipUri != null) "zip" else "url",
+                                                    "sourceUrl" to hostedUrl.trim(), "zipObject" to objectKey,
+                                                    "playUrl" to "", "status" to "pending",
+                                                    "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                                                    "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                                )).await()
+                                                title = ""; description = ""; hostedUrl = ""; zipUri = null; zipName = ""
+                                                message = "Game submitted. It will appear after admin approval and publishing."
+                                            } catch (e: Exception) { message = e.localizedMessage ?: "Submission failed." }
+                                            finally { busy = false }
+                                        }
+                                    }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Submitting…" else "Submit for Admin Approval") }
+                            }
+                        }
+                    }
+                    item { Text("Your submissions", style = MaterialTheme.typography.titleMedium) }
+                    items(games.filter { it.publisherId == uid }, key = { "mine_${it.id}" }) { game ->
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(game.title, color = DeerTextPrimary)
+                                Text("Status: ${game.status}", color = DeerTextSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+            "Admin" -> {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
+                    items(games.filter { it.status != "approved" || it.playUrl.isBlank() }, key = { "admin_${it.id}" }) { game ->
+                        var publishUrl by remember(game.id) { mutableStateOf(game.playUrl) }
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(game.title, style = MaterialTheme.typography.titleMedium)
+                                Text("Publisher: ${game.publisherName} · Source: ${game.sourceType} · Status: ${game.status}", color = DeerTextSecondary)
+                                Text(game.description, color = DeerTextPrimary)
+                                if (game.zipObject.isNotBlank()) Text("Private ZIP: ${game.zipObject}", style = MaterialTheme.typography.bodySmall)
+                                OutlinedTextField(publishUrl, { publishUrl = it.trim() }, label = { Text("Approved hosted play URL") }, modifier = Modifier.fillMaxWidth())
+                                Text("For ZIP submissions, inspect and extract the archive safely, then enter the deployed HTTPS URL. Never run untrusted ZIP contents directly inside the app.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(enabled = !busy, onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            runCatching { db.collection("html5_games").document(game.id).update(
+                                                mapOf("status" to "rejected", "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                                                    "reviewedBy" to uid)).await()
+                                            }.onFailure { message = it.localizedMessage ?: "Reject failed." }
+                                            busy = false
+                                        }
+                                    }, modifier = Modifier.weight(1f)) { Text("Reject") }
+                                    Button(enabled = !busy && isSafeGameUrl(publishUrl), onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            runCatching { db.collection("html5_games").document(game.id).update(
+                                                mapOf("status" to "approved", "playUrl" to publishUrl,
+                                                    "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                                                    "reviewedBy" to uid)).await()
+                                            }.onFailure { message = it.localizedMessage ?: "Approval failed." }
+                                            busy = false
+                                        }
+                                    }, modifier = Modifier.weight(1f)) { Text("Approve & Publish") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        message?.let { Text(it, color = DeerTextSecondary, modifier = Modifier.padding(6.dp)) }
+    }
+
+    selected?.let { game ->
+        Dialog(onDismissRequest = { selected = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxSize().padding(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(game.title, color = DeerTextPrimary, style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { selected = null }) { Text("Close") }
+                }
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            webChromeClient = WebChromeClient()
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                    val target = request.url
+                                    val base = android.net.Uri.parse(game.playUrl)
+                                    return target.scheme != "https" || target.host != base.host
+                                }
+                            }
+                            loadUrl(game.playUrl)
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+private fun isSafeGameUrl(raw: String): Boolean {
+    val uri = runCatching { android.net.Uri.parse(raw.trim()) }.getOrNull() ?: return false
+    val host = uri.host?.lowercase(Locale.ROOT) ?: return false
+    return uri.scheme == "https" && host.isNotBlank() &&
+        !host.endsWith(".local") && !host.endsWith(".localhost") &&
+        !host.contains("youtube.com") && !host.contains("youtu.be")
+}
