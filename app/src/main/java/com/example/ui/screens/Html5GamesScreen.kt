@@ -67,6 +67,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     var zipName by remember { mutableStateOf("") }
     var publishingUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var busy by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<Html5Game?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         zipUri = uri
         zipName = uri?.lastPathSegment?.substringAfterLast('/') ?: "Selected ZIP"
@@ -250,6 +251,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 OutlinedTextField(publishUrl, { publishUrl = it.trim() }, label = { Text("Approved hosted play URL") }, modifier = Modifier.fillMaxWidth())
                                 Text("For ZIP submissions, inspect and extract the archive safely, then enter the deployed HTTPS URL. Never run untrusted ZIP contents directly inside the app.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(enabled = !busy, onClick = { pendingDelete = game }, modifier = Modifier.weight(1f)) { Text("Delete") }
                                     if (game.status == "approved") {
                                         OutlinedButton(enabled = !busy, onClick = {
                                             busy = true
@@ -293,6 +295,29 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
             }
         }
         message?.let { Text(it, color = DeerTextSecondary, modifier = Modifier.padding(6.dp)) }
+    }
+
+    pendingDelete?.let { game ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) pendingDelete = null },
+            title = { Text("Delete " + game.title + "?") },
+            text = { Text("This permanently removes the game listing from DEER Games. The private ZIP object in Cloudflare R2 is not deleted.") },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    busy = true
+                    scope.launch {
+                        runCatching {
+                            db.collection("html5_games").document(game.id).delete().await()
+                            if (selected?.id == game.id) selected = null
+                            message = "Game deleted."
+                            pendingDelete = null
+                        }.onFailure { message = it.localizedMessage ?: "Delete failed. Check Firestore permissions." }
+                        busy = false
+                    }
+                }) { Text(if (busy) "Deleting…" else "Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { pendingDelete = null }) { Text("Cancel") } }
+        )
     }
 
     selected?.let { game ->
