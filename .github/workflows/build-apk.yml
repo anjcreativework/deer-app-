@@ -87,3 +87,18 @@ jobs:
             firestore.rules
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload patched Android source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: deer-patched-source
+          path: |
+            app/src/
+            app/build.gradle.kts
+            settings.gradle.kts
+            build.gradle.kts
+            firestore.rules
+            storage.rules
+            .github/scripts/
+          if-no-files-found: warn
+          retention-days: 7
