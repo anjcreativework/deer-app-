@@ -6,7 +6,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.webkit.WebViewAssetLoader
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -344,11 +343,6 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                     return true
                                 }
                             }
-                            val gameAssetLoader = if (isLocalGame) {
-                                WebViewAssetLoader.Builder()
-                                    .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(ctx))
-                                    .build()
-                            } else null
                             if (isLocalGame) {
                                 addJavascriptInterface(object {
                                     @JavascriptInterface
@@ -369,10 +363,6 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 }, "DEER_NATIVE")
                             }
                             webViewClient = object : WebViewClient() {
-                                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
-                                    return gameAssetLoader?.shouldInterceptRequest(request.url)
-                                        ?: super.shouldInterceptRequest(view, request)
-                                }
                                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                                     gameLoading = true
                                     gameLoadError = null
@@ -414,7 +404,18 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 }
                             }
                             if (isLocalGame) {
-                                loadUrl("https://appassets.androidplatform.net/assets/games/bubble-shooter/index.html")
+                                // Read the bundled asset directly and provide a secure HTTPS
+                                // base origin. This avoids WebViewAssetLoader interception
+                                // differences across Android System WebView versions.
+                                val html = ctx.assets.open("games/bubble-shooter/index.html")
+                                    .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                                loadDataWithBaseURL(
+                                    "https://appassets.androidplatform.net/assets/games/bubble-shooter/",
+                                    html,
+                                    "text/html",
+                                    "UTF-8",
+                                    null
+                                )
                             } else {
                                 loadUrl(game.playUrl)
                             }
