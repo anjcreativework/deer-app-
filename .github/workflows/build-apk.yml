@@ -45,6 +45,17 @@ jobs:
           python3 .github/scripts/apply_admob_sdk.py
           grep -q 'com.anjcreativework.deer' app/build.gradle.kts
 
+      - name: Package extracted Android source
+        run: |
+          zip -qr /tmp/deer-source-inspection.zip . -x ".git/*" "*/build/*" "*/.gradle/*"
+      
+      - name: Upload extracted Android source
+        uses: actions/upload-artifact@v4
+        with:
+          name: deer-source-inspection
+          path: /tmp/deer-source-inspection.zip
+          retention-days: 3
+
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
