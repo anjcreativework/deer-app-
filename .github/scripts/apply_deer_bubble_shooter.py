@@ -324,3 +324,5 @@ storage = storage.replace(
 )
 storage_path.write_text(storage)
 print("DEER Bubble Shooter integration and game permissions prepared.")
+
+# CI verification: build against the latest HTML5 WebView and Publisher UI fixes.
