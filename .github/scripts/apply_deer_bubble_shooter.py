@@ -142,49 +142,52 @@ replace_once(screen, "    var busy by remember { mutableStateOf(false) }\n", """
     LaunchedEffect(Unit) { loadLevelInterstitial() }
 """, "built-in game and level interstitial controller")
 
-replace_once(screen, """        if (isAdmin) {
-            registrations += db.collection("html5_games").addSnapshotListener { snap, err ->
-                if (err != null) message = err.localizedMessage ?: "Unable to load admin submissions."
-                else { games = snap?.documents.orEmpty().map(::parse); loading = false }
-            }
-        } else {
-            registrations += db.collection("html5_games").whereEqualTo("status", "approved").addSnapshotListener { snap, err ->
-                if (err != null) message = err.localizedMessage ?: "Unable to load approved games."
-                else { approved.clear(); snap?.documents.orEmpty().map(::parse).forEach { approved[it.id] = it }; publish() }
-            }
-            registrations += db.collection("html5_games").whereEqualTo("publisherId", uid).addSnapshotListener { snap, err ->
-                if (err != null) message = err.localizedMessage ?: "Unable to load your submissions."
-                else { own.clear(); snap?.documents.orEmpty().map(::parse).forEach { own[it.id] = it }; publish() }
-            }
-        }
-""", """        if (uid.isBlank()) {
-            message = "Please sign in to use DEER Games."
-            loading = false
-        } else if (isAdmin) {
-            registrations += db.collection("html5_games").addSnapshotListener { snap, err ->
-                if (err != null) {
-                    message = "Games permission error: ${err.localizedMessage ?: "admin access denied"}"
-                    loading = false
-                } else { games = snap?.documents.orEmpty().map(::parse); loading = false; message = null }
-            }
-        } else {
-            registrations += db.collection("html5_games").whereEqualTo("status", "approved").addSnapshotListener { snap, err ->
-                if (err != null) {
-                    message = "Approved games access error: ${err.localizedMessage ?: "permission denied"}"
-                    loading = false
-                } else {
-                    approved.clear(); snap?.documents.orEmpty().map(::parse).forEach { approved[it.id] = it }
-                    publish(); message = null
+if "adminGames by remember" in Path(screen).read_text():
+    print("Already applied: independent admin game review queue")
+else:
+    replace_once(screen, """        if (isAdmin) {
+                registrations += db.collection("html5_games").addSnapshotListener { snap, err ->
+                    if (err != null) message = err.localizedMessage ?: "Unable to load admin submissions."
+                    else { games = snap?.documents.orEmpty().map(::parse); loading = false }
+                }
+            } else {
+                registrations += db.collection("html5_games").whereEqualTo("status", "approved").addSnapshotListener { snap, err ->
+                    if (err != null) message = err.localizedMessage ?: "Unable to load approved games."
+                    else { approved.clear(); snap?.documents.orEmpty().map(::parse).forEach { approved[it.id] = it }; publish() }
+                }
+                registrations += db.collection("html5_games").whereEqualTo("publisherId", uid).addSnapshotListener { snap, err ->
+                    if (err != null) message = err.localizedMessage ?: "Unable to load your submissions."
+                    else { own.clear(); snap?.documents.orEmpty().map(::parse).forEach { own[it.id] = it }; publish() }
                 }
             }
-            registrations += db.collection("html5_games").whereEqualTo("publisherId", uid).addSnapshotListener { snap, err ->
-                if (err != null) {
-                    message = "Publisher submissions access error: ${err.localizedMessage ?: "permission denied"}"
-                    loading = false
-                } else { own.clear(); snap?.documents.orEmpty().map(::parse).forEach { own[it.id] = it }; publish() }
+    """, """        if (uid.isBlank()) {
+                message = "Please sign in to use DEER Games."
+                loading = false
+            } else if (isAdmin) {
+                registrations += db.collection("html5_games").addSnapshotListener { snap, err ->
+                    if (err != null) {
+                        message = "Games permission error: ${err.localizedMessage ?: "admin access denied"}"
+                        loading = false
+                    } else { games = snap?.documents.orEmpty().map(::parse); loading = false; message = null }
+                }
+            } else {
+                registrations += db.collection("html5_games").whereEqualTo("status", "approved").addSnapshotListener { snap, err ->
+                    if (err != null) {
+                        message = "Approved games access error: ${err.localizedMessage ?: "permission denied"}"
+                        loading = false
+                    } else {
+                        approved.clear(); snap?.documents.orEmpty().map(::parse).forEach { approved[it.id] = it }
+                        publish(); message = null
+                    }
+                }
+                registrations += db.collection("html5_games").whereEqualTo("publisherId", uid).addSnapshotListener { snap, err ->
+                    if (err != null) {
+                        message = "Publisher submissions access error: ${err.localizedMessage ?: "permission denied"}"
+                        loading = false
+                    } else { own.clear(); snap?.documents.orEmpty().map(::parse).forEach { own[it.id] = it }; publish() }
+                }
             }
-        }
-""", "signed-in query guards and actionable permission errors")
+    """, "signed-in query guards and actionable permission errors")
 
 if "isRetiredBuiltInGame" in Path(screen).read_text():
     print("Skipped retired built-in games: public catalogue intentionally excludes test games.")
