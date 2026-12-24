@@ -210,7 +210,11 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         busy = true
                                         scope.launch {
                                             try {
-                                                val user = Firebase.auth.currentUser ?: error("Please sign in again.")
+                                                message = "Checking your DEER account…"
+                                                val user = Firebase.auth.currentUser
+                                                    ?: error("You are not signed in. Please log in again and retry.")
+                                                user.getIdToken(true).await()
+                                                message = "Preparing your game submission…"
                                                 // Optional logo upload must not block the game submission.
                                                 val gameIconUrl = iconUri?.let { imageUri ->
                                                     withTimeoutOrNull(15_000L) {
@@ -229,24 +233,42 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                     objectKey = CloudflareMediaUploader.uploadGameZip(zipUri!!, zipName)
                                                 }
                                                 val ref = db.collection("html5_games").document()
-                                                ref.set(mapOf(
-                                                    "title" to title.trim(), "description" to description.trim(),
-                                                    "category" to category, "publisherId" to user.uid,
-                                                    "publisherName" to (user.displayName ?: user.email ?: "Publisher"),
+                                                val submission = hashMapOf<String, Any>(
+                                                    "title" to title.trim(),
+                                                    "description" to description.trim(),
+                                                    "category" to category,
+                                                    "publisherId" to user.uid,
+                                                    "publisherName" to (user.displayName ?: user.email ?: "Publisher").take(160),
                                                     "sourceType" to if (zipUri != null && hostedUrl.isNotBlank()) "both" else if (zipUri != null) "zip" else "url",
-                                                    "sourceUrl" to hostedUrl.trim(), "zipObject" to objectKey,
-                                                    "playUrl" to "", "status" to "pending", "playCount" to 0L,
+                                                    "sourceUrl" to hostedUrl.trim(),
+                                                    "zipObject" to objectKey,
+                                                    "playUrl" to "",
+                                                    "status" to "pending",
+                                                    "playCount" to 0L,
                                                     "iconUrl" to gameIconUrl,
                                                     "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
                                                     "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
-                                                )).await()
+                                                )
+                                                message = "Saving your game to DEER…"
+                                                withTimeoutOrNull(30_000L) { ref.set(submission).await() }
+                                                    ?: error("Firebase did not confirm the save within 30 seconds. Check your internet connection and retry.")
                                                 title = ""; description = ""; hostedUrl = ""; zipUri = null; zipName = ""; iconUri = null; iconName = ""
                                                 message = if (gameIconUrl.isBlank() && iconUri != null) {
                                                     "Game submitted successfully without its logo. Admin approval is required before it appears in Games."
                                                 } else {
                                                     "Game submitted successfully. It will appear after admin approval and publishing."
                                                 }
-                                            } catch (e: Exception) { message = e.localizedMessage ?: "Submission failed." }
+                                            } catch (e: Exception) {
+                                                val detail = e.localizedMessage ?: e.message ?: "Unknown error"
+                                                message = when {
+                                                    detail.contains("PERMISSION_DENIED", ignoreCase = true) || detail.contains("permission", ignoreCase = true) ->
+                                                        "Firebase blocked this submission. The html5_games Firestore create rule must allow signed-in publishers to create their own pending game. Details: $detail"
+                                                    detail.contains("network", ignoreCase = true) || detail.contains("unavailable", ignoreCase = true) ->
+                                                        "Network/Firebase connection failed. Check internet and retry. Details: $detail"
+                                                    else -> "Game submission failed: ${e.javaClass.simpleName}: $detail"
+                                                }
+                                                android.util.Log.e("DEER_GAME_SUBMIT", "Game submission failed", e)
+                                            }
                                             finally { busy = false }
                                         }
                                     }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Submitting…" else "Submit for Admin Approval") }
