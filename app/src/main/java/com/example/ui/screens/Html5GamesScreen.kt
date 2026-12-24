@@ -32,6 +32,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.tasks.await
 import java.util.Locale
 
@@ -210,7 +211,19 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         scope.launch {
                                             try {
                                                 val user = Firebase.auth.currentUser ?: error("Please sign in again.")
-                                                val gameIconUrl = iconUri?.let { CloudflareMediaUploader.upload(it, "community-post") }.orEmpty()
+                                                // Optional logo upload must not block the game submission.
+                                                val gameIconUrl = iconUri?.let { imageUri ->
+                                                    withTimeoutOrNull(15_000L) {
+                                                        runCatching {
+                                                            CloudflareMediaUploader.upload(imageUri, "community-post")
+                                                        }.onFailure {
+                                                            message = "Logo upload skipped: ${it.localizedMessage ?: "image service unavailable"}. Submitting without a logo."
+                                                        }.getOrNull()
+                                                    } ?: run {
+                                                        message = "Logo upload timed out. Submitting without a logo."
+                                                        null
+                                                    }
+                                                }.orEmpty()
                                                 var objectKey = ""
                                                 if (zipUri != null) {
                                                     objectKey = CloudflareMediaUploader.uploadGameZip(zipUri!!, zipName)
@@ -228,7 +241,11 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                     "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
                                                 )).await()
                                                 title = ""; description = ""; hostedUrl = ""; zipUri = null; zipName = ""; iconUri = null; iconName = ""
-                                                message = "Game submitted. It will appear after admin approval and publishing."
+                                                message = if (gameIconUrl.isBlank() && iconUri != null) {
+                                                    "Game submitted successfully without its logo. Admin approval is required before it appears in Games."
+                                                } else {
+                                                    "Game submitted successfully. It will appear after admin approval and publishing."
+                                                }
                                             } catch (e: Exception) { message = e.localizedMessage ?: "Submission failed." }
                                             finally { busy = false }
                                         }
