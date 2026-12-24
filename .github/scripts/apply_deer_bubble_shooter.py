@@ -7,6 +7,9 @@ def replace_once(path, old, new, label):
         print("Already applied:", label)
         return
     if old not in s:
+        if label == "secure local asset WebView and native AdMob bridge" and "WebViewAssetLoader" in s:
+            print("Already applied: WebViewAssetLoader-based secure app-assets loading")
+            return
         if label == "secure local asset WebView and native AdMob bridge" and "loadDataWithBaseURL(" in s and "appassets.androidplatform.net" in s:
             print("Already applied: secure HTTPS app-assets WebView loading")
             return
