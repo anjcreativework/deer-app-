@@ -45,7 +45,8 @@ private data class Html5Game(
     val sourceUrl: String,
     val zipObject: String,
     val playUrl: String,
-    val status: String
+    val status: String,
+    val iconUrl: String = ""
 )
 
 @Composable
@@ -65,12 +66,19 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     var hostedUrl by remember { mutableStateOf("") }
     var zipUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var zipName by remember { mutableStateOf("") }
+    var iconUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var iconName by remember { mutableStateOf("") }
     var publishingUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var busy by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Html5Game?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         zipUri = uri
         zipName = uri?.lastPathSegment?.substringAfterLast('/') ?: "Selected ZIP"
+    }
+
+    val iconPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        iconUri = uri
+        iconName = uri?.lastPathSegment?.substringAfterLast('/') ?: "Selected game icon"
     }
 
     DisposableEffect(uid, isAdmin) {
@@ -82,7 +90,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
             d.getString("category").orEmpty(), d.getString("publisherId").orEmpty(),
             d.getString("publisherName").orEmpty(), d.getString("sourceType").orEmpty(),
             d.getString("sourceUrl").orEmpty(), d.getString("zipObject").orEmpty(),
-            d.getString("playUrl").orEmpty(), d.getString("status").orEmpty())
+            d.getString("playUrl").orEmpty(), d.getString("status").orEmpty(),
+            d.getString("iconUrl").orEmpty())
         fun publish() { games = (approved.values + own.values).distinctBy { it.id }; loading = false }
         if (isAdmin) {
             registrations += db.collection("html5_games").addSnapshotListener { snap, err ->
@@ -165,6 +174,10 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 Text("Submit a hosted HTTPS game URL or upload a ZIP package. Every submission stays private until admin approval.", color = DeerTextSecondary)
                                 OutlinedTextField(title, { title = it.take(70) }, label = { Text("Game title") }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(description, { description = it.take(400) }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                                OutlinedButton(onClick = { iconPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (iconUri == null) "Choose Game Logo / Icon (optional)" else "Game icon selected: $iconName")
+                                }
+                                Text("JPG, PNG or WebP. Maximum 8 MB.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
                                 Row(
                                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -191,6 +204,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         scope.launch {
                                             try {
                                                 val user = Firebase.auth.currentUser ?: error("Please sign in again.")
+                                                val gameIconUrl = iconUri?.let { CloudflareMediaUploader.upload(it, "community-post") }.orEmpty()
                                                 var objectKey = ""
                                                 if (zipUri != null) {
                                                     objectKey = CloudflareMediaUploader.uploadGameZip(zipUri!!, zipName)
@@ -203,10 +217,11 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                     "sourceType" to if (zipUri != null && hostedUrl.isNotBlank()) "both" else if (zipUri != null) "zip" else "url",
                                                     "sourceUrl" to hostedUrl.trim(), "zipObject" to objectKey,
                                                     "playUrl" to "", "status" to "pending", "playCount" to 0L,
+                                                    "iconUrl" to gameIconUrl,
                                                     "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
                                                     "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
                                                 )).await()
-                                                title = ""; description = ""; hostedUrl = ""; zipUri = null; zipName = ""
+                                                title = ""; description = ""; hostedUrl = ""; zipUri = null; zipName = ""; iconUri = null; iconName = ""
                                                 message = "Game submitted. It will appear after admin approval and publishing."
                                             } catch (e: Exception) { message = e.localizedMessage ?: "Submission failed." }
                                             finally { busy = false }
