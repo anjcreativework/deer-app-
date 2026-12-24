@@ -249,9 +249,19 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                     }
                                                 }.orEmpty()
                                                 var objectKey = ""
+                                                var zipUploadWarning: String? = null
                                                 if (zipUri != null) {
-                                                    objectKey = CloudflareMediaUploader.uploadGameZip(zipUri!!, zipName)
+                                                    try {
+                                                        objectKey = CloudflareMediaUploader.uploadGameZip(zipUri!!, zipName)
+                                                    } catch (zipError: Exception) {
+                                                        // If a hosted HTTPS URL was also supplied, do not discard the whole
+                                                        // submission because the optional private ZIP service is unavailable.
+                                                        if (hostedUrl.isBlank()) throw zipError
+                                                        zipUploadWarning = zipError.localizedMessage ?: "Private ZIP upload failed"
+                                                        android.util.Log.w("DEER_GAME_SUBMIT", "ZIP upload failed; submitting hosted URL only", zipError)
+                                                    }
                                                 }
+                                                val hasPrivateZip = objectKey.isNotBlank()
                                                 // Use the DEER account username, not the Google account display name.
                                                 val accountProfile = db.collection("user_profiles").document(user.uid).get().await()
                                                 val deerUsername = accountProfile.getString("displayName")?.trim().orEmpty()
@@ -265,7 +275,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                     "category" to category,
                                                     "publisherId" to user.uid,
                                                     "publisherName" to deerUsername.take(160),
-                                                    "sourceType" to if (zipUri != null && hostedUrl.isNotBlank()) "both" else if (zipUri != null) "zip" else "url",
+                                                    "sourceType" to if (hasPrivateZip && hostedUrl.isNotBlank()) "both" else if (hasPrivateZip) "zip" else "url",
                                                     "sourceUrl" to hostedUrl.trim(),
                                                     "zipObject" to objectKey,
                                                     "playUrl" to "",
@@ -286,10 +296,10 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                 }
                                                 val logoWasSkipped = iconUri != null && gameIconUrl.isBlank()
                                                 title = ""; description = ""; hostedUrl = ""; zipUri = null; zipName = ""; iconUri = null; iconName = ""
-                                                message = if (logoWasSkipped) {
-                                                    "Game submitted successfully without its logo. Admin approval is required before it appears in Games."
-                                                } else {
-                                                    "Game submitted successfully. It will appear after admin approval and publishing."
+                                                message = when {
+                                                    zipUploadWarning != null -> "Game submitted successfully using the hosted URL. ZIP upload failed: $zipUploadWarning. Admin approval is required."
+                                                    logoWasSkipped -> "Game submitted successfully without its logo. Admin approval is required before it appears in Games."
+                                                    else -> "Game submitted successfully. It will appear after admin approval and publishing."
                                                 }
                                             } catch (e: Exception) {
                                                 val detail = e.localizedMessage ?: e.message ?: "Unknown error"
