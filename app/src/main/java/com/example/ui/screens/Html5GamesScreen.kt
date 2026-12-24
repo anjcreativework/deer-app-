@@ -119,7 +119,17 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 Text(game.description, color = DeerTextPrimary)
                                 Text("${game.category} · Publisher: ${game.publisherName}", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { selected = game }, modifier = Modifier.weight(1f)) { Text("Play") }
+                                    Button(onClick = {
+                                        selected = game
+                                        scope.launch {
+                                            runCatching {
+                                                db.collection("html5_games").document(game.id).update(
+                                                    "playCount", com.google.firebase.firestore.FieldValue.increment(1),
+                                                    "lastPlayedAt", com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                                ).await()
+                                            }
+                                        }
+                                    }, modifier = Modifier.weight(1f)) { Text("Play") }
                                     OutlinedButton(onClick = {
                                         val share = Intent(Intent.ACTION_SEND).apply {
                                             type = "text/plain"
@@ -217,7 +227,19 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 Text(game.title, style = MaterialTheme.typography.titleMedium)
                                 Text("Publisher: ${game.publisherName} · Source: ${game.sourceType} · Status: ${game.status}", color = DeerTextSecondary)
                                 Text(game.description, color = DeerTextPrimary)
-                                if (game.zipObject.isNotBlank()) Text("Private ZIP: ${game.zipObject}", style = MaterialTheme.typography.bodySmall)
+                                if (game.zipObject.isNotBlank()) {
+                                    Text("Private ZIP submission attached", style = MaterialTheme.typography.bodySmall)
+                                    OutlinedButton(onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            runCatching {
+                                                val url = FirebaseStorage.getInstance().reference.child(game.zipObject).downloadUrl.await()
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, url))
+                                            }.onFailure { message = it.localizedMessage ?: "Unable to open private ZIP." }
+                                            busy = false
+                                        }
+                                    }, modifier = Modifier.fillMaxWidth()) { Text("Review / Download ZIP") }
+                                }
                                 OutlinedTextField(publishUrl, { publishUrl = it.trim() }, label = { Text("Approved hosted play URL") }, modifier = Modifier.fillMaxWidth())
                                 Text("For ZIP submissions, inspect and extract the archive safely, then enter the deployed HTTPS URL. Never run untrusted ZIP contents directly inside the app.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
