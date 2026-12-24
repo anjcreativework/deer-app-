@@ -1,0 +1,286 @@
+from pathlib import Path
+
+def replace_once(path, old, new, label):
+    p = Path(path)
+    s = p.read_text()
+    if new in s:
+        print("Already applied:", label)
+        return
+    if old not in s:
+        raise SystemExit("Missing patch anchor: " + label)
+    p.write_text(s.replace(old, new, 1))
+    print("Applied:", label)
+
+screen = "app/src/main/java/com/example/ui/screens/Html5GamesScreen.kt"
+replace_once(screen, "import android.content.Intent\n", "import android.app.Activity\nimport android.content.Intent\n", "Activity import")
+replace_once(screen, "import android.webkit.WebChromeClient\n", "import android.webkit.JavascriptInterface\nimport android.webkit.WebChromeClient\n", "JavascriptInterface import")
+replace_once(screen, "import com.google.firebase.firestore.ListenerRegistration\n", """import com.google.firebase.firestore.ListenerRegistration
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdError
+import com.google.android.gms.ads.FullScreenContentCallback
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.example.BuildConfig
+""", "AdMob imports")
+
+replace_once(screen, "    var busy by remember { mutableStateOf(false) }\n", """    var busy by remember { mutableStateOf(false) }
+    var levelInterstitial by remember { mutableStateOf<InterstitialAd?>(null) }
+    var loadingLevelInterstitial by remember { mutableStateOf(false) }
+    var lastLevelInterstitialAt by remember { mutableLongStateOf(0L) }
+    val activity = context as? Activity
+    val bubbleShooter = remember {
+        Html5Game(
+            id = "builtin_bubble_shooter",
+            title = "Bubble Shooter",
+            description = "Aim, match 3 or more bubbles, clear the board and unlock new levels.",
+            category = "Puzzle",
+            publisherId = "DEER",
+            publisherName = "DEER Games",
+            sourceType = "builtin",
+            sourceUrl = "",
+            zipObject = "",
+            playUrl = "file:///android_asset/games/bubble-shooter/index.html",
+            status = "approved"
+        )
+    }
+    val loadLevelInterstitial: () -> Unit = {
+        if (!loadingLevelInterstitial && levelInterstitial == null && BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID.isNotBlank()) {
+            loadingLevelInterstitial = true
+            MobileAds.initialize(context)
+            InterstitialAd.load(
+                context,
+                BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID,
+                AdRequest.Builder().build(),
+                object : InterstitialAdLoadCallback() {
+                    override fun onAdLoaded(ad: InterstitialAd) {
+                        levelInterstitial = ad
+                        loadingLevelInterstitial = false
+                    }
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        levelInterstitial = null
+                        loadingLevelInterstitial = false
+                    }
+                }
+            )
+        }
+    }
+    val levelAdHandler = rememberUpdatedState<(Int) -> Unit> { _ ->
+        val host = activity
+        if (host != null) host.runOnUiThread {
+            val now = System.currentTimeMillis()
+            val ad = levelInterstitial
+            // AdMob interstitials appear only at a natural level transition and are rate-limited.
+            if (ad != null && now - lastLevelInterstitialAt >= 120_000L && !host.isFinishing && !host.isDestroyed) {
+                levelInterstitial = null
+                lastLevelInterstitialAt = now
+                ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                    override fun onAdDismissedFullScreenContent() { loadLevelInterstitial() }
+                    override fun onAdFailedToShowFullScreenContent(error: AdError) { loadLevelInterstitial() }
+                }
+                ad.show(host)
+            } else if (ad == null) {
+                loadLevelInterstitial()
+            }
+        }
+    }
+    LaunchedEffect(Unit) { loadLevelInterstitial() }
+""", "built-in game and level interstitial controller")
+
+replace_once(screen, """        if (isAdmin) {
+            registrations += db.collection("html5_games").addSnapshotListener { snap, err ->
+                if (err != null) message = err.localizedMessage ?: "Unable to load admin submissions."
+                else { games = snap?.documents.orEmpty().map(::parse); loading = false }
+            }
+        } else {
+            registrations += db.collection("html5_games").whereEqualTo("status", "approved").addSnapshotListener { snap, err ->
+                if (err != null) message = err.localizedMessage ?: "Unable to load approved games."
+                else { approved.clear(); snap?.documents.orEmpty().map(::parse).forEach { approved[it.id] = it }; publish() }
+            }
+            registrations += db.collection("html5_games").whereEqualTo("publisherId", uid).addSnapshotListener { snap, err ->
+                if (err != null) message = err.localizedMessage ?: "Unable to load your submissions."
+                else { own.clear(); snap?.documents.orEmpty().map(::parse).forEach { own[it.id] = it }; publish() }
+            }
+        }
+""", """        if (uid.isBlank()) {
+            message = "Please sign in to use DEER Games."
+            loading = false
+        } else if (isAdmin) {
+            registrations += db.collection("html5_games").addSnapshotListener { snap, err ->
+                if (err != null) {
+                    message = "Games permission error: ${err.localizedMessage ?: "admin access denied"}"
+                    loading = false
+                } else { games = snap?.documents.orEmpty().map(::parse); loading = false; message = null }
+            }
+        } else {
+            registrations += db.collection("html5_games").whereEqualTo("status", "approved").addSnapshotListener { snap, err ->
+                if (err != null) {
+                    message = "Approved games access error: ${err.localizedMessage ?: "permission denied"}"
+                    loading = false
+                } else {
+                    approved.clear(); snap?.documents.orEmpty().map(::parse).forEach { approved[it.id] = it }
+                    publish(); message = null
+                }
+            }
+            registrations += db.collection("html5_games").whereEqualTo("publisherId", uid).addSnapshotListener { snap, err ->
+                if (err != null) {
+                    message = "Publisher submissions access error: ${err.localizedMessage ?: "permission denied"}"
+                    loading = false
+                } else { own.clear(); snap?.documents.orEmpty().map(::parse).forEach { own[it.id] = it }; publish() }
+            }
+        }
+""", "signed-in query guards and actionable permission errors")
+
+replace_once(screen, """                if (games.filter { it.status == "approved" && it.playUrl.isNotBlank() }.isEmpty()) {
+                    Text("No approved games are available yet.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
+                    items(games.filter { it.status == "approved" && it.playUrl.isNotBlank() }, key = { it.id }) { game ->
+""", """                val playableGames = (listOf(bubbleShooter) + games.filter { it.status == "approved" && it.playUrl.isNotBlank() }).distinctBy { it.id }
+                if (playableGames.isEmpty()) {
+                    Text("No approved games are available yet.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
+                    items(playableGames, key = { it.id }) { game ->
+""", "show Bubble Shooter in Games tab")
+
+replace_once(screen, """                                        scope.launch {
+                                            runCatching {
+                                                db.collection("html5_games").document(game.id).update(
+                                                    "playCount", com.google.firebase.firestore.FieldValue.increment(1),
+                                                    "lastPlayedAt", com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                                ).await()
+                                            }
+                                        }
+""", """                                        if (game.sourceType != "builtin") {
+                                            scope.launch {
+                                                runCatching {
+                                                    db.collection("html5_games").document(game.id).update(
+                                                        "playCount", com.google.firebase.firestore.FieldValue.increment(1),
+                                                        "lastPlayedAt", com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                                    ).await()
+                                                }.onFailure { message = "Play count could not be updated: ${it.localizedMessage ?: "permission denied"}" }
+                                            }
+                                        }
+""", "avoid Firestore update for local game")
+
+replace_once(screen, """                                                    val ref = FirebaseStorage.getInstance().reference.child("html5_game_submissions/${user.uid}/${System.currentTimeMillis()}_${zipName.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
+""", """                                                    val safeZipName = zipName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").take(96).ifBlank { "game.zip" }
+                                                    val finalZipName = if (safeZipName.endsWith(".zip", ignoreCase = true)) safeZipName else "$safeZipName.zip"
+                                                    val ref = FirebaseStorage.getInstance().reference.child("html5_game_submissions/${user.uid}/${System.currentTimeMillis()}_$finalZipName")
+""", "sanitize and normalize publisher ZIP filename")
+
+replace_once(screen, """                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.safeBrowsingEnabled = true
+                            settings.javaScriptCanOpenWindowsAutomatically = false
+                            settings.setSupportMultipleWindows(false)
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
+                            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            webChromeClient = WebChromeClient()
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                    val target = request.url
+                                    val base = android.net.Uri.parse(game.playUrl)
+                                    return target.scheme != "https" || target.host != base.host
+                                }
+                            }
+                            loadUrl(game.playUrl)
+                        }
+""", """                        WebView(ctx).apply {
+                            val isLocalGame = game.sourceType == "builtin"
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.safeBrowsingEnabled = true
+                            settings.javaScriptCanOpenWindowsAutomatically = false
+                            settings.setSupportMultipleWindows(false)
+                            settings.allowFileAccess = isLocalGame
+                            settings.allowContentAccess = false
+                            settings.allowFileAccessFromFileURLs = false
+                            settings.allowUniversalAccessFromFileURLs = false
+                            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                            webChromeClient = WebChromeClient()
+                            if (isLocalGame) {
+                                addJavascriptInterface(object {
+                                    @JavascriptInterface
+                                    fun onLevelComplete(level: Int) { levelAdHandler.value(level) }
+                                }, "DEER_ADS")
+                            }
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                    val target = request.url
+                                    if (isLocalGame) {
+                                        return !(target.scheme == "file" && target.path.orEmpty().startsWith("/android_asset/"))
+                                    }
+                                    val base = android.net.Uri.parse(game.playUrl)
+                                    return target.scheme != "https" || target.host != base.host
+                                }
+                            }
+                            loadUrl(game.playUrl)
+                        }
+""", "secure local asset WebView and native AdMob bridge")
+
+# Ensure the game asset exists and normalize the Firestore / Storage rule sources.
+asset = Path("app/src/main/assets/games/bubble-shooter/index.html")
+if not asset.is_file():
+    raise SystemExit("Bubble Shooter asset is missing from the repository.")
+
+rules_path = Path("firestore.rules")
+rules = rules_path.read_text()
+start = rules.find("    // --- HTML5 GAMES ---")
+end = rules.find("    match /game_invites/{inviteId}", start)
+if start < 0 or end < 0:
+    raise SystemExit("Cannot locate HTML5 Games Firestore rules.")
+games_rules = """    // --- HTML5 GAMES ---
+    // Queries must be constrained to approved games or the signed-in publisher's own records.
+    match /html5_games/{gameId} {
+      allow get: if isSignedIn() && isValidId(gameId) &&
+                    (isAdmin() || resource.data.status == 'approved' ||
+                     resource.data.publisherId == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (isAdmin() || resource.data.status == 'approved' ||
+                      resource.data.publisherId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(gameId) &&
+                       request.resource.data.publisherId == request.auth.uid &&
+                       request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 70 &&
+                       request.resource.data.description is string && request.resource.data.description.size() >= 1 && request.resource.data.description.size() <= 400 &&
+                       request.resource.data.category in ['Arcade', 'Puzzle', 'Racing', 'Strategy', 'Casual'] &&
+                       request.resource.data.publisherName is string && request.resource.data.publisherName.size() <= 160 &&
+                       request.resource.data.sourceType in ['url', 'zip', 'both'] &&
+                       request.resource.data.sourceUrl is string && request.resource.data.sourceUrl.size() <= 2048 &&
+                       request.resource.data.zipObject is string && request.resource.data.zipObject.size() <= 512 &&
+                       request.resource.data.playUrl == '' &&
+                       request.resource.data.status == 'pending' &&
+                       request.resource.data.playCount == 0 &&
+                       request.resource.data.createdAt == request.time &&
+                       request.resource.data.updatedAt == request.time &&
+                       request.resource.data.keys().hasOnly(['title', 'description', 'category', 'publisherId', 'publisherName', 'sourceType', 'sourceUrl', 'zipObject', 'playUrl', 'status', 'playCount', 'createdAt', 'updatedAt']);
+      allow update: if isAdmin() && isValidId(gameId) &&
+                       request.resource.data.publisherId == resource.data.publisherId &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'playUrl', 'updatedAt', 'reviewedBy']) &&
+                       request.resource.data.status in ['approved', 'rejected', 'suspended'] &&
+                       (request.resource.data.status != 'approved' ||
+                        (request.resource.data.playUrl is string && request.resource.data.playUrl.matches('^https://.+')));
+      allow update: if isSignedIn() && resource.data.status == 'approved' &&
+                       request.resource.data.publisherId == resource.data.publisherId &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['playCount', 'lastPlayedAt']) &&
+                       request.resource.data.playCount == resource.data.playCount + 1 &&
+                       request.resource.data.lastPlayedAt == request.time;
+      allow delete: if isAdmin() && isValidId(gameId);
+    }
+
+"""
+rules_path.write_text(rules[:start] + games_rules + rules[end:])
+
+storage_path = Path("storage.rules")
+storage = storage_path.read_text()
+storage = storage.replace(
+    "request.resource.contentType == 'application/zip' &&\n        fileName.matches('^[A-Za-z0-9._-]{1,160}$');",
+    "request.resource.contentType.matches('application/(zip|x-zip-compressed|octet-stream)') &&\n        fileName.matches('^[A-Za-z0-9._-]{1,160}\\\\.zip$');"
+)
+storage_path.write_text(storage)
+print("DEER Bubble Shooter integration and game permissions prepared.")
