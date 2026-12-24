@@ -932,7 +932,7 @@ private fun DeerRadioLiveVisual(channelName: String, isPlaying: Boolean, isBuffe
 }
 
 @Composable
-private fun ExploreNativeAd() {
+internal fun ExploreNativeAd() {
     val context = LocalContext.current
     var nativeAd by remember { mutableStateOf<NativeAd?>(null) }
     var failed by remember { mutableStateOf(false) }
