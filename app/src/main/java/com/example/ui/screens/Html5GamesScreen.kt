@@ -318,7 +318,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                         WebView(ctx).apply {
                             // Bundled games are loaded with an HTTPS base origin rather than file://.
                             // This avoids Android WebView file-origin restrictions and enables DOM storage.
-                            val isLocalGame = game.sourceType == "builtin" || game.id == "builtin_bubble_shooter"
+                            val isLocalGame = game.sourceType.equals("builtin", ignoreCase = true) || game.id == "builtin_bubble_shooter" || game.title.trim().equals("Bubble Shooter", ignoreCase = true)
                             gameWebView = this
                             setBackgroundColor(android.graphics.Color.BLACK)
                             settings.javaScriptEnabled = true
