@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.example.ui.components.GlassCard
+import com.example.data.CloudflareMediaUploader\nimport com.example.ui.components.GlassCard
 import com.example.ui.theme.DeerCyan
 import com.example.ui.theme.DeerTextPrimary
 import com.example.ui.theme.DeerTextSecondary
@@ -181,11 +181,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                 val user = Firebase.auth.currentUser ?: error("Please sign in again.")
                                                 var objectKey = ""
                                                 if (zipUri != null) {
-                                                    val ref = FirebaseStorage.getInstance().reference.child("html5_game_submissions/${user.uid}/${System.currentTimeMillis()}_${zipName.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
-                                                    val metadata = com.google.firebase.storage.StorageMetadata.Builder()
-                                                        .setContentType("application/zip").build()
-                                                    ref.putFile(zipUri!!, metadata).await()
-                                                    objectKey = ref.path
+                                                    objectKey = CloudflareMediaUploader.uploadGameZip(zipUri!!, zipName)
                                                 }
                                                 val ref = db.collection("html5_games").document()
                                                 ref.set(mapOf(
@@ -233,8 +229,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         busy = true
                                         scope.launch {
                                             runCatching {
-                                                val url = FirebaseStorage.getInstance().reference.child(game.zipObject).downloadUrl.await()
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, url))
+                                                CloudflareMediaUploader.downloadGameZip(context, game.zipObject)
+                                                message = "Private ZIP download started. Check your Downloads notification."
                                             }.onFailure { message = it.localizedMessage ?: "Unable to open private ZIP." }
                                             busy = false
                                         }
