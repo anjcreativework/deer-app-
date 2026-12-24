@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DEER Bubble Shooter</title>
+<style>
+:root{color-scheme:dark;--bg:#10152b;--panel:#1b2342;--accent:#71e6cf;--gold:#ffd166}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:radial-gradient(circle at 50% 0,#28345d,#10152b 65%);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#fff;touch-action:none}
+#app{height:100dvh;max-width:520px;margin:auto;display:flex;flex-direction:column;padding:10px;gap:8px}
+header{display:flex;align-items:center;justify-content:space-between;background:#1b2342;border:1px solid #35416d;border-radius:16px;padding:9px 13px}
+.brand{font-weight:900;letter-spacing:1px;color:var(--accent)}.stats{display:flex;gap:14px;font-size:12px;text-align:center}.stats b{display:block;font-size:18px;color:var(--gold)}
+#boardWrap{position:relative;flex:1;min-height:0;border-radius:20px;overflow:hidden;border:1px solid #34416e;background:linear-gradient(#192344,#111a35);box-shadow:0 12px 40px #0005}
+canvas{display:block;width:100%;height:100%}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#091126c9;padding:22px;text-align:center}
+.dialog{width:100%;max-width:310px;background:#202b50;border:1px solid #536394;border-radius:20px;padding:22px;box-shadow:0 20px 60px #0008}
+.dialog h2{margin:0 0 8px;color:var(--accent)}.dialog p{font-size:14px;line-height:1.5;color:#d5dcf4}
+button{border:0;border-radius:13px;padding:12px 18px;font-weight:800;font-size:15px;background:linear-gradient(135deg,#71e6cf,#43b7d7);color:#10203a;cursor:pointer}
+button.secondary{background:#35436d;color:#fff;margin-left:6px}
+footer{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#c6d0ef}
+#next{color:var(--gold);font-weight:800}
+@media(max-height:620px){#app{padding:6px;gap:5px}header{padding:6px 10px}.stats b{font-size:15px}.dialog{padding:15px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><div><div class="brand">🦌 DEER ARCADE</div><small>Bubble Shooter</small></div>
+<div class="stats"><div>SCORE<b id="score">0</b></div><div>LEVEL<b id="level">1</b></div><div>BEST<b id="best">0</b></div></div></header>
+<div id="boardWrap"><canvas id="game"></canvas><div id="overlay"><div class="dialog"><h2>Bubble Shooter</h2><p>Aim, match 3 or more bubbles of the same colour, and clear the board to level up.</p><button id="start">PLAY NOW</button></div></div></div>
+<footer><span>Tap / drag to aim • Release to shoot</span><span id="next">Next: ●</span></footer>
+</div>
+<script>
+(()=> {
+"use strict";
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const R=17, ROWS=10, COLS=9, COLORS=['#ff5d73','#ffc857','#58d6c8','#7d8cff','#c77dff','#ff914d'];
+let W=360,H=600,scale=1,grid=[],level=1,score=0,best=+(localStorage.getItem('deerBubbleBest')||0),shots=0,active=null,nextColor=0,aimX=180,aimY=300,projectile=null,playing=false;
+$('best').textContent=best;
+const randColor=()=>Math.floor(Math.random()*Math.min(COLORS.length,Math.max(3,3+Math.floor(level/3))));
+function resize(){const r=canvas.getBoundingClientRect();const d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);W=r.width;H=r.height;scale=d;ctx.setTransform(d,0,0,d,0,0);aimX=W/2;aimY=H*.7;draw()}
+function bubble(x,y,c){return {x,y,c,r:R}}
+function center(row,col){return {x:W/2-(COLS*R*2+R)/2+R+col*R*2+(row%2?R:0),y:24+row*R*1.78}}
+function init(){grid=[];const count=Math.min(5+Math.floor((level-1)/2),8);for(let r=0;r<count;r++){grid[r]=[];for(let c=0;c<COLS-(r%2?1:0);c++){if(Math.random()>.09)grid[r][c]=bubble(0,0,randColor())}}positionGrid();active=randColor();nextColor=randColor();shots=0;projectile=null;updateHud();draw()}
+function positionGrid(){for(let r=0;r<grid.length;r++)for(let c=0;c<grid[r].length;c++)if(grid[r][c])Object.assign(grid[r][c],center(r,c))}
+function updateHud(){$('score').textContent=score;$('level').textContent=level;$('best').textContent=best;$('next').textContent='Next: ●';$('next').style.color=COLORS[nextColor]}
+function drawBubble(x,y,c,rad=R){const g=ctx.createRadialGradient(x-rad*.35,y-rad*.4,2,x,y,rad);g.addColorStop(0,'#ffffff');g.addColorStop(.18,COLORS[c]);g.addColorStop(1,shade(COLORS[c]));ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ctx.lineWidth=1.2;ctx.strokeStyle='#ffffff65';ctx.stroke();ctx.beginPath();ctx.arc(x-rad*.34,y-rad*.38,rad*.22,0,Math.PI*2);ctx.fillStyle='#ffffff8a';ctx.fill()}
+function shade(hex){let n=parseInt(hex.slice(1),16);return '#'+[16,8,0].map(s=>Math.max(0,((n>>s)&255)*.52|0).toString(16).padStart(2,'0')).join('')}
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#ffffff0a';for(let y=20;y<H;y+=38)for(let x=12;x<W;x+=38){ctx.beginPath();ctx.arc(x,y,1,0,7);ctx.fill()}
+grid.forEach((row)=>row.forEach((b)=>{if(b)drawBubble(b.x,b.y,b.c)}));
+const shooter={x:W/2,y:H-43};ctx.beginPath();ctx.arc(shooter.x,shooter.y,24,0,7);ctx.fillStyle='#ffffff12';ctx.fill();
+if(!projectile){let dx=aimX-shooter.x,dy=aimY-shooter.y,a=Math.atan2(dy,dx);a=Math.max(-Math.PI+.2,Math.min(-.2,a));ctx.setLineDash([5,7]);ctx.strokeStyle='#ffffff70';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(shooter.x,shooter.y);ctx.lineTo(shooter.x+Math.cos(a)*Math.min(W*.85,260),shooter.y+Math.sin(a)*Math.min(W*.85,260));ctx.stroke();ctx.setLineDash([])}
+drawBubble(shooter.x,shooter.y,active,R+1);if(projectile)drawBubble(projectile.x,projectile.y,projectile.c);
+}
+function nearestSlot(x,y){let bestSlot=null,dist=Infinity;for(let r=0;r<ROWS;r++)for(let c=0;c<COLS-(r%2?1:0);c++){if(grid[r]?.[c])continue;const p=center(r,c),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;bestSlot={r,c,p}}}return bestSlot}
+function neighbors(r,c){return [[r,c-1],[r,c+1],[r-1,c],[r-1,c+(r%2?1:-1)],[r+1,c],[r+1,c+(r%2?1:-1)]]}
+function matchFrom(r,c,color){let stack=[[r,c]],seen=new Set(),out=[];while(stack.length){let [a,b]=stack.pop(),k=a+','+b;if(seen.has(k))continue;seen.add(k);let q=grid[a]?.[b];if(!q||q.c!==color)continue;out.push([a,b]);for(const n of neighbors(a,b))stack.push(n)}return out}
+function dropFloating(){let keep=new Set(),stack=[];for(let c=0;c<COLS;c++)if(grid[0]?.[c])stack.push([0,c]);while(stack.length){let [r,c]=stack.pop(),k=r+','+c;if(keep.has(k)||!grid[r]?.[c])continue;keep.add(k);for(const n of neighbors(r,c))stack.push(n)}let dropped=0;grid.forEach((row,r)=>row.forEach((b,c)=>{if(b&&!keep.has(r+','+c)){grid[r][c]=null;dropped++}}));score+=dropped*15}
+function shoot(){if(!playing||projectile)return;const sx=W/2,sy=H-43;let a=Math.atan2(aimY-sy,aimX-sx);a=Math.max(-Math.PI+.2,Math.min(-.2,a));projectile={x:sx,y:sy,c:active,vx:Math.cos(a)*8,vy:Math.sin(a)*8};}
+function step(){if(projectile){let p=projectile;p.x+=p.vx;p.y+=p.vy;if(p.x<R||p.x>W-R)p.vx*=-1;let hit=p.y<R+20;for(let row of grid)for(let b of row)if(b&&Math.hypot(b.x-p.x,b.y-p.y)<R*2-2)hit=true;if(hit){let slot=nearestSlot(p.x,p.y);if(slot){while(grid.length<=slot.r)grid.push([]);grid[slot.r][slot.c]=bubble(slot.p.x,slot.p.y,p.c);let m=matchFrom(slot.r,slot.c,p.c);if(m.length>=3){m.forEach(([r,c])=>grid[r][c]=null);score+=m.length*10;dropFloating()}else shots++;}projectile=null;active=nextColor;nextColor=randColor();updateHud();checkEnd();}}
+draw();if(playing)requestAnimationFrame(step)}
+function checkEnd(){let left=grid.some(row=>row.some(Boolean));if(!left){level++;score+=100;levelUp();return}if(grid.some(row=>row.some(b=>b&&b.y>H-100))){gameOver();return}if(shots>=9){shots=0;grid.unshift(Array.from({length:COLS},(_,c)=>Math.random()>.18?bubble(0,0,randColor()):null));positionGrid();}}
+function levelUp(){playing=false;best=Math.max(best,score);localStorage.setItem('deerBubbleBest',best);updateHud();$('overlay').innerHTML=`<div class="dialog"><h2>Level ${level} unlocked! 🎉</h2><p>Great shot! Your score is ${score}. Continue to the next challenge.</p><button id="continue">CONTINUE</button></div>`;$('overlay').style.display='flex';$('continue').onclick=()=>{$('overlay').style.display='none';init();playing=true;step();};notifyLevelUp(level)}
+function gameOver(){playing=false;best=Math.max(best,score);localStorage.setItem('deerBubbleBest',best);updateHud();$('overlay').innerHTML=`<div class="dialog"><h2>Game Over</h2><p>Final score: ${score}<br>Reach the next level and beat your best!</p><button id="again">TRY AGAIN</button></div>`;$('overlay').style.display='flex';$('again').onclick=()=>{level=1;score=0;$('overlay').style.display='none';init();playing=true;step()}}
+function notifyLevelUp(n){try{if(window.DEER_ADS&&typeof window.DEER_ADS.onLevelComplete==='function')window.DEER_ADS.onLevelComplete(n);else window.parent?.postMessage({type:'DEER_AD_REQUEST',format:'interstitial',placement:'bubble_shooter_level_up',level:n},'*')}catch(e){}}
+function point(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+canvas.addEventListener('pointermove',e=>{const p=point(e);aimX=p.x;aimY=p.y;if(playing)draw()});
+canvas.addEventListener('pointerdown',e=>{const p=point(e);aimX=p.x;aimY=p.y;});
+canvas.addEventListener('pointerup',()=>shoot());
+$('start').onclick=()=>{$('overlay').style.display='none';score=0;level=1;init();playing=true;step()};
+window.addEventListener('resize',resize);resize();init();
+window.DEER_GAME={getState:()=>({level,score,best}),restart:()=>{$('overlay').style.display='none';level=1;score=0;init();playing=true;step()}};
+})();
+</script>
+</body></html>
