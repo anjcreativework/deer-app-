@@ -221,6 +221,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(game.title, color = DeerTextPrimary)
                                 Text("Status: ${game.status}", color = DeerTextSecondary)
+                                OutlinedButton(enabled = !busy, onClick = { pendingDelete = game }, modifier = Modifier.fillMaxWidth()) { Text("Delete my game") }
                             }
                         }
                     }
