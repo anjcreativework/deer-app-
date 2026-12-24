@@ -169,6 +169,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 ) {
                                     listOf("Arcade", "Puzzle", "Racing", "Strategy", "Casual").forEach { c ->
                                         FilterChip(
+                                            modifier = Modifier.widthIn(min = 94.dp),
                                             selected = category == c,
                                             onClick = { category = c },
                                             label = { Text(c, maxLines = 1, softWrap = false) }
@@ -324,7 +325,9 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                             settings.javaScriptCanOpenWindowsAutomatically = false
                             settings.setSupportMultipleWindows(false)
                             settings.mediaPlaybackRequiresUserGesture = false
-                            settings.allowFileAccess = isLocalGame
+                            // Never expose file:// access. The bundled game is injected as HTML
+                            // under a virtual HTTPS origin via loadDataWithBaseURL below.
+                            settings.allowFileAccess = false
                             settings.allowContentAccess = false
                             settings.allowFileAccessFromFileURLs = false
                             settings.allowUniversalAccessFromFileURLs = false
@@ -359,8 +362,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                     val target = request.url
                                     if (isLocalGame) {
-                                        // The bundled game uses an HTTPS app-assets base origin only.
-                                        return !(target.scheme == "file" && target.path.orEmpty().startsWith("/android_asset/"))
+                                        // Bundled HTML runs at this virtual HTTPS origin; no file URLs are allowed.
+                                        return !(target.scheme == "https" && target.host == "appassets.androidplatform.net")
                                     }
                                     // Hosted games may redirect to a CDN or another HTTPS host.
                                     return target.scheme != "https"
@@ -368,13 +371,21 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                             }
                             if (isLocalGame) {
                                 runCatching {
-                                    // Load the packaged asset directly. File access is enabled only for this
-                                    // trusted app-bundled game; cross-file and universal file access stay disabled.
-                                    loadUrl("file:///android_asset/games/bubble-shooter/index.html")
+                                    // Read the single-file game from APK assets and load it with a virtual
+                                    // HTTPS origin. This avoids file:// navigation and WebView file-origin quirks.
+                                    val html = ctx.assets.open("games/bubble-shooter/index.html")
+                                        .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                                    loadDataWithBaseURL(
+                                        "https://appassets.androidplatform.net/assets/games/bubble-shooter/",
+                                        html,
+                                        "text/html",
+                                        "UTF-8",
+                                        null
+                                    )
                                 }.onFailure { error ->
                                     gameLoading = false
-                                    gameLoadError = "Unable to open bundled game: ${error.localizedMessage ?: error.javaClass.simpleName}"
-                                    android.util.Log.e("DEER_GAME_WEB", "Bubble Shooter asset load failed", error)
+                                    gameLoadError = "Unable to read bundled game: ${error.localizedMessage ?: error.javaClass.simpleName}"
+                                    android.util.Log.e("DEER_GAME_WEB", "Bubble Shooter asset read failed", error)
                                 }
                             } else {
                                 loadUrl(game.playUrl)
