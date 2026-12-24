@@ -298,11 +298,14 @@ old_asset_load = """                                val html = ctx.assets.open("
                                 loadDataWithBaseURL(
                                     "https://appassets.androidplatform.net/assets/games/bubble-shooter/",
 """
-new_asset_load = """                                val assetPath = when (game.id) {
-                                    "builtin_bubble_shooter" -> "games/bubble-shooter/index.html"
-                                    "builtin_tap_test" -> "games/tap-test/index.html"
-                                    else -> error("Unknown built-in game: ${game.id}")
+new_asset_load = """                                val assetPath = when {
+                                    game.id == "builtin_bubble_shooter" || game.title.trim().equals("Bubble Shooter", ignoreCase = true) ->
+                                        "games/bubble-shooter/index.html"
+                                    game.id == "builtin_tap_test" || game.title.trim().equals("DEER Tap Test", ignoreCase = true) ->
+                                        "games/tap-test/index.html"
+                                    else -> throw IllegalStateException("Unknown built-in game: id=${game.id}, title=${game.title}")
                                 }
+                                android.util.Log.i("DEER_GAME_WEB", "Loading built-in game id=${game.id}, title=${game.title}, asset=$assetPath")
                                 val assetDirectory = assetPath.substringBeforeLast('/') + "/"
                                 val html = ctx.assets.open(assetPath)
                                     .bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -311,8 +314,8 @@ new_asset_load = """                                val assetPath = when (game.i
 """
 if old_asset_load in screen_text:
     screen_text = screen_text.replace(old_asset_load, new_asset_load, 1)
-elif "val assetPath = when (game.id)" in screen_text:
-    print("Already applied: per-game bundled asset routing")
+elif "val assetPath = when {" in screen_text:
+    print("Already applied: title-aware per-game bundled asset routing")
 else:
     raise SystemExit("Cannot find direct bundled HTML load block; refusing to overwrite WebView code.")
 Path(screen).write_text(screen_text)
