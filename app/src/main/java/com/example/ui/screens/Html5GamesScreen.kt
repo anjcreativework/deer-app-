@@ -407,10 +407,19 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 // Read the bundled asset directly and provide a secure HTTPS
                                 // base origin. This avoids WebViewAssetLoader interception
                                 // differences across Android System WebView versions.
-                                val html = ctx.assets.open("games/bubble-shooter/index.html")
+                                val assetPath = when {
+                                    game.id == "builtin_bubble_shooter" || game.title.trim().equals("Bubble Shooter", ignoreCase = true) ->
+                                        "games/bubble-shooter/index.html"
+                                    game.id == "builtin_tap_test" || game.title.trim().equals("DEER Tap Test", ignoreCase = true) ->
+                                        "games/tap-test/index.html"
+                                    else -> throw IllegalStateException("Unknown built-in game: id=${game.id}, title=${game.title}")
+                                }
+                                android.util.Log.i("DEER_GAME_WEB", "Loading built-in game id=${game.id}, title=${game.title}, asset=$assetPath")
+                                val assetDirectory = assetPath.substringBeforeLast('/') + "/"
+                                val html = ctx.assets.open(assetPath)
                                     .bufferedReader(Charsets.UTF_8).use { it.readText() }
                                 loadDataWithBaseURL(
-                                    "https://appassets.androidplatform.net/assets/games/bubble-shooter/",
+                                    "https://appassets.androidplatform.net/assets/$assetDirectory",
                                     html,
                                     "text/html",
                                     "UTF-8",
