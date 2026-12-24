@@ -1063,5 +1063,41 @@ service cloud.firestore {
          request.auth.token.email == 'asampathdk@gmail.com');
     }
 
+
+    // --- DEER HTML5 GAMES ---
+    match /html5_games/{gameId} {
+      allow get, list: if request.auth != null &&
+        (resource.data.status == 'approved' || resource.data.publisherId == request.auth.uid || isAdmin());
+      allow create: if request.auth != null &&
+        request.resource.data.publisherId == request.auth.uid &&
+        request.resource.data.title is string && request.resource.data.title.size() >= 2 && request.resource.data.title.size() <= 70 &&
+        request.resource.data.description is string && request.resource.data.description.size() <= 400 &&
+        request.resource.data.category in ['Arcade','Puzzle','Racing','Strategy','Casual'] &&
+        request.resource.data.sourceType in ['url','zip','both'] &&
+        request.resource.data.sourceUrl is string && request.resource.data.sourceUrl.size() <= 2048 &&
+        request.resource.data.zipObject is string && request.resource.data.zipObject.size() <= 500 &&
+        request.resource.data.playUrl == '' &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin() &&
+        request.resource.data.publisherId == resource.data.publisherId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.status in ['approved','rejected','suspended'] &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','playUrl','reviewedBy','updatedAt']);
+      allow delete: if isAdmin();
+    }
+
+    match /game_invites/{inviteId} {
+      allow create: if request.auth != null &&
+        request.resource.data.inviterId == request.auth.uid &&
+        request.resource.data.gameId is string &&
+        request.resource.data.channel == 'share_sheet' &&
+        request.resource.data.createdAt == request.time;
+      allow get, list: if request.auth != null &&
+        (resource.data.inviterId == request.auth.uid || isAdmin());
+      allow update, delete: if false;
+    }
+
   }
 }
