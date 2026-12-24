@@ -314,7 +314,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                         WebView(ctx).apply {
                             // Bundled games are loaded with an HTTPS base origin rather than file://.
                             // This avoids Android WebView file-origin restrictions and enables DOM storage.
-                            val isLocalGame = game.sourceType == "builtin"
+                            val isLocalGame = game.sourceType == "builtin" || game.id == "builtin_bubble_shooter"
                             gameWebView = this
                             setBackgroundColor(android.graphics.Color.BLACK)
                             settings.javaScriptEnabled = true
@@ -324,7 +324,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                             settings.javaScriptCanOpenWindowsAutomatically = false
                             settings.setSupportMultipleWindows(false)
                             settings.mediaPlaybackRequiresUserGesture = false
-                            settings.allowFileAccess = false
+                            settings.allowFileAccess = isLocalGame
                             settings.allowContentAccess = false
                             settings.allowFileAccessFromFileURLs = false
                             settings.allowUniversalAccessFromFileURLs = false
@@ -360,7 +360,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                     val target = request.url
                                     if (isLocalGame) {
                                         // The bundled game uses an HTTPS app-assets base origin only.
-                                        return !(target.scheme == "https" && target.host == "appassets.androidplatform.net")
+                                        return !(target.scheme == "file" && target.path.orEmpty().startsWith("/android_asset/"))
                                     }
                                     // Hosted games may redirect to a CDN or another HTTPS host.
                                     return target.scheme != "https"
@@ -368,15 +368,9 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                             }
                             if (isLocalGame) {
                                 runCatching {
-                                    val html = ctx.assets.open("games/bubble-shooter/index.html")
-                                        .bufferedReader(Charsets.UTF_8).use { it.readText() }
-                                    loadDataWithBaseURL(
-                                        "https://appassets.androidplatform.net/assets/games/bubble-shooter/",
-                                        html,
-                                        "text/html",
-                                        "UTF-8",
-                                        null
-                                    )
+                                    // Load the packaged asset directly. File access is enabled only for this
+                                    // trusted app-bundled game; cross-file and universal file access stay disabled.
+                                    loadUrl("file:///android_asset/games/bubble-shooter/index.html")
                                 }.onFailure { error ->
                                     gameLoading = false
                                     gameLoadError = "Unable to open bundled game: ${error.localizedMessage ?: error.javaClass.simpleName}"
