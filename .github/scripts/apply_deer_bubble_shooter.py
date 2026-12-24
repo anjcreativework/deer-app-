@@ -84,6 +84,21 @@ replace_once(screen, "    var busy by remember { mutableStateOf(false) }\n", """
             status = "approved"
         )
     }
+    val tapTestGame = remember {
+        Html5Game(
+            id = "builtin_tap_test",
+            title = "DEER Tap Test",
+            description = "A simple tap game to verify that the Android WebView can render and run HTML5 games.",
+            category = "Arcade",
+            publisherId = "DEER",
+            publisherName = "DEER Games",
+            sourceType = "builtin",
+            sourceUrl = "",
+            zipObject = "",
+            playUrl = "builtin://tap-test",
+            status = "approved"
+        )
+    }
     val loadLevelInterstitial: () -> Unit = {
         if (!loadingLevelInterstitial && levelInterstitial == null && BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID.isNotBlank()) {
             loadingLevelInterstitial = true
@@ -176,7 +191,7 @@ replace_once(screen, """                if (games.filter { it.status == "approve
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
                     items(games.filter { it.status == "approved" && it.playUrl.isNotBlank() }, key = { it.id }) { game ->
-""", """                val playableGames = (listOf(bubbleShooter) + games.filter { it.status == "approved" && it.playUrl.isNotBlank() }).distinctBy { it.id }
+""", """                val playableGames = (listOf(bubbleShooter, tapTestGame) + games.filter { it.status == "approved" && it.playUrl.isNotBlank() }).distinctBy { it.id }
                 if (playableGames.isEmpty()) {
                     Text("No approved games are available yet.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
                 }
@@ -267,10 +282,41 @@ replace_once(screen, """                        WebView(ctx).apply {
                         }
 """, "secure local asset WebView and native AdMob bridge")
 
-# Ensure the game asset exists and normalize the Firestore / Storage rule sources.
+# Ensure both built-in diagnostic games are packaged.
 asset = Path("app/src/main/assets/games/bubble-shooter/index.html")
 if not asset.is_file():
     raise SystemExit("Bubble Shooter asset is missing from the repository.")
+tap_asset = Path("app/src/main/assets/games/tap-test/index.html")
+if not tap_asset.is_file():
+    raise SystemExit("DEER Tap Test asset is missing from the repository.")
+
+# Route each built-in game to its own packaged HTML file. This is deliberately
+# applied after the compatibility patch above so CI cannot restore a legacy file:// URL.
+screen_text = Path(screen).read_text()
+old_asset_load = """                                val html = ctx.assets.open("games/bubble-shooter/index.html")
+                                    .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                                loadDataWithBaseURL(
+                                    "https://appassets.androidplatform.net/assets/games/bubble-shooter/",
+"""
+new_asset_load = """                                val assetPath = when (game.id) {
+                                    "builtin_bubble_shooter" -> "games/bubble-shooter/index.html"
+                                    "builtin_tap_test" -> "games/tap-test/index.html"
+                                    else -> error("Unknown built-in game: ${game.id}")
+                                }
+                                val assetDirectory = assetPath.substringBeforeLast('/') + "/"
+                                val html = ctx.assets.open(assetPath)
+                                    .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                                loadDataWithBaseURL(
+                                    "https://appassets.androidplatform.net/assets/$assetDirectory",
+"""
+if old_asset_load in screen_text:
+    screen_text = screen_text.replace(old_asset_load, new_asset_load, 1)
+elif "val assetPath = when (game.id)" in screen_text:
+    print("Already applied: per-game bundled asset routing")
+else:
+    raise SystemExit("Cannot find direct bundled HTML load block; refusing to overwrite WebView code.")
+Path(screen).write_text(screen_text)
+
 
 rules_path = Path("firestore.rules")
 rules = rules_path.read_text()
