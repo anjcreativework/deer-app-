@@ -7,6 +7,9 @@ def replace_once(path, old, new, label):
         print("Already applied:", label)
         return
     if old not in s:
+        if label == "secure local asset WebView and native AdMob bridge" and "loadDataWithBaseURL(" in s and "appassets.androidplatform.net" in s:
+            print("Already applied: secure HTTPS app-assets WebView loading")
+            return
         if label == "secure local asset WebView and native AdMob bridge" and "var gameLoading by remember" in s:
             # Preserve diagnostic WebView support while adding the built-in local game and AdMob bridge.
             s = s.replace("                        WebView(ctx).apply {\n                            gameWebView = this\n", "                        WebView(ctx).apply {\n                            val isLocalGame = game.sourceType == \"builtin\"\n                            gameWebView = this\n", 1)
