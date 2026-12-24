@@ -315,7 +315,17 @@ new_asset_load = """                                val assetPath = when {
 if old_asset_load in screen_text:
     screen_text = screen_text.replace(old_asset_load, new_asset_load, 1)
 elif "val assetPath = when {" in screen_text:
-    print("Already applied: title-aware per-game bundled asset routing")
+    old_route = """                                    game.id == "builtin_bubble_shooter" || game.title.trim().equals("Bubble Shooter", ignoreCase = true) ->
+                                        "games/bubble-shooter/index.html"
+"""
+    new_route = """                                    game.id == "builtin_bubble_shooter_fresh" || game.title.trim().equals("Bubble Shooter", ignoreCase = true) ->
+                                        "games/bubble-shooter-new/index.html"
+"""
+    if old_route in screen_text:
+        screen_text = screen_text.replace(old_route, new_route, 1)
+    elif new_route not in screen_text:
+        raise SystemExit("Unknown built-in game asset route; refusing to continue.")
+    print("Applied: fresh Bubble Shooter asset route")
 else:
     raise SystemExit("Cannot find direct bundled HTML load block; refusing to overwrite WebView code.")
 Path(screen).write_text(screen_text)
