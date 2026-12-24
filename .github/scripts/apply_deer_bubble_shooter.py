@@ -165,7 +165,12 @@ replace_once(screen, """                                        scope.launch {
                                         }
 """, "avoid Firestore update for local game")
 
-replace_once(screen, """                                                    val ref = FirebaseStorage.getInstance().reference.child("html5_game_submissions/${user.uid}/${System.currentTimeMillis()}_${zipName.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
+# ZIP filenames are sanitized by CloudflareMediaUploader before reaching R2.
+# Keep compatibility with the legacy Firebase Storage upload path for older source bundles.
+if "CloudflareMediaUploader.uploadGameZip(zipUri!!, zipName)" in Path(screen).read_text():
+    print("Already applied: publisher ZIP filename is normalized by the Cloudflare R2 uploader")
+else:
+    replace_once(screen, """                                                    val ref = FirebaseStorage.getInstance().reference.child("html5_game_submissions/${user.uid}/${System.currentTimeMillis()}_${zipName.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
 """, """                                                    val safeZipName = zipName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").take(96).ifBlank { "game.zip" }
                                                     val finalZipName = if (safeZipName.endsWith(".zip", ignoreCase = true)) safeZipName else "$safeZipName.zip"
                                                     val ref = FirebaseStorage.getInstance().reference.child("html5_game_submissions/${user.uid}/${System.currentTimeMillis()}_$finalZipName")
