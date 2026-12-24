@@ -58,6 +58,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     val uid = Firebase.auth.currentUser?.uid.orEmpty()
     val scope = rememberCoroutineScope()
     var games by remember { mutableStateOf<List<Html5Game>>(emptyList()) }
+    var adminGames by remember { mutableStateOf<List<Html5Game>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<Html5Game?>(null) }
@@ -96,10 +97,17 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
             d.getString("iconUrl").orEmpty())
         fun publish() { games = (approved.values + own.values).distinctBy { it.id }; loading = false }
         if (isAdmin) {
-            registrations += db.collection("html5_games").addSnapshotListener { snap, err ->
-                if (err != null) message = err.localizedMessage ?: "Unable to load admin submissions."
-                else { games = snap?.documents.orEmpty().map(::parse); loading = false }
-            }
+            loading = true
+            registrations += db.collection("html5_games")
+                .addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snap, err ->
+                    if (err != null) {
+                        message = "Admin review queue could not refresh: " + (err.localizedMessage ?: "Firestore permission/network error")
+                    } else if (snap != null) {
+                        adminGames = snap.documents.map(::parse).sortedByDescending { it.status == "pending" }
+                        loading = false
+                        message = null
+                    }
+                }
         } else {
             registrations += db.collection("html5_games").whereEqualTo("status", "approved").addSnapshotListener { snap, err ->
                 if (err != null) message = err.localizedMessage ?: "Unable to load approved games."
@@ -288,8 +296,12 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                 }
             }
             "Admin" -> {
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (!loading && adminGames.isEmpty()) {
+                    Text("No game submissions are waiting for review.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
+                }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
-                    items(games, key = { "admin_${it.id}" }) { game ->
+                    items(adminGames, key = { "admin_${it.id}" }) { game ->
                         var publishUrl by remember(game.id) { mutableStateOf(game.playUrl) }
                         GlassCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
