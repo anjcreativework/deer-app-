@@ -23,6 +23,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.CloudflareMediaUploader
+import coil.compose.AsyncImage
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.DeerCyan
 import com.example.ui.theme.DeerTextPrimary
@@ -128,7 +129,12 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                     items(games.filter { it.status == "approved" && it.playUrl.isNotBlank() }, key = { it.id }) { game ->
                         GlassCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text(game.title, style = MaterialTheme.typography.titleMedium, color = DeerCyan)
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (game.iconUrl.isNotBlank()) {
+                                        AsyncImage(model = game.iconUrl, contentDescription = "${game.title} logo", modifier = Modifier.size(56.dp))
+                                    }
+                                    Text(game.title, style = MaterialTheme.typography.titleMedium, color = DeerCyan)
+                                }
                                 Text(game.description, color = DeerTextPrimary)
                                 Text("${game.category} · Publisher: ${game.publisherName}", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
