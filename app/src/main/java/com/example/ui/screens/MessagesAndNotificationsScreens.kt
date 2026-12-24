@@ -86,6 +86,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.SportsEsports
 import com.example.data.DEFAULT_STICKERS
 import com.example.data.StickerItem
 
@@ -480,6 +481,9 @@ private fun ChatThreadPane(
     var showCallNotice by remember { mutableStateOf<String?>(null) }
     var chatPrivacy by remember { mutableStateOf("Private") }
     var mediaMode by remember { mutableStateOf("Free") }
+    var showGameShare by remember { mutableStateOf(false) }
+    var gameShareUrl by remember { mutableStateOf("") }
+    var gameShareTitle by remember { mutableStateOf("") }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Surface(color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -572,6 +576,9 @@ private fun ChatThreadPane(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            IconButton(onClick = { showGameShare = true }, modifier = Modifier.testTag("chat_share_game_button")) {
+                Icon(Icons.Filled.SportsEsports, contentDescription = "Share a game", tint = MaterialTheme.colorScheme.primary)
+            }
             IconButton(onClick = { showStickerPicker = true }, modifier = Modifier.testTag("chat_sticker_picker_button")) {
                 Icon(Icons.Filled.EmojiEmotions, contentDescription = "Open stickers and GIFs", tint = MaterialTheme.colorScheme.primary)
             }
@@ -601,6 +608,27 @@ private fun ChatThreadPane(
                 )
             }
         }
+    }
+
+    if (showGameShare) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showGameShare = false },
+            title = { Text("Share a DEER game") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedTextField(value = gameShareTitle, onValueChange = { gameShareTitle = it.take(70) }, label = { Text("Game name") }, singleLine = true)
+                    androidx.compose.material3.OutlinedTextField(value = gameShareUrl, onValueChange = { gameShareUrl = it.trim().take(1000) }, label = { Text("Approved game URL") }, singleLine = true)
+                    Text("Paste the game's approved HTTPS play URL. It will be sent in this conversation.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = gameShareTitle.isNotBlank() && gameShareUrl.startsWith("https://"), onClick = {
+                    onSend("🎮 ${gameShareTitle.trim()}\nPlay: ${gameShareUrl.trim()}")
+                    gameShareTitle = ""; gameShareUrl = ""; showGameShare = false
+                }) { Text("Send game") }
+            },
+            dismissButton = { TextButton(onClick = { showGameShare = false }) { Text("Cancel") } }
+        )
     }
 
     if (showStickerPicker) {
