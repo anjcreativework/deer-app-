@@ -328,3 +328,5 @@ print("DEER Bubble Shooter integration and game permissions prepared.")
 # CI verification: build against the latest HTML5 WebView and Publisher UI fixes.
 
 # Rebuild after correcting the packaged Bubble Shooter file-asset WebView origin.
+
+# Rebuild after fixing the Bubble Shooter canvas pre-initialization crash.
