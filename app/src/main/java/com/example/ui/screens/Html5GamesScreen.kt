@@ -313,7 +313,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                     TextButton(onClick = { gameLoadError = null; gameLoading = true; gameWebView?.reload() }) { Text("Retry") }
                 }
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     factory = { ctx ->
                         WebView(ctx).apply {
                             // Bundled games are loaded with an HTTPS base origin rather than file://.
@@ -377,10 +377,23 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                     gameReady = false
                                 }
                                 override fun onPageFinished(view: WebView, url: String) {
-                                    if (!isLocalGame) gameLoading = false
-                                    else view.postDelayed({
+                                    if (!isLocalGame) {
+                                        // A WebView can report onPageFinished even when the remote
+                                        // game document is empty. Do not silently present a blank
+                                        // game surface as if it had loaded successfully.
+                                        gameLoading = false
+                                        view.postDelayed({
+                                            if (gameLoadError == null && view.url == url) {
+                                                view.evaluateJavascript("(function(){var b=document.body;return !b || (b.children.length===0 && !b.innerText.trim())})()") { result ->
+                                                    if (result == "true" && gameLoadError == null) {
+                                                        gameLoadError = "The game URL opened, but the page is empty. Check that the approved URL points directly to the game's index.html file."
+                                                    }
+                                                }
+                                            }
+                                        }, 2500)
+                                    } else view.postDelayed({
                                         if (!gameReady && gameLoadError == null) {
-                                            view.evaluateJavascript("(function(){return JSON.stringify({ready:document.readyState,title:document.title,body:document.body?document.body.innerText.slice(0,180):'no body',canvas:!!document.getElementById('game'),start:!!document.getElementById('start')})})()") { result ->
+                                            view.evaluateJavascript("(function(){return JSON.stringify({ready:document.readyState,title:document.title,body:document.body?document.body.innerText.slice(0,180):'no body',canvas:!!document.querySelector('canvas'),start:!!document.querySelector('button')})})()") { result ->
                                                 gameLoading = false
                                                 gameLoadError = "Game did not initialize. WebView check: $result"
                                             }
@@ -399,10 +412,44 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         gameLoadError = "HTTP ${response.statusCode} ${response.reasonPhrase}"
                                     }
                                 }
+                                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                                    if (request.isForMainFrame) {
+                                        gameLoading = false
+                                        gameLoadError = "Page load error: ${error.description} (code ${error.errorCode})"
+                                    }
+                                }
+                                override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: android.webkit.WebResourceResponse) {
+                                    if (request.isForMainFrame && response.statusCode >= 400) {
+                                        gameLoading = false
+                                        gameLoadError = "HTTP ${response.statusCode} ${response.reasonPhrase}"
+                                    }
+                                }
+                                override fun onReceivedSslError(view: WebView, handler: android.webkit.SslErrorHandler, error: android.net.http.SslError) {
+                                    handler.cancel()
+                                    gameLoading = false
+                                    gameLoadError = "Secure connection failed. Check the game's HTTPS certificate."
+                                }
+                                override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                                    gameLoading = false
+                                    gameLoadError = "The game renderer stopped unexpectedly. Tap Retry to reload."
+                                    return true
+                                }
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                     val target = request.url
-                                    if (isLocalGame) return target.scheme != "https" || target.host != "appassets.androidplatform.net"
-                                    return target.scheme != "https"
+                                    if (isLocalGame) {
+                                        val blocked = target.scheme != "https" || target.host != "appassets.androidplatform.net"
+                                        if (blocked) {
+                                            gameLoading = false
+                                            gameLoadError = "Blocked unsafe navigation: ${target}"
+                                        }
+                                        return blocked
+                                    }
+                                    val blocked = target.scheme != "https"
+                                    if (blocked) {
+                                        gameLoading = false
+                                        gameLoadError = "Blocked non-HTTPS game redirect: ${target}"
+                                    }
+                                    return blocked
                                 }
                             }
                             if (isLocalGame) {
