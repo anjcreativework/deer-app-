@@ -69,24 +69,33 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         zipName = uri?.lastPathSegment?.substringAfterLast('/') ?: "Selected ZIP"
     }
 
-    LaunchedEffect(uid, isAdmin) {
-        val query = if (isAdmin) db.collection("html5_games") else db.collection("html5_games").whereEqualTo("status", "approved")
-        query.addSnapshotListener { snap, err ->
-            if (err != null) { message = err.localizedMessage ?: "Unable to load games."; loading = false }
-            else {
-                games = snap?.documents.orEmpty().mapNotNull { d ->
-                    val owner = d.getString("publisherId").orEmpty()
-                    if (!isAdmin && d.getString("status") != "approved") return@mapNotNull null
-                    if (!isAdmin && d.getString("playUrl").isNullOrBlank()) return@mapNotNull null
-                    Html5Game(d.id, d.getString("title").orEmpty(), d.getString("description").orEmpty(),
-                        d.getString("category").orEmpty(), owner, d.getString("publisherName").orEmpty(),
-                        d.getString("sourceType").orEmpty(), d.getString("sourceUrl").orEmpty(),
-                        d.getString("zipObject").orEmpty(), d.getString("playUrl").orEmpty(),
-                        d.getString("status").orEmpty())
-                }
-                loading = false
+    DisposableEffect(uid, isAdmin) {
+        val registrations = mutableListOf<ListenerRegistration>()
+        val approved = linkedMapOf<String, Html5Game>()
+        val own = linkedMapOf<String, Html5Game>()
+        fun parse(d: com.google.firebase.firestore.DocumentSnapshot): Html5Game = Html5Game(
+            d.id, d.getString("title").orEmpty(), d.getString("description").orEmpty(),
+            d.getString("category").orEmpty(), d.getString("publisherId").orEmpty(),
+            d.getString("publisherName").orEmpty(), d.getString("sourceType").orEmpty(),
+            d.getString("sourceUrl").orEmpty(), d.getString("zipObject").orEmpty(),
+            d.getString("playUrl").orEmpty(), d.getString("status").orEmpty())
+        fun publish() { games = (approved.values + own.values).distinctBy { it.id }; loading = false }
+        if (isAdmin) {
+            registrations += db.collection("html5_games").addSnapshotListener { snap, err ->
+                if (err != null) message = err.localizedMessage ?: "Unable to load admin submissions."
+                else { games = snap?.documents.orEmpty().map(::parse); loading = false }
+            }
+        } else {
+            registrations += db.collection("html5_games").whereEqualTo("status", "approved").addSnapshotListener { snap, err ->
+                if (err != null) message = err.localizedMessage ?: "Unable to load approved games."
+                else { approved.clear(); snap?.documents.orEmpty().map(::parse).forEach { approved[it.id] = it }; publish() }
+            }
+            registrations += db.collection("html5_games").whereEqualTo("publisherId", uid).addSnapshotListener { snap, err ->
+                if (err != null) message = err.localizedMessage ?: "Unable to load your submissions."
+                else { own.clear(); snap?.documents.orEmpty().map(::parse).forEach { own[it.id] = it }; publish() }
             }
         }
+        onDispose { registrations.forEach { it.remove() } }
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
