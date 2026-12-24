@@ -231,6 +231,8 @@ if not asset.is_file():
 rules_path = Path("firestore.rules")
 rules = rules_path.read_text()
 start = rules.find("    // --- HTML5 GAMES ---")
+if start < 0:
+    start = rules.find("    // --- DEER HTML5 GAMES ---")
 end = rules.find("    match /game_invites/{inviteId}", start)
 if start < 0 or end < 0:
     raise SystemExit("Cannot locate HTML5 Games Firestore rules.")
