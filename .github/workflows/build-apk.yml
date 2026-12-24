@@ -26,6 +26,8 @@ jobs:
           cp app/google-services.json /tmp/deer-google-services.json
           cp -a app/src /tmp/deer-app-src
           cp app/build.gradle.kts /tmp/deer-app-build.gradle.kts
+          cp firestore.rules /tmp/deer-firestore.rules
+          cp storage.rules /tmp/deer-storage.rules
 
       - name: Extract Android project
         run: |
@@ -33,6 +35,8 @@ jobs:
           rm -rf app/src
           cp -a /tmp/deer-app-src app/src
           cp /tmp/deer-app-build.gradle.kts app/build.gradle.kts
+          cp /tmp/deer-firestore.rules firestore.rules
+          cp /tmp/deer-storage.rules storage.rules
           mkdir -p app
           cp /tmp/deer-google-services.json app/google-services.json
           test -f settings.gradle.kts
@@ -50,7 +54,10 @@ jobs:
           python3 .github/scripts/apply_spark_security.py
           python3 .github/scripts/apply_spark_rules.py
           python3 .github/scripts/apply_admob_sdk.py
+          python3 .github/scripts/apply_deer_bubble_shooter.py
           grep -q 'com.anjcreativework.deer' app/build.gradle.kts
+          test -f app/src/main/assets/games/bubble-shooter/index.html
+          grep -q 'builtin_bubble_shooter' app/src/main/java/com/example/ui/screens/Html5GamesScreen.kt
 
       - name: Set up JDK
         uses: actions/setup-java@v4
@@ -85,6 +92,7 @@ jobs:
           path: |
             app/build/outputs/apk/debug/*.apk
             firestore.rules
+            storage.rules
           if-no-files-found: error
           retention-days: 14
 
