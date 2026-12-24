@@ -399,6 +399,9 @@ fun ProfileScreen(
     val themeMode by ThemePreferences.themeMode.collectAsStateWithLifecycle()
     var showEditDialog by remember { mutableStateOf(false) }
     var showPeopleList by remember { mutableStateOf<String?>(null) }
+    var showProfileGameShare by remember { mutableStateOf(false) }
+    var profileGameTitle by remember { mutableStateOf("") }
+    var profileGameUrl by remember { mutableStateOf("") }
     fun openProfileLink(raw: String, kind: String) {
         val value = raw.trim()
         if (value.isBlank()) return
@@ -447,6 +450,7 @@ fun ProfileScreen(
                 }
                 if (isSelf) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { showProfileGameShare = true }, modifier = Modifier.testTag("profile_share_game_button")) { Text("Share game") }
                         IconButton(onClick = onOpenNotifications, modifier = Modifier.testTag("open_notifications_button")) {
                             Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = MaterialTheme.colorScheme.primary)
                         }
@@ -838,6 +842,32 @@ fun ProfileScreen(
         )
     }
 
+    if (showProfileGameShare) {
+        AlertDialog(
+            onDismissRequest = { showProfileGameShare = false },
+            title = { Text("Share a DEER game") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = profileGameTitle, onValueChange = { profileGameTitle = it.take(70) }, label = { Text("Game name") }, singleLine = true)
+                    OutlinedTextField(value = profileGameUrl, onValueChange = { profileGameUrl = it.trim().take(1000) }, label = { Text("Approved game HTTPS URL") }, singleLine = true)
+                    Text("Use the approved HTTPS play link from DEER Games.", color = DeerTextSecondary)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = profileGameTitle.isNotBlank() && profileGameUrl.startsWith("https://"), onClick = {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, profileGameTitle.trim() + "\nPlay on DEER: " + profileGameUrl.trim())
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Share DEER game"))
+                    profileGameTitle = ""
+                    profileGameUrl = ""
+                    showProfileGameShare = false
+                }) { Text("Share") }
+            },
+            dismissButton = { TextButton(onClick = { showProfileGameShare = false }) { Text("Cancel") } }
+        )
+    }
     if (showEditDialog) {
         EditProfileDialog(
             profile = profile,
