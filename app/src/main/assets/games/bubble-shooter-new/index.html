@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10182f">
+<title>DEER Bubble Shooter</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10182f;color:#fff;font-family:Arial,system-ui,sans-serif;touch-action:manipulation}
+#app{height:100%;height:100dvh;max-width:520px;margin:auto;padding:9px;display:flex;flex-direction:column;gap:8px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:10px 13px;border-radius:15px;background:#202d50;border:1px solid #40517e}
+.logo{font-size:17px;font-weight:900;color:#75ead5}.sub{font-size:11px;color:#c1cbe8;margin-top:3px}
+.stats{display:flex;gap:14px}.stat{text-align:center;font-size:10px;color:#c1cbe8}.stat b{display:block;font-size:18px;color:#ffd36e;margin-top:2px}
+#arena{position:relative;flex:1;min-height:0;overflow:hidden;border-radius:18px;border:1px solid #3b4c78;background:radial-gradient(ellipse at 50% 0%,#26375f 0%,#182444 58%,#111a33 100%)}
+#bubbles{position:absolute;inset:8px 5px 76px}
+.bubble{position:absolute;border-radius:50%;border:2px solid #ffffff55;box-shadow:inset -5px -7px 10px #0005,inset 3px 4px 8px #ffffff88,0 3px 5px #0005}
+#launcher{position:absolute;width:54px;height:54px;bottom:12px;left:50%;transform:translateX(-50%);border-radius:50%;border:3px solid #ffffffaa;background:radial-gradient(circle at 32% 25%,#fff,#75ead5 38%,#167b9a 100%);box-shadow:0 0 18px #75ead555}
+#current{position:absolute;width:30px;height:30px;bottom:22px;left:50%;transform:translateX(-50%);border-radius:50%;border:2px solid #ffffffaa;box-shadow:inset -4px -5px 7px #0005,inset 3px 3px 6px #fff8}
+#projectile{position:absolute;width:30px;height:30px;border-radius:50%;display:none;z-index:3;border:2px solid #ffffffaa;box-shadow:inset -4px -5px 7px #0005,inset 3px 3px 6px #fff8}
+#aim{position:absolute;height:2px;width:100px;left:50%;bottom:39px;transform-origin:left center;background:repeating-linear-gradient(90deg,#fff 0 5px,transparent 5px 10px);opacity:.7}
+#hint{position:absolute;left:8px;right:8px;bottom:76px;text-align:center;color:#d5def7;font-size:11px;pointer-events:none}
+#startScreen{position:absolute;z-index:5;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:#0b1428dd}
+.panel{width:min(100%,330px);padding:23px 20px;border-radius:21px;text-align:center;background:#243354;border:1px solid #52658f;box-shadow:0 15px 38px #0008}
+.panel h1{margin:0 0 8px;color:#75ead5;font-size:25px}.panel p{font-size:13px;line-height:1.55;color:#d5def7;margin:8px 0 18px}
+button{width:100%;min-height:52px;border:0;border-radius:14px;background:linear-gradient(120deg,#75ead5,#43b8d5);color:#10213b;font-size:16px;font-weight:900}
+.bottom{display:flex;align-items:center;justify-content:space-between;padding:3px 4px;color:#c1cbe8;font-size:11px}#nextColor{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:middle;margin-left:4px}
+#message{position:absolute;z-index:7;top:8px;left:8px;right:8px;padding:8px;border-radius:9px;background:#461f2a;color:#fff0f0;font-size:11px;display:none;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div id="app">
+ <header class="top"><div><div class="logo">🦌 DEER BUBBLE BLAST</div><div class="sub">A fresh DEER arcade game</div></div><div class="stats"><div class="stat">SCORE<b id="score">0</b></div><div class="stat">LEVEL<b id="level">1</b></div><div class="stat">BEST<b id="best">0</b></div></div></header>
+ <main id="arena" aria-label="Bubble Shooter game area">
+  <div id="bubbles"></div><div id="aim"></div><div id="launcher"></div><div id="current"></div><div id="projectile"></div>
+  <div id="hint">Drag to aim • Release to shoot</div>
+  <div id="message"></div>
+  <div id="startScreen"><div class="panel"><h1>Bubble Shooter</h1><p>Match 3 or more bubbles of the same colour. Clear the board and beat your best score!</p><button id="play">START GAME</button></div></div>
+ </main>
+ <footer class="bottom"><span>🎯 Match 3+ same colours</span><span>Next <i id="nextColor"></i></span></footer>
+</div>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const arena=$("arena"),field=$("bubbles"),startScreen=$("startScreen"),message=$("message");
+const palette=["#ff647c","#ffc857","#54d6c6","#7890ff","#c77dff","#ff985c"];
+const C=8,R=12;let grid=[],score=0,level=1,best=0,current=0,next=1,active=false,shot=null,aimAngle=-Math.PI/2,raf=0,cellSize=34;
+try{best=Number(localStorage.getItem("deer_bubble_blast_best")||0)||0}catch(e){}
+function setError(e){message.style.display="block";message.textContent="Game error: "+(e&&e.message?e.message:String(e));}
+window.addEventListener("error",e=>setError(e.error||e.message));
+function hud(){$("score").textContent=score;$("level").textContent=level;$("best").textContent=best;$("nextColor").style.background=palette[next];$("current").style.background=palette[current];}
+function geometry(){const w=arena.clientWidth;cellSize=Math.max(26,Math.min(39,(w-18)/C));}
+function xy(r,c){const w=arena.clientWidth;const offset=(r%2)*cellSize/2;return{x:(w-C*cellSize)/2+cellSize/2+c*cellSize+offset,y:12+cellSize/2+r*cellSize*.88};}
+function makeBubble(r,c,color){const el=document.createElement("div");el.className="bubble";el.style.width=el.style.height=(cellSize-3)+"px";el.style.background="radial-gradient(circle at 30% 25%,#fff,"+palette[color]+" 32%,"+palette[color]+" 70%,#0008)";const p=xy(r,c);el.style.left=(p.x-cellSize/2)+"px";el.style.top=(p.y-cellSize/2)+"px";field.appendChild(el);return el;}
+function clear(){field.replaceChildren();grid=Array.from({length:R},()=>Array(C).fill(null));}
+function paint(){field.replaceChildren();grid.forEach((row,r)=>row.forEach((b,c)=>{if(b){b.node=makeBubble(r,c,b.color)}}));}
+function seed(){clear();const count=Math.min(5+Math.floor((level-1)/2),9);for(let r=0;r<count;r++)for(let c=0;c<C-(r%2);c++){if(Math.random()>.09)grid[r][c]={color:Math.floor(Math.random()*Math.min(5,3+Math.floor(level/3))),node:null};}paint();}
+function neighbors(r,c){return [[r,c-1],[r,c+1],[r-1,c],[r-1,c+(r%2?0:-1)],[r+1,c],[r+1,c+(r%2?0:-1)]];}
+function groupAt(r,c,color){const stack=[[r,c]],seen=new Set(),out=[];while(stack.length){const [y,x]=stack.pop(),k=y+":"+x;if(seen.has(k))continue;seen.add(k);const b=grid[y]&&grid[y][x];if(!b||b.color!==color)continue;out.push([y,x]);neighbors(y,x).forEach(n=>stack.push(n));}return out;}
+function removeDisconnected(){const seen=new Set(),stack=[];for(let c=0;c<C;c++)if(grid[0][c])stack.push([0,c]);while(stack.length){const [r,c]=stack.pop(),k=r+":"+c;if(seen.has(k)||!grid[r]||!grid[r][c])continue;seen.add(k);neighbors(r,c).forEach(n=>stack.push(n));}let n=0;grid.forEach((row,r)=>row.forEach((b,c)=>{if(b&&!seen.has(r+":"+c)){grid[r][c]=null;n++;}}));score+=n*15;}
+function nearest(x,y){let bestSlot=null,dmin=1e9;for(let r=0;r<R;r++)for(let c=0;c<C-(r%2);c++)if(!grid[r][c]){const p=xy(r,c),d=Math.hypot(p.x-x,p.y-y);if(d<dmin){dmin=d;bestSlot={r,c};}}return bestSlot;}
+function end(title,body,button,fn){active=false;cancelAnimationFrame(raf);startScreen.style.display="flex";startScreen.innerHTML='<div class="panel"><h1>'+title+'</h1><p>'+body+'</p><button id="again">'+button+'</button></div>';$("again").addEventListener("click",fn);}
+function shoot(){if(!active||shot)return;shot={x:arena.clientWidth/2,y:arena.clientHeight-48,vx:Math.cos(aimAngle)*7,vy:Math.sin(aimAngle)*7,color:current};$("projectile").style.display="block";$("projectile").style.background=palette[current];}
+function settle(x,y,color){const slot=nearest(x,y);if(!slot)return;grid[slot.r][slot.c]={color,node:null};const found=groupAt(slot.r,slot.c,color);if(found.length>=3){found.forEach(([r,c])=>grid[r][c]=null);score+=found.length*10;removeDisconnected();}current=next;next=Math.floor(Math.random()*Math.min(5,3+Math.floor(level/3)));paint();hud();if(grid.every(row=>row.every(v=>!v))){level++;score+=100;best=Math.max(best,score);try{localStorage.setItem("deer_bubble_blast_best",String(best))}catch(e){}hud();end("Level complete!","Great shooting. Ready for the next board?","NEXT LEVEL",()=>{seed();active=true;startScreen.style.display="none";raf=requestAnimationFrame(tick);});return;}if(grid.some((row,r)=>row.some(b=>b&&xy(r,0).y>arena.clientHeight-105))){end("Game over","Your score: "+score,"PLAY AGAIN",newGame);return;}}
+function tick(){if(!active)return;if(shot){shot.x+=shot.vx;shot.y+=shot.vy;if(shot.x<15||shot.x>arena.clientWidth-15)shot.vx*=-1;let hit=shot.y<18;grid.forEach((row,r)=>row.forEach((b,c)=>{if(b){const p=xy(r,c);if(Math.hypot(p.x-shot.x,p.y-shot.y)<cellSize-2)hit=true;}}));const p=$("projectile");p.style.left=(shot.x-15)+"px";p.style.top=(shot.y-15)+"px";if(hit||shot.y<0){const s=shot;shot=null;p.style.display="none";settle(s.x,s.y,s.color);}}raf=requestAnimationFrame(tick);}
+function aim(e){const rect=arena.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top,cx=arena.clientWidth/2,cy=arena.clientHeight-48;let a=Math.atan2(y-cy,x-cx);if(a>-0.2)a=-0.2;if(a< -Math.PI+0.2)a=-Math.PI+0.2;aimAngle=a;$("aim").style.transform="rotate("+a+"rad)";$("aim").style.width=Math.min(130,arena.clientWidth*.35)+"px";}
+function newGame(){cancelAnimationFrame(raf);score=0;level=1;shot=null;active=false;current=Math.floor(Math.random()*3);next=Math.floor(Math.random()*3);$("projectile").style.display="none";geometry();seed();hud();$("aim").style.transform="rotate(-1.5708rad)";startScreen.style.display="flex";startScreen.innerHTML='<div class="panel"><h1>Bubble Shooter</h1><p>Match 3 or more bubbles of the same colour. Clear the board and beat your best score!</p><button id="play">START GAME</button></div>';$("play").addEventListener("click",start);}
+function start(){startScreen.style.display="none";active=true;raf=requestAnimationFrame(tick);}
+arena.addEventListener("pointerdown",e=>{if(!active)return;arena.setPointerCapture(e.pointerId);aim(e);});
+arena.addEventListener("pointermove",e=>{if(active&&e.buttons)aim(e);});
+arena.addEventListener("pointerup",e=>{if(active){aim(e);shoot();}});
+$("play").addEventListener("click",start);
+window.addEventListener("resize",()=>{geometry();paint();});
+try{geometry();seed();hud();window.DEER_GAME={restart:newGame,getState:()=>({score,level,best})};if(window.DEER_NATIVE&&window.DEER_NATIVE.onGameReady)window.DEER_NATIVE.onGameReady();}catch(e){setError(e);}
+})();
+</script>
+</body>
+</html>
