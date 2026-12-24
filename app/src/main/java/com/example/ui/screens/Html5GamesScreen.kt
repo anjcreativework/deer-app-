@@ -1,13 +1,17 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -161,9 +165,17 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 Text("Submit a hosted HTTPS game URL or upload a ZIP package. Every submission stays private until admin approval.", color = DeerTextSecondary)
                                 OutlinedTextField(title, { title = it.take(70) }, label = { Text("Game title") }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(description, { description = it.take(400) }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     listOf("Arcade", "Puzzle", "Racing", "Strategy", "Casual").forEach { c ->
-                                        FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c) })
+                                        FilterChip(
+                                            modifier = Modifier.widthIn(min = 94.dp),
+                                            selected = category == c,
+                                            onClick = { category = c },
+                                            label = { Text(c, maxLines = 1, softWrap = false) }
+                                        )
                                     }
                                 }
                                 OutlinedTextField(hostedUrl, { hostedUrl = it.trim() }, label = { Text("Hosted game HTTPS URL (optional)") }, modifier = Modifier.fillMaxWidth())
@@ -285,33 +297,119 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     }
 
     selected?.let { game ->
+        var gameLoading by remember(game.id) { mutableStateOf(true) }
+        var gameLoadError by remember(game.id) { mutableStateOf<String?>(null) }
+        var gameWebView by remember(game.id) { mutableStateOf<WebView?>(null) }
+        var gameReady by remember(game.id) { mutableStateOf(false) }
         Dialog(onDismissRequest = { selected = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().padding(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(game.title, color = DeerTextPrimary, style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = { selected = null }) { Text("Close") }
                 }
+                if (gameLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                gameLoadError?.let { error ->
+                    Text("Game load failed: $error", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
+                    TextButton(onClick = { gameLoadError = null; gameLoading = true; gameWebView?.reload() }) { Text("Retry") }
+                }
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
                         WebView(ctx).apply {
+                            // Bundled games are loaded with an HTTPS base origin rather than file://.
+                            // This avoids Android WebView file-origin restrictions and enables DOM storage.
+                            val isLocalGame = game.sourceType.equals("builtin", ignoreCase = true) || game.id == "builtin_bubble_shooter" || game.title.trim().equals("Bubble Shooter", ignoreCase = true)
+                            gameWebView = this
+                            setBackgroundColor(android.graphics.Color.BLACK)
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.databaseEnabled = true
                             settings.safeBrowsingEnabled = true
                             settings.javaScriptCanOpenWindowsAutomatically = false
                             settings.setSupportMultipleWindows(false)
+                            settings.mediaPlaybackRequiresUserGesture = false
+                            // Never expose file:// access. The bundled game is injected as HTML
+                            // under a virtual HTTPS origin via loadDataWithBaseURL below.
                             settings.allowFileAccess = false
                             settings.allowContentAccess = false
+                            settings.allowFileAccessFromFileURLs = false
+                            settings.allowUniversalAccessFromFileURLs = false
                             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                            webChromeClient = WebChromeClient()
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                    val target = request.url
-                                    val base = android.net.Uri.parse(game.playUrl)
-                                    return target.scheme != "https" || target.host != base.host
+                            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage): Boolean {
+                                    android.util.Log.e("DEER_GAME_WEB", "${consoleMessage.message()} -- ${consoleMessage.sourceId()}:${consoleMessage.lineNumber()}")
+                                    return true
                                 }
                             }
-                            loadUrl(game.playUrl)
+                            val gameAssetLoader = if (isLocalGame) {
+                                WebViewAssetLoader.Builder()
+                                    .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(ctx))
+                                    .build()
+                            } else null
+                            if (isLocalGame) {
+                                addJavascriptInterface(object {
+                                    @JavascriptInterface
+                                    fun onGameReady() {
+                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                            gameReady = true
+                                            gameLoading = false
+                                            gameLoadError = null
+                                        }
+                                    }
+                                    @JavascriptInterface
+                                    fun onGameError(error: String, line: Int) {
+                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                            gameLoading = false
+                                            gameLoadError = "Game JavaScript error: $error (line $line)"
+                                        }
+                                    }
+                                }, "DEER_NATIVE")
+                            }
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
+                                    return gameAssetLoader?.shouldInterceptRequest(request.url)
+                                        ?: super.shouldInterceptRequest(view, request)
+                                }
+                                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                                    gameLoading = true
+                                    gameLoadError = null
+                                    gameReady = false
+                                }
+                                override fun onPageFinished(view: WebView, url: String) {
+                                    if (!isLocalGame) gameLoading = false
+                                    else view.postDelayed({
+                                        if (!gameReady && gameLoadError == null) {
+                                            view.evaluateJavascript("(function(){return JSON.stringify({ready:document.readyState,title:document.title,body:document.body?document.body.innerText.slice(0,180):'no body',canvas:!!document.getElementById('game'),start:!!document.getElementById('start')})})()") { result ->
+                                                gameLoading = false
+                                                gameLoadError = "Game did not initialize. WebView check: $result"
+                                            }
+                                        }
+                                    }, 8000)
+                                }
+                                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                                    if (request.isForMainFrame) {
+                                        gameLoading = false
+                                        gameLoadError = "Page load error: ${error.description} (code ${error.errorCode})"
+                                    }
+                                }
+                                override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: android.webkit.WebResourceResponse) {
+                                    if (request.isForMainFrame && response.statusCode >= 400) {
+                                        gameLoading = false
+                                        gameLoadError = "HTTP ${response.statusCode} ${response.reasonPhrase}"
+                                    }
+                                }
+                                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                    val target = request.url
+                                    if (isLocalGame) return target.scheme != "https" || target.host != "appassets.androidplatform.net"
+                                    return target.scheme != "https"
+                                }
+                            }
+                            if (isLocalGame) {
+                                loadUrl("https://appassets.androidplatform.net/assets/games/bubble-shooter/index.html")
+                            } else {
+                                loadUrl(game.playUrl)
+                            }
                         }
                     }
                 )

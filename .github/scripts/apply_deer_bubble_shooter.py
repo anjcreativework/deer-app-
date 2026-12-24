@@ -7,6 +7,45 @@ def replace_once(path, old, new, label):
         print("Already applied:", label)
         return
     if old not in s:
+        if label == "secure local asset WebView and native AdMob bridge" and "WebViewAssetLoader" in s:
+            print("Already applied: WebViewAssetLoader-based secure app-assets loading")
+            return
+        if label == "secure local asset WebView and native AdMob bridge" and "loadDataWithBaseURL(" in s and "appassets.androidplatform.net" in s:
+            print("Already applied: secure HTTPS app-assets WebView loading")
+            return
+        if label == "secure local asset WebView and native AdMob bridge" and "loadDataWithBaseURL(" in s and "appassets.androidplatform.net" in s:
+            print("Already applied: virtual HTTPS app-assets WebView loading")
+            return
+        if label == "secure local asset WebView and native AdMob bridge" and "var gameLoading by remember" in s:
+            # Preserve diagnostic WebView support while adding the built-in local game and AdMob bridge.
+            s = s.replace("                        WebView(ctx).apply {\n                            gameWebView = this\n", "                        WebView(ctx).apply {\n                            val isLocalGame = game.sourceType == \"builtin\"\n                            gameWebView = this\n", 1)
+            s = s.replace("                            settings.allowFileAccess = false\n                            settings.allowContentAccess = false\n", "                            settings.allowFileAccess = isLocalGame\n                            settings.allowContentAccess = false\n                            settings.allowFileAccessFromFileURLs = false\n                            settings.allowUniversalAccessFromFileURLs = false\n", 1)
+            marker = """                            webViewClient = object : WebViewClient() {
+                                override fun onPageStarted"""
+            bridge = """                            if (isLocalGame) {
+                                addJavascriptInterface(object {
+                                    @JavascriptInterface
+                                    fun onLevelComplete(level: Int) { levelAdHandler.value(level) }
+                                }, "DEER_ADS")
+                            }
+                            webViewClient = object : WebViewClient() {
+                                override fun onPageStarted"""
+            if marker in s:
+                s = s.replace(marker, bridge, 1)
+            old_nav = """                                    // HTML5 games commonly redirect to a CDN or load through another HTTPS host.
+                                    // Allow secure HTTPS navigation across hosts; block unsafe schemes.
+                                    return request.url.scheme != "https" """
+            new_nav = """                                    val target = request.url
+                                    if (isLocalGame) {
+                                        return !(target.scheme == "file" && target.path.orEmpty().startsWith("/android_asset/"))
+                                    }
+                                    // Hosted HTML5 games may redirect to a CDN or another HTTPS host.
+                                    return target.scheme != "https" """
+            if old_nav in s:
+                s = s.replace(old_nav, new_nav, 1)
+            p.write_text(s)
+            print("Applied: built-in game support to diagnostic WebView")
+            return
         raise SystemExit("Missing patch anchor: " + label)
     p.write_text(s.replace(old, new, 1))
     print("Applied:", label)
@@ -291,3 +330,13 @@ storage = storage.replace(
 )
 storage_path.write_text(storage)
 print("DEER Bubble Shooter integration and game permissions prepared.")
+
+# CI verification: build against the latest HTML5 WebView and Publisher UI fixes.
+
+# Rebuild after correcting the packaged Bubble Shooter file-asset WebView origin.
+
+# Rebuild after fixing the Bubble Shooter canvas pre-initialization crash.
+
+# CI trigger: validate the virtual-HTTPS-origin WebView loader and single-file game asset.
+
+# Validate WebViewAssetLoader-based bundled game loading and JS readiness bridge.

@@ -32,10 +32,12 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:8px;fon
 <script>
 (()=> {
 "use strict";
+window.addEventListener('error',function(e){try{if(window.DEER_NATIVE&&window.DEER_NATIVE.onGameError)window.DEER_NATIVE.onGameError(e.message||'Unknown error',e.lineno||0)}catch(_){}});
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 const $=id=>document.getElementById(id);
+const safeStorage={get:key=>{try{return window.localStorage.getItem(key)}catch(_){return null}},set:(key,value)=>{try{window.localStorage.setItem(key,value)}catch(_){}}};
 const R=17, ROWS=10, COLS=9, COLORS=['#ff5d73','#ffc857','#58d6c8','#7d8cff','#c77dff','#ff914d'];
-let W=360,H=600,scale=1,grid=[],level=1,score=0,best=+(localStorage.getItem('deerBubbleBest')||0),shots=0,active=null,nextColor=0,aimX=180,aimY=300,projectile=null,playing=false;
+let W=360,H=600,scale=1,grid=[],level=1,score=0,best=+(safeStorage.get('deerBubbleBest')||0),shots=0,active=null,nextColor=0,aimX=180,aimY=300,projectile=null,playing=false;
 $('best').textContent=best;
 const randColor=()=>Math.floor(Math.random()*Math.min(COLORS.length,Math.max(3,3+Math.floor(level/3))));
 function resize(){const r=canvas.getBoundingClientRect();const d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);W=r.width;H=r.height;scale=d;ctx.setTransform(d,0,0,d,0,0);aimX=W/2;aimY=H*.7;draw()}
@@ -50,7 +52,7 @@ function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#ffffff0a';for(let y=20;y<
 grid.forEach((row)=>row.forEach((b)=>{if(b)drawBubble(b.x,b.y,b.c)}));
 const shooter={x:W/2,y:H-43};ctx.beginPath();ctx.arc(shooter.x,shooter.y,24,0,7);ctx.fillStyle='#ffffff12';ctx.fill();
 if(!projectile){let dx=aimX-shooter.x,dy=aimY-shooter.y,a=Math.atan2(dy,dx);a=Math.max(-Math.PI+.2,Math.min(-.2,a));ctx.setLineDash([5,7]);ctx.strokeStyle='#ffffff70';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(shooter.x,shooter.y);ctx.lineTo(shooter.x+Math.cos(a)*Math.min(W*.85,260),shooter.y+Math.sin(a)*Math.min(W*.85,260));ctx.stroke();ctx.setLineDash([])}
-drawBubble(shooter.x,shooter.y,active,R+1);if(projectile)drawBubble(projectile.x,projectile.y,projectile.c);
+if(active!==null)drawBubble(shooter.x,shooter.y,active,R+1);if(projectile)drawBubble(projectile.x,projectile.y,projectile.c);
 }
 function nearestSlot(x,y){let bestSlot=null,dist=Infinity;for(let r=0;r<ROWS;r++)for(let c=0;c<COLS-(r%2?1:0);c++){if(grid[r]?.[c])continue;const p=center(r,c),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;bestSlot={r,c,p}}}return bestSlot}
 function neighbors(r,c){return [[r,c-1],[r,c+1],[r-1,c],[r-1,c+(r%2?1:-1)],[r+1,c],[r+1,c+(r%2?1:-1)]]}
@@ -60,8 +62,8 @@ function shoot(){if(!playing||projectile)return;const sx=W/2,sy=H-43;let a=Math.
 function step(){if(projectile){let p=projectile;p.x+=p.vx;p.y+=p.vy;if(p.x<R||p.x>W-R)p.vx*=-1;let hit=p.y<R+20;for(let row of grid)for(let b of row)if(b&&Math.hypot(b.x-p.x,b.y-p.y)<R*2-2)hit=true;if(hit){let slot=nearestSlot(p.x,p.y);if(slot){while(grid.length<=slot.r)grid.push([]);grid[slot.r][slot.c]=bubble(slot.p.x,slot.p.y,p.c);let m=matchFrom(slot.r,slot.c,p.c);if(m.length>=3){m.forEach(([r,c])=>grid[r][c]=null);score+=m.length*10;dropFloating()}else shots++;}projectile=null;active=nextColor;nextColor=randColor();updateHud();checkEnd();}}
 draw();if(playing)requestAnimationFrame(step)}
 function checkEnd(){let left=grid.some(row=>row.some(Boolean));if(!left){level++;score+=100;levelUp();return}if(grid.some(row=>row.some(b=>b&&b.y>H-100))){gameOver();return}if(shots>=9){shots=0;grid.unshift(Array.from({length:COLS},(_,c)=>Math.random()>.18?bubble(0,0,randColor()):null));positionGrid();}}
-function levelUp(){playing=false;best=Math.max(best,score);localStorage.setItem('deerBubbleBest',best);updateHud();$('overlay').innerHTML=`<div class="dialog"><h2>Level ${level} unlocked! 🎉</h2><p>Great shot! Your score is ${score}. Continue to the next challenge.</p><button id="continue">CONTINUE</button></div>`;$('overlay').style.display='flex';$('continue').onclick=()=>{$('overlay').style.display='none';init();playing=true;step();};notifyLevelUp(level)}
-function gameOver(){playing=false;best=Math.max(best,score);localStorage.setItem('deerBubbleBest',best);updateHud();$('overlay').innerHTML=`<div class="dialog"><h2>Game Over</h2><p>Final score: ${score}<br>Reach the next level and beat your best!</p><button id="again">TRY AGAIN</button></div>`;$('overlay').style.display='flex';$('again').onclick=()=>{level=1;score=0;$('overlay').style.display='none';init();playing=true;step()}}
+function levelUp(){playing=false;best=Math.max(best,score);safeStorage.set('deerBubbleBest',best);updateHud();$('overlay').innerHTML=`<div class="dialog"><h2>Level ${level} unlocked! 🎉</h2><p>Great shot! Your score is ${score}. Continue to the next challenge.</p><button id="continue">CONTINUE</button></div>`;$('overlay').style.display='flex';$('continue').onclick=()=>{$('overlay').style.display='none';init();playing=true;step();};notifyLevelUp(level)}
+function gameOver(){playing=false;best=Math.max(best,score);safeStorage.set('deerBubbleBest',best);updateHud();$('overlay').innerHTML=`<div class="dialog"><h2>Game Over</h2><p>Final score: ${score}<br>Reach the next level and beat your best!</p><button id="again">TRY AGAIN</button></div>`;$('overlay').style.display='flex';$('again').onclick=()=>{level=1;score=0;$('overlay').style.display='none';init();playing=true;step()}}
 function notifyLevelUp(n){try{if(window.DEER_ADS&&typeof window.DEER_ADS.onLevelComplete==='function')window.DEER_ADS.onLevelComplete(n);else window.parent?.postMessage({type:'DEER_AD_REQUEST',format:'interstitial',placement:'bubble_shooter_level_up',level:n},'*')}catch(e){}}
 function point(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
 canvas.addEventListener('pointermove',e=>{const p=point(e);aimX=p.x;aimY=p.y;if(playing)draw()});
@@ -70,6 +72,7 @@ canvas.addEventListener('pointerup',()=>shoot());
 $('start').onclick=()=>{$('overlay').style.display='none';score=0;level=1;init();playing=true;step()};
 window.addEventListener('resize',resize);resize();init();
 window.DEER_GAME={getState:()=>({level,score,best}),restart:()=>{$('overlay').style.display='none';level=1;score=0;init();playing=true;step()}};
+try{if(window.DEER_NATIVE&&window.DEER_NATIVE.onGameReady)window.DEER_NATIVE.onGameReady()}catch(e){}
 })();
 </script>
 </body></html>
