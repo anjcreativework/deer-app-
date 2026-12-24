@@ -1114,30 +1114,4 @@ service cloud.firestore {
 
   }
 }
-))) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','playUrl','reviewedBy','updatedAt'])
-      ) || (
-        request.auth != null &&
-        resource.data.status == 'approved' &&
-        request.resource.data.status == resource.data.status &&
-        request.resource.data.publisherId == resource.data.publisherId &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['playCount','lastPlayedAt']) &&
-        request.resource.data.playCount == resource.data.get('playCount', 0) + 1 &&
-        request.resource.data.lastPlayedAt == request.time
-      );
-      allow delete: if isAdmin();
-    }
 
-    match /game_invites/{inviteId} {
-      allow create: if request.auth != null &&
-        request.resource.data.inviterId == request.auth.uid &&
-        request.resource.data.gameId is string &&
-        request.resource.data.channel == 'share_sheet' &&
-        request.resource.data.createdAt == request.time;
-      allow get, list: if request.auth != null &&
-        (resource.data.inviterId == request.auth.uid || isAdmin());
-      allow update, delete: if false;
-    }
-
-  }
-}
