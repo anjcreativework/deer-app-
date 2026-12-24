@@ -56,7 +56,7 @@ jobs:
           python3 .github/scripts/apply_admob_sdk.py
           python3 .github/scripts/apply_deer_bubble_shooter.py
           grep -q 'com.anjcreativework.deer' app/build.gradle.kts
-          test -f app/src/main/assets/games/bubble-shooter/index.html
+          test -f app/src/main/assets/games/bubble-shooter-new/index.html
           grep -q 'builtin_bubble_shooter' app/src/main/java/com/example/ui/screens/Html5GamesScreen.kt
 
       - name: Set up JDK
