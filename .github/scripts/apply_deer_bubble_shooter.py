@@ -186,18 +186,21 @@ replace_once(screen, """        if (isAdmin) {
         }
 """, "signed-in query guards and actionable permission errors")
 
-replace_once(screen, """                if (games.filter { it.status == "approved" && it.playUrl.isNotBlank() }.isEmpty()) {
-                    Text("No approved games are available yet.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
-                }
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
-                    items(games.filter { it.status == "approved" && it.playUrl.isNotBlank() }, key = { it.id }) { game ->
-""", """                val playableGames = (listOf(bubbleShooter, tapTestGame) + games.filter { it.status == "approved" && it.playUrl.isNotBlank() }).distinctBy { it.id }
-                if (playableGames.isEmpty()) {
-                    Text("No approved games are available yet.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
-                }
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
-                    items(playableGames, key = { it.id }) { game ->
-""", "show Bubble Shooter in Games tab")
+if "isRetiredBuiltInGame" in Path(screen).read_text():
+    print("Skipped retired built-in games: public catalogue intentionally excludes test games.")
+else:
+    replace_once(screen, """                if (games.filter { it.status == "approved" && it.playUrl.isNotBlank() }.isEmpty()) {
+                        Text("No approved games are available yet.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
+                    }
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
+                        items(games.filter { it.status == "approved" && it.playUrl.isNotBlank() }, key = { it.id }) { game ->
+    """, """                val playableGames = (listOf(bubbleShooter, tapTestGame) + games.filter { it.status == "approved" && it.playUrl.isNotBlank() }).distinctBy { it.id }
+                    if (playableGames.isEmpty()) {
+                        Text("No approved games are available yet.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
+                    }
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
+                        items(playableGames, key = { it.id }) { game ->
+    """, "show Bubble Shooter in Games tab")
 
 replace_once(screen, """                                        scope.launch {
                                             runCatching {
