@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.google.firebase.firestore.ListenerRegistration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -96,6 +97,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         }
         when (section) {
             "Games" -> {
+                ExploreNativeAd()
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (games.filter { it.status == "approved" && it.playUrl.isNotBlank() }.isEmpty()) {
                     Text("No approved games are available yet.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
@@ -173,7 +175,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                     "publisherName" to (user.displayName ?: user.email ?: "Publisher"),
                                                     "sourceType" to if (zipUri != null && hostedUrl.isNotBlank()) "both" else if (zipUri != null) "zip" else "url",
                                                     "sourceUrl" to hostedUrl.trim(), "zipObject" to objectKey,
-                                                    "playUrl" to "", "status" to "pending",
+                                                    "playUrl" to "", "status" to "pending", "playCount" to 0L,
                                                     "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
                                                     "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
                                                 )).await()
