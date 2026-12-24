@@ -114,3 +114,13 @@ if "match /html5_games/{gameId}" not in s:
     s = s.replace(anchor, games_rules + anchor, 1)
     p.write_text(s)
     print("Applied DEER HTML5 Games Firestore rules.")
+
+
+# Keep the Explore tab label short and consistent with the requested DEER UI.
+entertainment = Path("app/src/main/java/com/example/ui/screens/EntertainmentScreen.kt")
+if entertainment.exists():
+    content = entertainment.read_text()
+    updated = content.replace('"HTML5 Games"', '"Game"')
+    if updated != content:
+        entertainment.write_text(updated)
+        print("Renamed Explore tab from HTML5 Games to Game.")
