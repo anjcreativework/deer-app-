@@ -313,7 +313,9 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                     TextButton(onClick = { gameLoadError = null; gameLoading = true; gameWebView?.reload() }) { Text("Retry") }
                 }
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    // Keep the WebView inside the remaining Column space so diagnostic
+                    // messages and Retry controls remain visible above it.
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     factory = { ctx ->
                         WebView(ctx).apply {
                             // Bundled games are loaded with an HTTPS base origin rather than file://.
@@ -328,8 +330,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                             settings.javaScriptCanOpenWindowsAutomatically = false
                             settings.setSupportMultipleWindows(false)
                             settings.mediaPlaybackRequiresUserGesture = false
-                            // Never expose file:// access. The bundled game is injected as HTML
-                            // under a virtual HTTPS origin via loadDataWithBaseURL below.
+                            // Never expose file:// access. Bundled assets are served through
+                            // WebViewAssetLoader under the virtual HTTPS appassets origin.
                             settings.allowFileAccess = false
                             settings.allowContentAccess = false
                             settings.allowFileAccessFromFileURLs = false
@@ -375,6 +377,12 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                     gameLoading = true
                                     gameLoadError = null
                                     gameReady = false
+                                    if (isLocalGame) view.postDelayed({
+                                        if (!gameReady && gameLoadError == null) {
+                                            gameLoading = false
+                                            gameLoadError = "Timed out waiting for the bundled game. URL: " + (view.url ?: url)
+                                        }
+                                    }, 12000)
                                 }
                                 override fun onPageFinished(view: WebView, url: String) {
                                     if (!isLocalGame) gameLoading = false
