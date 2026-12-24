@@ -287,6 +287,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     selected?.let { game ->
         var gameLoading by remember(game.id) { mutableStateOf(true) }
         var gameLoadError by remember(game.id) { mutableStateOf<String?>(null) }
+        var gameWebView by remember(game.id) { mutableStateOf<WebView?>(null) }
         Dialog(onDismissRequest = { selected = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().padding(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -296,12 +297,13 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                 if (gameLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 gameLoadError?.let { error ->
                     Text("Game load failed: $error", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
-                    TextButton(onClick = { gameLoadError = null; gameLoading = true }) { Text("Retry") }
+                    TextButton(onClick = { gameLoadError = null; gameLoading = true; gameWebView?.reload() }) { Text("Retry") }
                 }
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
                         WebView(ctx).apply {
+                            gameWebView = this
                             setBackgroundColor(android.graphics.Color.BLACK)
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
