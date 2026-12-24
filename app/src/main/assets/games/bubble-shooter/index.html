@@ -51,7 +51,7 @@ function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#ffffff0a';for(let y=20;y<
 grid.forEach((row)=>row.forEach((b)=>{if(b)drawBubble(b.x,b.y,b.c)}));
 const shooter={x:W/2,y:H-43};ctx.beginPath();ctx.arc(shooter.x,shooter.y,24,0,7);ctx.fillStyle='#ffffff12';ctx.fill();
 if(!projectile){let dx=aimX-shooter.x,dy=aimY-shooter.y,a=Math.atan2(dy,dx);a=Math.max(-Math.PI+.2,Math.min(-.2,a));ctx.setLineDash([5,7]);ctx.strokeStyle='#ffffff70';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(shooter.x,shooter.y);ctx.lineTo(shooter.x+Math.cos(a)*Math.min(W*.85,260),shooter.y+Math.sin(a)*Math.min(W*.85,260));ctx.stroke();ctx.setLineDash([])}
-drawBubble(shooter.x,shooter.y,active,R+1);if(projectile)drawBubble(projectile.x,projectile.y,projectile.c);
+if(active!==null)drawBubble(shooter.x,shooter.y,active,R+1);if(projectile)drawBubble(projectile.x,projectile.y,projectile.c);
 }
 function nearestSlot(x,y){let bestSlot=null,dist=Infinity;for(let r=0;r<ROWS;r++)for(let c=0;c<COLS-(r%2?1:0);c++){if(grid[r]?.[c])continue;const p=center(r,c),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;bestSlot={r,c,p}}}return bestSlot}
 function neighbors(r,c){return [[r,c-1],[r,c+1],[r-1,c],[r-1,c+(r%2?1:-1)],[r+1,c],[r+1,c+(r%2?1:-1)]]}
