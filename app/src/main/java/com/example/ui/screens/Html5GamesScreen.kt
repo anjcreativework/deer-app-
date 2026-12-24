@@ -103,7 +103,10 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                     if (err != null) {
                         message = "Admin review queue could not refresh: " + (err.localizedMessage ?: "Firestore permission/network error")
                     } else if (snap != null) {
-                        adminGames = snap.documents.map(::parse).sortedByDescending { it.status == "pending" }
+                        val allGames = snap.documents.map(::parse)
+                        adminGames = allGames.sortedByDescending { it.status == "pending" }
+                        // Keep the Admin user's public Games tab in sync with approved submissions.
+                        games = allGames.filter { it.status == "approved" }.distinctBy { it.id }
                         loading = false
                         message = null
                     }
@@ -240,13 +243,19 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                 if (zipUri != null) {
                                                     objectKey = CloudflareMediaUploader.uploadGameZip(zipUri!!, zipName)
                                                 }
+                                                // Use the DEER account username, not the Google account display name.
+                                                val accountProfile = db.collection("user_profiles").document(user.uid).get().await()
+                                                val deerUsername = accountProfile.getString("handle")?.trim().orEmpty()
+                                                if (!accountProfile.exists() || deerUsername.isBlank()) {
+                                                    error("Please complete your DEER username in your profile before publishing a game.")
+                                                }
                                                 val ref = db.collection("html5_games").document()
                                                 val submission = hashMapOf<String, Any>(
                                                     "title" to title.trim(),
                                                     "description" to description.trim(),
                                                     "category" to category,
                                                     "publisherId" to user.uid,
-                                                    "publisherName" to (user.displayName ?: user.email ?: "Publisher").take(160),
+                                                    "publisherName" to deerUsername.take(160),
                                                     "sourceType" to if (zipUri != null && hostedUrl.isNotBlank()) "both" else if (zipUri != null) "zip" else "url",
                                                     "sourceUrl" to hostedUrl.trim(),
                                                     "zipObject" to objectKey,
