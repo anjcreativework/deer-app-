@@ -143,12 +143,21 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     if (game.iconUrl.isNotBlank()) {
-                                        AsyncImage(model = game.iconUrl, contentDescription = "${game.title} logo", modifier = Modifier.size(56.dp))
+                                        AsyncImage(model = game.iconUrl, contentDescription = "${game.title} logo", modifier = Modifier.size(76.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                    } else {
+                                        Surface(modifier = Modifier.size(76.dp), shape = MaterialTheme.shapes.large, color = DeerCyan.copy(alpha = 0.12f)) {
+                                            Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                Text(game.title.take(1).uppercase(Locale.ROOT), color = DeerCyan, style = MaterialTheme.typography.headlineLarge)
+                                            }
+                                        }
                                     }
-                                    Text(game.title, style = MaterialTheme.typography.titleMedium, color = DeerCyan)
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(game.title, style = MaterialTheme.typography.titleLarge, color = DeerCyan)
+                                        Text(game.category.uppercase(Locale.ROOT), color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
                                 Text(game.description, color = DeerTextPrimary)
-                                Text("${game.category} · Publisher: ${game.publisherName}", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                Text("By ${game.publisherName}", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = {
                                         selected = game
@@ -245,9 +254,9 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                 }
                                                 // Use the DEER account username, not the Google account display name.
                                                 val accountProfile = db.collection("user_profiles").document(user.uid).get().await()
-                                                val deerUsername = accountProfile.getString("handle")?.trim().orEmpty()
+                                                val deerUsername = accountProfile.getString("displayName")?.trim().orEmpty()
                                                 if (!accountProfile.exists() || deerUsername.isBlank()) {
-                                                    error("Please complete your DEER username in your profile before publishing a game.")
+                                                    error("Please add your name to your DEER profile before publishing a game.")
                                                 }
                                                 val ref = db.collection("html5_games").document()
                                                 val submission = hashMapOf<String, Any>(
@@ -270,6 +279,11 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                 message = "Saving your game to DEER…"
                                                 withTimeoutOrNull(30_000L) { ref.set(submission).await() }
                                                     ?: error("Firebase did not confirm the save within 30 seconds. Check your internet connection and retry.")
+                                                val saved = withTimeoutOrNull(15_000L) { ref.get(com.google.firebase.firestore.Source.SERVER).await() }
+                                                    ?: error("Submission could not be verified by the server. Your form was kept; please retry.")
+                                                if (!saved.exists() || saved.getString("status") != "pending") {
+                                                    error("Submission was not stored as pending. Your form was kept; please retry.")
+                                                }
                                                 val logoWasSkipped = iconUri != null && gameIconUrl.isBlank()
                                                 title = ""; description = ""; hostedUrl = ""; zipUri = null; zipName = ""; iconUri = null; iconName = ""
                                                 message = if (logoWasSkipped) {
