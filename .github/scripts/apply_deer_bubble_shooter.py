@@ -71,7 +71,7 @@ replace_once(screen, "    var busy by remember { mutableStateOf(false) }\n", """
     val activity = context as? Activity
     val bubbleShooter = remember {
         Html5Game(
-            id = "builtin_bubble_shooter",
+            id = "builtin_bubble_shooter_fresh",
             title = "Bubble Shooter",
             description = "Aim, match 3 or more bubbles, clear the board and unlock new levels.",
             category = "Puzzle",
@@ -80,7 +80,7 @@ replace_once(screen, "    var busy by remember { mutableStateOf(false) }\n", """
             sourceType = "builtin",
             sourceUrl = "",
             zipObject = "",
-            playUrl = "file:///android_asset/games/bubble-shooter/index.html",
+            playUrl = "builtin://bubble-shooter-fresh",
             status = "approved"
         )
     }
@@ -283,9 +283,9 @@ replace_once(screen, """                        WebView(ctx).apply {
 """, "secure local asset WebView and native AdMob bridge")
 
 # Ensure both built-in diagnostic games are packaged.
-asset = Path("app/src/main/assets/games/bubble-shooter/index.html")
+asset = Path("app/src/main/assets/games/bubble-shooter-new/index.html")
 if not asset.is_file():
-    raise SystemExit("Bubble Shooter asset is missing from the repository.")
+    raise SystemExit("Fresh Bubble Shooter asset is missing from the repository.")
 tap_asset = Path("app/src/main/assets/games/tap-test/index.html")
 if not tap_asset.is_file():
     raise SystemExit("DEER Tap Test asset is missing from the repository.")
@@ -299,8 +299,8 @@ old_asset_load = """                                val html = ctx.assets.open("
                                     "https://appassets.androidplatform.net/assets/games/bubble-shooter/",
 """
 new_asset_load = """                                val assetPath = when {
-                                    game.id == "builtin_bubble_shooter" || game.title.trim().equals("Bubble Shooter", ignoreCase = true) ->
-                                        "games/bubble-shooter/index.html"
+                                    game.id == "builtin_bubble_shooter_fresh" || game.title.trim().equals("Bubble Shooter", ignoreCase = true) ->
+                                        "games/bubble-shooter-new/index.html"
                                     game.id == "builtin_tap_test" || game.title.trim().equals("DEER Tap Test", ignoreCase = true) ->
                                         "games/tap-test/index.html"
                                     else -> throw IllegalStateException("Unknown built-in game: id=${game.id}, title=${game.title}")
