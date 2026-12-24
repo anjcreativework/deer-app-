@@ -253,15 +253,17 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                     "playUrl" to "",
                                                     "status" to "pending",
                                                     "playCount" to 0L,
-                                                    "iconUrl" to gameIconUrl,
                                                     "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
                                                     "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
                                                 )
+                                                // Only include optional logo metadata when a valid URL was uploaded.
+                                                if (gameIconUrl.isNotBlank()) submission["iconUrl"] = gameIconUrl
                                                 message = "Saving your game to DEER…"
                                                 withTimeoutOrNull(30_000L) { ref.set(submission).await() }
                                                     ?: error("Firebase did not confirm the save within 30 seconds. Check your internet connection and retry.")
+                                                val logoWasSkipped = iconUri != null && gameIconUrl.isBlank()
                                                 title = ""; description = ""; hostedUrl = ""; zipUri = null; zipName = ""; iconUri = null; iconName = ""
-                                                message = if (gameIconUrl.isBlank() && iconUri != null) {
+                                                message = if (logoWasSkipped) {
                                                     "Game submitted successfully without its logo. Admin approval is required before it appears in Games."
                                                 } else {
                                                     "Game submitted successfully. It will appear after admin approval and publishing."
