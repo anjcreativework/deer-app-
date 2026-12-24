@@ -416,7 +416,8 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
         loading = true
         error = null
         try {
-            val type = if (mode == MediaMode.TV) "tv" else "radio"
+            if (mode == MediaMode.JOBS) return@LaunchedEffect
+            val type = "radio"
             val result = db.collection("public_media_channels")
                 .whereEqualTo("countryCode", selectedCountry)
                 .whereEqualTo("type", type)
@@ -436,11 +437,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     logoUrl = doc.getString("logoUrl").orEmpty()
                 )
             }
-            // Sri Lanka gets a populated station directory. TV catalogue entries remain
-            // non-playable until the broadcaster supplies a direct authorised stream.
-            val localDirectory = if (selectedCountry == "LK") {
-                if (type == "tv") sriLankaTvDirectory() else sriLankaRadioDirectory()
-            } else emptyList()
+            val localDirectory = if (selectedCountry == "LK") sriLankaRadioDirectory() else emptyList()
             channels = (databaseChannels + localDirectory.filterNot { local ->
                 databaseChannels.any { it.name.equals(local.name, ignoreCase = true) }
             }).sortedBy { it.name.lowercase() }
@@ -516,7 +513,54 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     
                 }
             }
-            MediaMode.TV, MediaMode.RADIO -> {
+            MediaMode.JOBS -> {
+                Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    var countryMenu by remember { mutableStateOf(false) }
+                    val countries = remember {
+                        Locale.getISOCountries().map { code ->
+                            val locale = Locale("", code)
+                            Triple(code, countryFlag(code), locale.getDisplayCountry(Locale.ENGLISH))
+                        }.sortedBy { it.third }
+                    }
+                    OutlinedButton(onClick = { countryMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("${countryFlag(selectedCountry)}  ${countries.firstOrNull { it.first == selectedCountry }?.third ?: selectedCountry}  ▾")
+                    }
+                    DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }, modifier = Modifier.heightIn(max = 420.dp)) {
+                        countries.forEach { (code, flag, name) ->
+                            DropdownMenuItem(text = { Text("$flag  $name") }, onClick = { selectedCountry = code; countryMenu = false })
+                        }
+                    }
+                    Text("Official Job Vacancies", style = MaterialTheme.typography.titleLarge, color = DeerTextPrimary)
+                    Text("Country-specific employment sources. Listings open from the responsible government portal; DEER does not invent vacancy details.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
+                    val portals = remember(selectedCountry) { officialJobPortals(selectedCountry) }
+                    if (portals.isEmpty()) {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Verified official job portal not added yet", color = DeerTextPrimary, style = MaterialTheme.typography.titleMedium)
+                                Text("We have not added a source for this country because its official employment portal has not yet been verified. No unverified vacancy information is shown.", color = DeerTextSecondary)
+                            }
+                        }
+                    } else {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                            items(portals, key = { it.url }) { portal ->
+                                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(portal.title, style = MaterialTheme.typography.titleMedium, color = DeerCyan)
+                                        Text(portal.description, color = DeerTextPrimary)
+                                        Text(portal.authority, color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                        OutlinedButton(onClick = {
+                                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(portal.url))) }
+                                                .onFailure { saveMessage = it.localizedMessage ?: "Unable to open official job portal." }
+                                        }, modifier = Modifier.fillMaxWidth()) { Text("Open official vacancies") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Text("Safety: verify the employer, closing date and application instructions on the original notice. Never pay an unverified person for a job offer.", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            MediaMode.RADIO -> {
                 Column(Modifier.fillMaxSize().padding(16.dp)) {
                     var countryMenu by remember { mutableStateOf(false) }
                     val countries = remember {
@@ -535,10 +579,10 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (mode == MediaMode.TV) "Free-to-watch Live TV" else "Free FM & Online Radio", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        Text("Free FM & Online Radio", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         if (isAdmin) TextButton(onClick = { showAddChannel = true }) { Text("+ Add channel") }
                     }
-                    Text(if (mode == MediaMode.TV) "Sri Lanka TV · authorized direct streams only · DEER native player" else "Sri Lanka online radio · direct audio streams", color = DeerTextSecondary)
+                    Text("Sri Lanka online radio · direct audio streams", color = DeerTextSecondary)
                     if (mode == MediaMode.RADIO) {
                         Spacer(Modifier.height(10.dp))
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -624,7 +668,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
             title = { Text("Add verified free channel") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Country: $selectedCountry · Type: ${if (mode == MediaMode.TV) "TV" else "Radio"}")
+                    Text("Country: $selectedCountry · Type: Radio")
                     OutlinedTextField(value = newChannelName, onValueChange = { newChannelName = it }, label = { Text("Channel name") }, singleLine = true)
                     OutlinedTextField(value = newStreamUrl, onValueChange = { newStreamUrl = it }, label = { Text("HTTPS stream URL") }, singleLine = true)
                     OutlinedTextField(value = newLanguage, onValueChange = { newLanguage = it }, label = { Text("Language") }, singleLine = true)
@@ -638,7 +682,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val channelType = if (mode == MediaMode.TV) "tv" else "radio"
+                    val channelType = "radio"
                     val streamOk = isNativeStreamUrl(newStreamUrl.trim(), channelType)
                     val sourceOk = newSourceUrl.startsWith("https://")
                     if (newChannelName.isBlank() || !streamOk || !sourceOk || !confirmFreeRights) {
