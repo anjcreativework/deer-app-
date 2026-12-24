@@ -15,5 +15,17 @@ service firebase.storage {
         request.resource.contentType.matches('image/(jpeg|png|webp)');
       allow update, delete: if false;
     }
+
+    // Publisher ZIP submissions are private and cannot be read by other publishers.
+    // Only the owner and admins can inspect the original archive.
+    match /html5_game_submissions/{uid}/{fileName} {
+      allow read: if signedIn() && (request.auth.uid == uid || admin());
+      allow create: if signedIn() && request.auth.uid == uid &&
+        request.resource.size <= 50 * 1024 * 1024 &&
+        request.resource.contentType == 'application/zip' &&
+        fileName.matches('^[A-Za-z0-9._-]{1,160}$');
+      allow update: if false;
+      allow delete: if admin();
+    }
   }
 }
