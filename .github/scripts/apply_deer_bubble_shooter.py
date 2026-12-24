@@ -25,13 +25,13 @@ def replace_once(path, old, new, label):
                 s = s.replace(marker, bridge, 1)
             old_nav = """                                    // HTML5 games commonly redirect to a CDN or load through another HTTPS host.
                                     // Allow secure HTTPS navigation across hosts; block unsafe schemes.
-                                    return request.url.scheme != "https\""""
+                                    return request.url.scheme != "https" """
             new_nav = """                                    val target = request.url
                                     if (isLocalGame) {
                                         return !(target.scheme == "file" && target.path.orEmpty().startsWith("/android_asset/"))
                                     }
                                     // Hosted HTML5 games may redirect to a CDN or another HTTPS host.
-                                    return target.scheme != "https\""""
+                                    return target.scheme != "https" """
             if old_nav in s:
                 s = s.replace(old_nav, new_nav, 1)
             p.write_text(s)
