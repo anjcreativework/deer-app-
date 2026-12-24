@@ -107,6 +107,7 @@ dependencies {
   implementation(libs.androidx.compose.ui.graphics)
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.core.ktx)
+  implementation("androidx.webkit:webkit:1.14.0")
   implementation("androidx.media3:media3-exoplayer:1.6.1")
   implementation("androidx.media3:media3-exoplayer-hls:1.6.1")
   implementation("androidx.media3:media3-exoplayer-dash:1.6.1")
