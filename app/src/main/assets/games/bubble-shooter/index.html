@@ -32,6 +32,7 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:8px;fon
 <script>
 (()=> {
 "use strict";
+window.addEventListener('error',function(e){try{if(window.DEER_NATIVE&&window.DEER_NATIVE.onGameError)window.DEER_NATIVE.onGameError(e.message||'Unknown error',e.lineno||0)}catch(_){}});
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 const $=id=>document.getElementById(id);
 const safeStorage={get:key=>{try{return window.localStorage.getItem(key)}catch(_){return null}},set:(key,value)=>{try{window.localStorage.setItem(key,value)}catch(_){}}};
@@ -71,6 +72,7 @@ canvas.addEventListener('pointerup',()=>shoot());
 $('start').onclick=()=>{$('overlay').style.display='none';score=0;level=1;init();playing=true;step()};
 window.addEventListener('resize',resize);resize();init();
 window.DEER_GAME={getState:()=>({level,score,best}),restart:()=>{$('overlay').style.display='none';level=1;score=0;init();playing=true;step()}};
+try{if(window.DEER_NATIVE&&window.DEER_NATIVE.onGameReady)window.DEER_NATIVE.onGameReady()}catch(e){}
 })();
 </script>
 </body></html>
