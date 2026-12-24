@@ -250,44 +250,7 @@ private fun isNativeStreamUrl(url: String, type: String): Boolean {
  * lineup. A directory listing is NOT proof of an online stream licence. Until a broadcaster
  * publishes a direct authorised HLS/DASH URL, the entry is shown as catalogue-only.
  */
-private fun sriLankaTvDirectory(): List<FreeChannel> {
-    // A catalogue item is not considered playable without a broadcaster-authorised
-    // direct HLS/DASH endpoint. Never use YouTube, websites or third-party IPTV lists.
-    data class Tv(val name: String, val host: String, val logo: String = "", val stream: String = "")
-    val entries = listOf(
-        Tv("Ahasa TV", "ahasatv.lk"),
-        Tv("Asia TV", "asiatvnet.com"),
-        Tv("Charana TV", "charanatv.lk"),
-        Tv("Channel Eye", "rupavahini.lk"),
-        Tv("Hiru TV", "hirutv.lk", "https://i.imgur.com/M66UqPB.png", "https://tv.hiruhost.com:1936/8012/8012/playlist.m3u8"),
-        Tv("ITN", "itn.lk", "https://i.imgur.com/NLu3guG.png"),
-        Tv("Monara TV", "monaratv.lk"),
-        Tv("NDTV Lanka", "ndtvlanka.lk"),
-        Tv("Nethra TV", "itn.lk"),
-        Tv("Rupavahini", "rupavahini.lk"),
-        Tv("Shakthi TV", "shakthitv.lk", "https://i.imgur.com/RX6IwK8.png"),
-        Tv("Sirasa TV", "sirasatv.lk", "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Sirasa_TV_Logo.png/500px-Sirasa_TV_Logo.png"),
-        Tv("Siyatha TV", "siyathatv.lk", "https://i.imgur.com/9Zc8G7i.png"),
-        Tv("Star Tamil TV", "startamil.lk"),
-        Tv("Swarnavahini", "swarnavahini.lk", "https://i.imgur.com/0hnpeq9.png"),
-        Tv("TNL TV", "tnl.lk"),
-        Tv("TV Derana", "derana.lk", "https://i.imgur.com/vToOI2s.png"),
-        Tv("Verbum TV", "verbumtv.com"),
-        Tv("Talent TV", "talenttv.lk")
-    )
-    return entries.mapIndexed { index, item ->
-        FreeChannel(
-            id = "lk_tv_live_$index",
-            name = item.name,
-            countryCode = "LK",
-            type = "tv",
-            streamUrl = item.stream,
-            language = "Sinhala / Tamil / English",
-            sourceUrl = "",
-            logoUrl = item.logo.ifBlank { "https://www.google.com/s2/favicons?domain=${item.host}&sz=256" }
-        )
-    }
-}
+
 
 /**
  * Public direct audio endpoints listed as currently working by FreqTrail's Sri Lanka
