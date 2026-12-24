@@ -105,10 +105,13 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                     } else if (snap != null) {
                         val allGames = snap.documents.map(::parse)
                         adminGames = allGames.sortedByDescending { it.status == "pending" }
-                        // Keep the Admin user's public Games tab in sync with approved submissions.
-                        games = allGames.filter { it.status == "approved" }.distinctBy { it.id }
+                        // Admin accounts can also publish games. Keep approved games in Games
+                        // and this account's own submissions in Publisher.
+                        games = (allGames.filter { it.status == "approved" } +
+                            allGames.filter { it.publisherId == uid }).distinctBy { it.id }
                         loading = false
-                        message = null
+                        // Preserve submission errors: a successful listener snapshot must not
+                        // clear the message after Firestore rolls back a rejected local write.
                     }
                 }
         } else {
