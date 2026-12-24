@@ -220,7 +220,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
             }
             "Admin" -> {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
-                    items(games.filter { it.status != "approved" || it.playUrl.isBlank() }, key = { "admin_${it.id}" }) { game ->
+                    items(games, key = { "admin_${it.id}" }) { game ->
                         var publishUrl by remember(game.id) { mutableStateOf(game.playUrl) }
                         GlassCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -243,27 +243,41 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 OutlinedTextField(publishUrl, { publishUrl = it.trim() }, label = { Text("Approved hosted play URL") }, modifier = Modifier.fillMaxWidth())
                                 Text("For ZIP submissions, inspect and extract the archive safely, then enter the deployed HTTPS URL. Never run untrusted ZIP contents directly inside the app.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(enabled = !busy, onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            runCatching { db.collection("html5_games").document(game.id).update(
-                                                mapOf("status" to "rejected", "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
-                                                    "reviewedBy" to uid)).await()
-                                            }.onFailure { message = it.localizedMessage ?: "Reject failed." }
-                                            busy = false
-                                        }
-                                    }, modifier = Modifier.weight(1f)) { Text("Reject") }
-                                    Button(enabled = !busy && isSafeGameUrl(publishUrl), onClick = {
-                                        busy = true
-                                        scope.launch {
-                                            runCatching { db.collection("html5_games").document(game.id).update(
-                                                mapOf("status" to "approved", "playUrl" to publishUrl,
-                                                    "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
-                                                    "reviewedBy" to uid)).await()
-                                            }.onFailure { message = it.localizedMessage ?: "Approval failed." }
-                                            busy = false
-                                        }
-                                    }, modifier = Modifier.weight(1f)) { Text("Approve & Publish") }
+                                    if (game.status == "approved") {
+                                        OutlinedButton(enabled = !busy, onClick = {
+                                            busy = true
+                                            scope.launch {
+                                                runCatching { db.collection("html5_games").document(game.id).update(
+                                                    mapOf("status" to "suspended",
+                                                        "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                                                        "reviewedBy" to uid)).await()
+                                                }.onFailure { message = it.localizedMessage ?: "Suspend failed." }
+                                                busy = false
+                                            }
+                                        }, modifier = Modifier.weight(1f)) { Text("Suspend game") }
+                                    } else {
+                                        OutlinedButton(enabled = !busy, onClick = {
+                                            busy = true
+                                            scope.launch {
+                                                runCatching { db.collection("html5_games").document(game.id).update(
+                                                    mapOf("status" to "rejected", "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                                                        "reviewedBy" to uid)).await()
+                                                }.onFailure { message = it.localizedMessage ?: "Reject failed." }
+                                                busy = false
+                                            }
+                                        }, modifier = Modifier.weight(1f)) { Text("Reject") }
+                                        Button(enabled = !busy && isSafeGameUrl(publishUrl), onClick = {
+                                            busy = true
+                                            scope.launch {
+                                                runCatching { db.collection("html5_games").document(game.id).update(
+                                                    mapOf("status" to "approved", "playUrl" to publishUrl,
+                                                        "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                                                        "reviewedBy" to uid)).await()
+                                                }.onFailure { message = it.localizedMessage ?: "Approval failed." }
+                                                busy = false
+                                            }
+                                        }, modifier = Modifier.weight(1f)) { Text("Approve & Publish") }
+                                    }
                                 }
                             }
                         }
