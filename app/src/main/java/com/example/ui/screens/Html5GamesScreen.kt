@@ -303,6 +303,9 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
                         WebView(ctx).apply {
+                            // The bundled Bubble Shooter is loaded from app assets. Keep file access
+                            // disabled for hosted games and permit only the trusted Android asset URL.
+                            val isLocalGame = game.playUrl.startsWith("file:///android_asset/")
                             gameWebView = this
                             setBackgroundColor(android.graphics.Color.BLACK)
                             settings.javaScriptEnabled = true
@@ -312,8 +315,10 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                             settings.javaScriptCanOpenWindowsAutomatically = false
                             settings.setSupportMultipleWindows(false)
                             settings.mediaPlaybackRequiresUserGesture = false
-                            settings.allowFileAccess = false
+                            settings.allowFileAccess = isLocalGame
                             settings.allowContentAccess = false
+                            settings.allowFileAccessFromFileURLs = false
+                            settings.allowUniversalAccessFromFileURLs = false
                             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                             webChromeClient = object : WebChromeClient() {
@@ -343,9 +348,13 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                     }
                                 }
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                    // HTML5 games commonly redirect to a CDN or load through another HTTPS host.
-                                    // Allow secure HTTPS navigation across hosts; block unsafe schemes.
-                                    return request.url.scheme != "https"
+                                    val target = request.url
+                                    if (isLocalGame) {
+                                        // Allow only the bundled app asset; block file/content intents elsewhere.
+                                        return !(target.scheme == "file" && target.path.orEmpty().startsWith("/android_asset/"))
+                                    }
+                                    // Hosted games may redirect to a CDN or another HTTPS host.
+                                    return target.scheme != "https"
                                 }
                             }
                             loadUrl(game.playUrl)
