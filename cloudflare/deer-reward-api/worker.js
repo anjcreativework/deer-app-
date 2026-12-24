@@ -22,7 +22,7 @@ async function auth(req){
   const r=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyD9Hn0U0TZdP4sKyvtL509WppVoBzktFIw",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken:m[1]})});
   if(!r.ok)return null;
   const u=(await r.json()).users?.[0];
-  return u&&!u.disabled&&u.localId===claims.sub?u:null;
+  return u&&!u.disabled&&u.localId===claims.sub?{...u,idToken:m[1],tokenEmailVerified:claims.email_verified===true}:null;
  }catch{return null;}
 }
 async function admin(env,u,roles=["owner","admin","reviewer","finance"]){if(!u)return null;return await env.DB.prepare("SELECT role,status FROM survey_admins WHERE uid=?").bind(u.localId).first().then(x=>x&&x.status==="active"&&roles.includes(x.role)?x:null);}
@@ -109,6 +109,52 @@ if(p==="/v1/media/upload"&&req.method==="POST"){
  }catch(error){console.error("R2_MEDIA_UPLOAD_FAILED",String(error));return j({error:"MEDIA_UPLOAD_FAILED",message:"Could not save the image. Please try again."},503);}
  const imageUrl=u.origin+"/media/"+key.split("/").map(encodeURIComponent).join("/");
  return j({ok:true,key,url:imageUrl,contentType:mime,size:bytes.byteLength},201);
+}
+// Private HTML5 game ZIP submissions. Only the publisher or a verified DEER admin can access them.
+async function isDeerGameAdmin(user){
+ if(user?.tokenEmailVerified&&user.email==="asampathdk@gmail.com")return true;
+ if(!user?.idToken||!user?.localId)return false;
+ try{
+  const endpoint="https://firestore.googleapis.com/v1/projects/deer-android-new/databases/(default)/documents/admins/"+encodeURIComponent(user.localId);
+  const response=await fetch(endpoint,{headers:{Authorization:"Bearer "+user.idToken}});
+  return response.ok;
+ }catch{return false;}
+}
+if(p==="/v1/games/zip"&&req.method==="POST"){
+ const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);
+ if(!env.MEDIA)return j({error:"MEDIA_STORAGE_NOT_CONFIGURED"},503);
+ const mime=(req.headers.get("Content-Type")||"").split(";")[0].trim().toLowerCase();
+ if(!["application/zip","application/x-zip-compressed","application/octet-stream"].includes(mime))return j({error:"UNSUPPORTED_ZIP_TYPE"},415);
+ const length=Number(req.headers.get("Content-Length")||0);
+ if(length>50*1024*1024)return j({error:"ZIP_TOO_LARGE",maxBytes:50*1024*1024},413);
+ const bytes=new Uint8Array(await req.arrayBuffer());
+ if(bytes.length<4||bytes.length>50*1024*1024)return j({error:"INVALID_ZIP_SIZE"},413);
+ const zipSignature=bytes[0]===0x50&&bytes[1]===0x4b&&(
+  (bytes[2]===0x03&&bytes[3]===0x04)||(bytes[2]===0x05&&bytes[3]===0x06)||(bytes[2]===0x07&&bytes[3]===0x08));
+ if(!zipSignature)return j({error:"INVALID_ZIP_SIGNATURE"},415);
+ const rawName=u.searchParams.get("name")||"game.zip";
+ const safeName=rawName.replace(/[^A-Za-z0-9._-]/g,"_").slice(0,100).replace(/^\.+/,"")||"game.zip";
+ const key="html5_game_submissions/"+user.localId+"/"+Date.now()+"_"+id()+"_"+(safeName.toLowerCase().endsWith(".zip")?safeName:safeName+".zip");
+ try{
+  await env.MEDIA.put(key,bytes,{httpMetadata:{contentType:"application/zip",cacheControl:"private, no-store"},customMetadata:{ownerUid:user.localId,kind:"html5-game-submission",originalName:safeName}});
+ }catch(error){console.error("R2_GAME_ZIP_UPLOAD_FAILED",String(error));return j({error:"ZIP_UPLOAD_FAILED",message:"Could not save the game ZIP. Please try again."},503);}
+ return j({ok:true,key,size:bytes.length,contentType:"application/zip"},201);
+}
+if(p==="/v1/games/zip"&&req.method==="GET"){
+ const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);
+ if(!env.MEDIA)return j({error:"MEDIA_STORAGE_NOT_CONFIGURED"},503);
+ const key=u.searchParams.get("key")||"";
+ if(!key.startsWith("html5_game_submissions/")||key.includes("..")||key.includes("\\\\")||key.length>512)return j({error:"INVALID_GAME_ZIP_KEY"},400);
+ const own=key.startsWith("html5_game_submissions/"+user.localId+"/");
+ const permitted=own||await isDeerGameAdmin(user);
+ if(!permitted)return j({error:"FORBIDDEN"},403);
+ const object=await env.MEDIA.get(key);if(!object)return j({error:"GAME_ZIP_NOT_FOUND"},404);
+ const headers=new Headers(CORS);object.writeHttpMetadata(headers);
+ headers.set("Content-Type","application/zip");
+ headers.set("Content-Disposition",'attachment; filename="deer-game-submission.zip"');
+ headers.set("Cache-Control","private, no-store, max-age=0");
+ headers.set("X-Content-Type-Options","nosniff");
+ return new Response(object.body,{status:200,headers});
 }
 // Private KYC documents: never use the public /media route for identity files.
 if(p==="/v1/kyc/upload"&&req.method==="POST"){
