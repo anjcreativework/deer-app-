@@ -285,30 +285,65 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     }
 
     selected?.let { game ->
+        var gameLoading by remember(game.id) { mutableStateOf(true) }
+        var gameLoadError by remember(game.id) { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { selected = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().padding(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(game.title, color = DeerTextPrimary, style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = { selected = null }) { Text("Close") }
                 }
+                if (gameLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                gameLoadError?.let { error ->
+                    Text("Game load failed: $error", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
+                    TextButton(onClick = { gameLoadError = null; gameLoading = true }) { Text("Retry") }
+                }
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
                         WebView(ctx).apply {
+                            setBackgroundColor(android.graphics.Color.BLACK)
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.databaseEnabled = true
                             settings.safeBrowsingEnabled = true
                             settings.javaScriptCanOpenWindowsAutomatically = false
                             settings.setSupportMultipleWindows(false)
+                            settings.mediaPlaybackRequiresUserGesture = false
                             settings.allowFileAccess = false
                             settings.allowContentAccess = false
                             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                            webChromeClient = WebChromeClient()
+                            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage): Boolean {
+                                    android.util.Log.e("DEER_GAME_WEB", "${consoleMessage.message()} -- ${consoleMessage.sourceId()}:${consoleMessage.lineNumber()}")
+                                    return true
+                                }
+                            }
                             webViewClient = object : WebViewClient() {
+                                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                                    gameLoading = true
+                                    gameLoadError = null
+                                }
+                                override fun onPageFinished(view: WebView, url: String) {
+                                    gameLoading = false
+                                }
+                                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                                    if (request.isForMainFrame) {
+                                        gameLoading = false
+                                        gameLoadError = "${error.description} (code ${error.errorCode})"
+                                    }
+                                }
+                                override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: android.webkit.WebResourceResponse) {
+                                    if (request.isForMainFrame && response.statusCode >= 400) {
+                                        gameLoading = false
+                                        gameLoadError = "HTTP ${response.statusCode} ${response.reasonPhrase}"
+                                    }
+                                }
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                    val target = request.url
-                                    val base = android.net.Uri.parse(game.playUrl)
-                                    return target.scheme != "https" || target.host != base.host
+                                    // HTML5 games commonly redirect to a CDN or load through another HTTPS host.
+                                    // Allow secure HTTPS navigation across hosts; block unsafe schemes.
+                                    return request.url.scheme != "https"
                                 }
                             }
                             loadUrl(game.playUrl)
