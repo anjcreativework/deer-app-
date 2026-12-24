@@ -126,7 +126,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                     Text("No approved games are available yet.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
-                    items(games.filter { it.status == "approved" && it.playUrl.isNotBlank() }, key = { it.id }) { game ->
+                    items(games.filter { it.status == "approved" && it.playUrl.isNotBlank() && !isRetiredBuiltInGame(it) }, key = { it.id }) { game ->
                         GlassCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -481,6 +481,17 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
             }
         }
     }
+}
+
+/**
+ * Retired built-in test games. Keep their historical Firestore records intact,
+ * but do not expose these bundled test entries in the public Games catalogue.
+ * Admin can still inspect/remove the records from the Admin submissions list.
+ */
+private fun isRetiredBuiltInGame(game: Html5Game): Boolean {
+    val normalizedTitle = game.title.trim().lowercase(Locale.ROOT)
+    return game.id in setOf("builtin_bubble_shooter", "builtin_tap_test") ||
+        normalizedTitle in setOf("bubble shooter", "deer tap test")
 }
 
 private fun isSafeGameUrl(raw: String): Boolean {
