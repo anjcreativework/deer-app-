@@ -481,8 +481,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 // base origin. This avoids WebViewAssetLoader interception
                                 // differences across Android System WebView versions.
                                 val assetPath = when {
-                                    game.id == "builtin_bubble_shooter" || game.title.trim().equals("Bubble Shooter", ignoreCase = true) ->
-                                        "games/bubble-shooter/index.html"
+                                    game.id == "builtin_bubble_shooter_fresh" || game.id == "builtin_bubble_shooter" || game.title.trim().equals("Bubble Shooter", ignoreCase = true) ->
+                                        "games/bubble-shooter-new/index.html"
                                     game.id == "builtin_tap_test" || game.title.trim().equals("DEER Tap Test", ignoreCase = true) ->
                                         "games/tap-test/index.html"
                                     else -> {
