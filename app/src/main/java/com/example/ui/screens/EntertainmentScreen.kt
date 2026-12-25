@@ -56,7 +56,8 @@ import com.example.ui.theme.DeerSurface
 import com.example.ui.theme.DeerTextPrimary
 import com.example.ui.theme.DeerTextSecondary
 import com.google.firebase.Firebase
-import com.google.firebase.firestore.firestore
+import com.google.firebase.firestore.FirebaseFirestore
+import com.example.R
 import com.google.firebase.firestore.FieldValue
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -336,7 +337,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
     var today by remember { mutableStateOf(Date()) }
     var horoscopeRefreshToken by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
-    val db = remember { Firebase.firestore }
+    val db = remember { FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id)) }
 
     val sriLankaTimeZone = remember { java.util.TimeZone.getTimeZone("Asia/Colombo") }
     LaunchedEffect(Unit) {
