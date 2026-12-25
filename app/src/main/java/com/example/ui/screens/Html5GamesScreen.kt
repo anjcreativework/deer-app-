@@ -58,7 +58,7 @@ private data class Html5Game(
 @Composable
 fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
-    val db = remember { FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id)) }
+    val db = remember { FirebaseFirestore.getInstance() }
     val signedInUser = Firebase.auth.currentUser
     val uid = signedInUser?.uid.orEmpty()
     // Keep the bootstrap administrator visible even if the ViewModel admin check is still refreshing.
