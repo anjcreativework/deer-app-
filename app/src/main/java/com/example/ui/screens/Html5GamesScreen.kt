@@ -29,7 +29,8 @@ import com.example.ui.theme.DeerTextPrimary
 import com.example.ui.theme.DeerTextSecondary
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
-import com.google.firebase.firestore.firestore
+import com.google.firebase.firestore.FirebaseFirestore
+import com.example.R
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.Locale
@@ -51,7 +52,7 @@ private data class Html5Game(
 @Composable
 fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
-    val db = remember { Firebase.firestore }
+    val db = remember { FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id)) }
     val uid = Firebase.auth.currentUser?.uid.orEmpty()
     val scope = rememberCoroutineScope()
     var games by remember { mutableStateOf<List<Html5Game>>(emptyList()) }
@@ -325,6 +326,19 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         var gameLoadError by remember(game.id) { mutableStateOf<String?>(null) }
         var gameWebView by remember(game.id) { mutableStateOf<WebView?>(null) }
         var gameReady by remember(game.id) { mutableStateOf(false) }
+        DisposableEffect(game.id) {
+            onDispose {
+                gameWebView?.let { webView ->
+                    runCatching {
+                        webView.stopLoading()
+                        webView.loadUrl("about:blank")
+                        webView.removeAllViews()
+                        webView.destroy()
+                    }
+                }
+                gameWebView = null
+            }
+        }
         Dialog(onDismissRequest = { selected = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.fillMaxSize().padding(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -471,7 +485,11 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         "games/bubble-shooter/index.html"
                                     game.id == "builtin_tap_test" || game.title.trim().equals("DEER Tap Test", ignoreCase = true) ->
                                         "games/tap-test/index.html"
-                                    else -> throw IllegalStateException("Unknown built-in game: id=${game.id}, title=${game.title}")
+                                    else -> {
+                                        gameLoading = false
+                                        gameLoadError = "This built-in game is not available in this app version."
+                                        return@apply
+                                    }
                                 }
                                 android.util.Log.i("DEER_GAME_WEB", "Loading built-in game id=${game.id}, title=${game.title}, asset=$assetPath")
                                 val assetDirectory = assetPath.substringBeforeLast('/') + "/"
