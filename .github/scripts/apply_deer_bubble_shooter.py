@@ -7,6 +7,9 @@ def replace_once(path, old, new, label):
         print("Already applied:", label)
         return
     if old not in s:
+        if label == "avoid Firestore update for local game" and "CloudflareGamesApi" in s:
+            print("Already applied: game play count uses Cloudflare D1 API")
+            return
         if label == "AdMob imports" and "CloudflareGamesApi" in s:
             print("Already applied: HTML5 Games now uses Cloudflare API; AdMob imports are managed separately")
             return
