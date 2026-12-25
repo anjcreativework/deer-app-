@@ -1066,21 +1066,50 @@ service cloud.firestore {
 
     // --- DEER HTML5 GAMES ---
     match /html5_games/{gameId} {
-      allow get, list: if request.auth != null &&
-        (resource.data.status == 'approved' || resource.data.publisherId == request.auth.uid || isAdmin());
+      // A signed-in publisher may create only their own pending submission.
+      // Validate types and allowed keys without relying on serverTimestamp equality,
+      // which can cause otherwise valid client submissions to be rejected.
       allow create: if request.auth != null &&
+        request.resource.data.keys().hasAll([
+          'title','description','category','publisherId','publisherName',
+          'sourceType','sourceUrl','zipObject','playUrl','status',
+          'playCount','createdAt','updatedAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'title','description','category','publisherId','publisherName',
+          'sourceType','sourceUrl','zipObject','playUrl','status',
+          'playCount','createdAt','updatedAt','iconUrl'
+        ]) &&
         request.resource.data.publisherId == request.auth.uid &&
-        request.resource.data.title is string && request.resource.data.title.size() >= 2 && request.resource.data.title.size() <= 70 &&
-        request.resource.data.description is string && request.resource.data.description.size() <= 400 &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() >= 2 &&
+        request.resource.data.title.size() <= 70 &&
+        request.resource.data.description is string &&
+        request.resource.data.description.size() >= 1 &&
+        request.resource.data.description.size() <= 400 &&
+        request.resource.data.publisherName is string &&
+        request.resource.data.publisherName.size() >= 1 &&
+        request.resource.data.publisherName.size() <= 160 &&
         request.resource.data.category in ['Arcade','Puzzle','Racing','Strategy','Casual'] &&
         request.resource.data.sourceType in ['url','zip','both'] &&
-        request.resource.data.sourceUrl is string && request.resource.data.sourceUrl.size() <= 2048 &&
-        request.resource.data.zipObject is string && request.resource.data.zipObject.size() <= 500 &&
+        request.resource.data.sourceUrl is string &&
+        request.resource.data.sourceUrl.size() <= 2048 &&
+        request.resource.data.zipObject is string &&
+        request.resource.data.zipObject.size() <= 500 &&
         request.resource.data.playUrl == '' &&
         request.resource.data.status == 'pending' &&
-        (!('iconUrl' in request.resource.data) || (request.resource.data.iconUrl is string && request.resource.data.iconUrl.size() <= 1000)) &&
-        request.resource.data.createdAt == request.time &&
-        request.resource.data.updatedAt == request.time;
+        request.resource.data.playCount == 0 &&
+        request.resource.data.createdAt is timestamp &&
+        request.resource.data.updatedAt is timestamp &&
+        (!('iconUrl' in request.resource.data) ||
+          (request.resource.data.iconUrl is string &&
+           request.resource.data.iconUrl.size() <= 1000));
+
+      allow get, list: if request.auth != null &&
+        (resource.data.status == 'approved' ||
+         resource.data.publisherId == request.auth.uid ||
+         isAdmin());
+
       allow update: if (
         isAdmin() &&
         request.resource.data.publisherId == resource.data.publisherId &&
@@ -1099,6 +1128,7 @@ service cloud.firestore {
         request.resource.data.playCount == resource.data.get('playCount', 0) + 1 &&
         request.resource.data.lastPlayedAt == request.time
       );
+
       allow delete: if isAdmin();
     }
 
