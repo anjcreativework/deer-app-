@@ -161,7 +161,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
-                val db = FirebaseFirestore.getInstance(app.getString(R.string.firestore_database_id))
+                val db = FirebaseFirestore.getInstance()
                 DeerViewModel(SocialRepository(db), CommerceAdminRepository(db), CommunityRepository(db), user.uid)
             }
         }
@@ -171,7 +171,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
-                val db = FirebaseFirestore.getInstance(app.getString(R.string.firestore_database_id))
+                val db = FirebaseFirestore.getInstance()
                 DeerPlatformViewModel(SocialPostsRepository(db), MonetizationRepository(db), user.uid)
             }
         }
