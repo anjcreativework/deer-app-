@@ -74,7 +74,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private enum class MediaMode { HOROSCOPE, JOBS, RADIO, GAMES }
+private enum class MediaMode { HOROSCOPE, JOBS, RADIO }
 private enum class HoroscopeLanguage { SI, EN, TA }
 
 private data class JobPortal(val title: String, val description: String, val url: String, val authority: String)
@@ -396,7 +396,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
         loading = true
         error = null
         try {
-            if (mode == MediaMode.JOBS || mode == MediaMode.GAMES) return@LaunchedEffect
+            if (mode == MediaMode.JOBS) return@LaunchedEffect
             val type = "radio"
             val result = db.collection("public_media_channels")
                 .whereEqualTo("countryCode", selectedCountry)
@@ -440,7 +440,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
             Text(SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(today), color = DeerCyan, style = MaterialTheme.typography.labelMedium)
         }
         ScrollableTabRow(selectedTabIndex = mode.ordinal, edgePadding = 12.dp) {
-            listOf("Daily Horoscope", "Job Directory", "FM Radio", "HTML5 Games").forEachIndexed { index, label ->
+            listOf("Daily Horoscope", "Job Directory", "FM Radio").forEachIndexed { index, label ->
                 Tab(selected = mode.ordinal == index, onClick = { mode = MediaMode.entries[index]; selectedChannel = null }, text = { Text(label) })
             }
         }
@@ -539,9 +539,6 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                     }
                     Text("Safety: verify the employer, closing date and application instructions on the original notice. Never pay an unverified person for a job offer.", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
                 }
-            }
-            MediaMode.GAMES -> {
-                Html5GamesScreen(isAdmin = isAdmin, onBack = { mode = MediaMode.HOROSCOPE })
             }
             MediaMode.RADIO -> {
                 Column(Modifier.fillMaxSize().padding(16.dp)) {
