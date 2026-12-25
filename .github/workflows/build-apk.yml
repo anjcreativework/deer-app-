@@ -31,7 +31,13 @@ jobs:
 
       - name: Extract Android project
         run: |
-          unzip -o deer-dec-20-2026-8-49-41-pm.zip -d .
+          set -euxo pipefail
+          unzip -o deer-dec-20-2026-8-49-41-pm.zip -d /tmp/deer-source
+          # The uploaded source archive may contain a wrapper directory. Locate
+          # the actual Gradle project root before restoring the current source.
+          PROJECT_ROOT="$(find /tmp/deer-source -name settings.gradle.kts -print -quit | xargs -r dirname)"
+          test -n "$PROJECT_ROOT"
+          cp -a "$PROJECT_ROOT"/. .
           rm -rf app/src
           cp -a /tmp/deer-app-src app/src
           cp /tmp/deer-app-build.gradle.kts app/build.gradle.kts
