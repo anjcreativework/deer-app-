@@ -83,20 +83,46 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
             d.getString("sourceUrl").orEmpty(), d.getString("zipObject").orEmpty(),
             d.getString("playUrl").orEmpty(), d.getString("status").orEmpty())
         fun publish() { games = (approved.values + own.values).distinctBy { it.id }; loading = false }
-        if (isAdmin) {
-            registrations += db.collection("html5_games").addSnapshotListener { snap, err ->
-                if (err != null) message = err.localizedMessage ?: "Unable to load admin submissions."
-                else { games = snap?.documents.orEmpty().map(::parse); loading = false }
+        if (uid.isBlank()) {
+            loading = false
+            message = "Please sign in to use DEER Games."
+        } else try {
+            if (isAdmin) {
+                registrations += db.collection("html5_games").addSnapshotListener { snap, err ->
+                    if (err != null) {
+                        loading = false
+                        message = err.localizedMessage ?: "Unable to load admin submissions."
+                    } else {
+                        games = snap?.documents.orEmpty().map(::parse)
+                        loading = false
+                        message = null
+                    }
+                }
+            } else {
+                registrations += db.collection("html5_games").whereEqualTo("status", "approved").addSnapshotListener { snap, err ->
+                    if (err != null) {
+                        loading = false
+                        message = err.localizedMessage ?: "Unable to load approved games."
+                    } else {
+                        approved.clear()
+                        snap?.documents.orEmpty().map(::parse).forEach { approved[it.id] = it }
+                        publish()
+                    }
+                }
+                registrations += db.collection("html5_games").whereEqualTo("publisherId", uid).addSnapshotListener { snap, err ->
+                    if (err != null) {
+                        loading = false
+                        message = err.localizedMessage ?: "Unable to load your submissions."
+                    } else {
+                        own.clear()
+                        snap?.documents.orEmpty().map(::parse).forEach { own[it.id] = it }
+                        publish()
+                    }
+                }
             }
-        } else {
-            registrations += db.collection("html5_games").whereEqualTo("status", "approved").addSnapshotListener { snap, err ->
-                if (err != null) message = err.localizedMessage ?: "Unable to load approved games."
-                else { approved.clear(); snap?.documents.orEmpty().map(::parse).forEach { approved[it.id] = it }; publish() }
-            }
-            registrations += db.collection("html5_games").whereEqualTo("publisherId", uid).addSnapshotListener { snap, err ->
-                if (err != null) message = err.localizedMessage ?: "Unable to load your submissions."
-                else { own.clear(); snap?.documents.orEmpty().map(::parse).forEach { own[it.id] = it }; publish() }
-            }
+        } catch (e: Exception) {
+            loading = false
+            message = e.localizedMessage ?: "Unable to connect to DEER Games."
         }
         onDispose { registrations.forEach { it.remove() } }
     }
@@ -109,7 +135,6 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         }
         when (section) {
             "Games" -> {
-                ExploreNativeAd()
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (games.filter { it.status == "approved" && it.playUrl.isNotBlank() }.isEmpty()) {
                     Text("No approved games are available yet.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
