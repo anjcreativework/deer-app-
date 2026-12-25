@@ -175,6 +175,38 @@ object CloudflareMediaUploader {
             ?: throw IllegalStateException("Could not verify your account. Please sign in again.")
         val endpoint = Uri.parse("$API_BASE/v1/games/zip").buildUpon()
             .appendQueryParameter("key", key).build()
+        // Verify the private object and admin permission before asking DownloadManager
+        // to queue it. DownloadManager hides the Worker response body, which previously
+        // made 403/404 responses look like an unexplained "Game not found" failure.
+        val check = (URL(endpoint.toString()).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 20_000
+            readTimeout = 30_000
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/zip, application/json")
+        }
+        try {
+            val code = check.responseCode
+            if (code !in 200..299) {
+                val body = (check.errorStream ?: check.inputStream).bufferedReader().use { it.readText() }
+                val error = runCatching {
+                    val json = JSONObject(body)
+                    json.optString("message").ifBlank { json.optString("error") }
+                }.getOrNull().orEmpty()
+                val message = when {
+                    code == 401 -> "Your sign-in session expired. Sign in again and retry."
+                    code == 403 -> "Admin permission is not accepted by the game ZIP service. Check the signed-in admin email."
+                    code == 404 && error == "GAME_ZIP_NOT_FOUND" -> "The submitted ZIP is missing from Cloudflare storage. This submission must be uploaded again."
+                    code == 404 -> "The game ZIP endpoint or file was not found."
+                    else -> error.ifBlank { "Game ZIP review failed (HTTP $code)." }
+                }
+                throw IllegalStateException(message)
+            }
+            // Read a byte to force the response body to start successfully before queuing.
+            check.inputStream.use { it.read() }
+        } finally {
+            check.disconnect()
+        }
         val request = DownloadManager.Request(endpoint)
             .setTitle("DEER HTML5 game ZIP")
             .setDescription("Downloading private publisher submission")
