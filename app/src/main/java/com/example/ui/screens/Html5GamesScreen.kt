@@ -62,7 +62,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     val signedInUser = Firebase.auth.currentUser
     val uid = signedInUser?.uid.orEmpty()
     // Keep the bootstrap administrator visible even if the ViewModel admin check is still refreshing.
-    val canManageGames = isAdmin || (signedInUser?.isEmailVerified == true && signedInUser.email?.lowercase(Locale.ROOT) in ADMIN_BOOTSTRAP_EMAILS)
+    val canManageGames = isAdmin || (signedInUser?.isEmailVerified == true && signedInUser.email.orEmpty().lowercase(Locale.ROOT) in ADMIN_BOOTSTRAP_EMAILS)
     val scope = rememberCoroutineScope()
     var games by remember { mutableStateOf<List<Html5Game>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
