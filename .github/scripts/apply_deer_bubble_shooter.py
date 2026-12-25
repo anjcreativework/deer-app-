@@ -326,9 +326,17 @@ elif "val assetPath = when {" in screen_text:
 """
     if old_route in screen_text:
         screen_text = screen_text.replace(old_route, new_route, 1)
+    elif (
+        'game.id == "builtin_bubble_shooter_fresh"' in screen_text
+        and '"games/bubble-shooter-new/index.html"' in screen_text
+    ):
+        # The source already has the fresh asset route (including legacy ID support).
+        # Do not reject it just because the route also accepts builtin_bubble_shooter.
+        print("Already applied: fresh Bubble Shooter asset route")
     elif new_route not in screen_text:
         raise SystemExit("Unknown built-in game asset route; refusing to continue.")
-    print("Applied: fresh Bubble Shooter asset route")
+    else:
+        print("Already applied: fresh Bubble Shooter asset route")
 else:
     raise SystemExit("Cannot find direct bundled HTML load block; refusing to overwrite WebView code.")
 Path(screen).write_text(screen_text)
