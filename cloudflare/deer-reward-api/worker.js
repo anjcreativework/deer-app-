@@ -112,7 +112,7 @@ if(p==="/v1/media/upload"&&req.method==="POST"){
 }
 // Private HTML5 game ZIP submissions. Only the publisher or a verified DEER admin can access them.
 async function isDeerGameAdmin(user){
- if(user?.tokenEmailVerified&&user.email==="asampathdk@gmail.com")return true;
+ if(user?.tokenEmailVerified&&["asampathdk@gmail.com","dkasankasampath@gmail.com"].includes((user.email||"").toLowerCase()))return true;
  if(!user?.idToken||!user?.localId)return false;
  try{
   const endpoint="https://firestore.googleapis.com/v1/projects/deer-android-new/databases/(default)/documents/admins/"+encodeURIComponent(user.localId);
