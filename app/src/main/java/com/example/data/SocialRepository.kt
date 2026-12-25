@@ -30,7 +30,7 @@ class SocialRepository(private val db: FirebaseFirestore) {
 
     fun isCurrentUserAdminEmail(): Boolean {
         val u = auth.currentUser ?: return false
-        return u.isEmailVerified && u.email?.lowercase() in ADMIN_BOOTSTRAP_EMAILS
+        return u.isEmailVerified && u.email.orEmpty().lowercase() in ADMIN_BOOTSTRAP_EMAILS
     }
 
     fun observeProfile(userId: String): Flow<UserProfile?> =
