@@ -7,6 +7,7 @@ import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
 const val ADMIN_BOOTSTRAP_EMAIL = "asampathdk@gmail.com"
+val ADMIN_BOOTSTRAP_EMAILS = setOf(ADMIN_BOOTSTRAP_EMAIL, "dkasankasampath@gmail.com")
 
 @Keep
 @IgnoreExtraProperties
