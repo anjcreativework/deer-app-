@@ -232,12 +232,19 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                     onClick = {
                                         busy = true
                                         scope.launch {
+                                            var submitStage = "Starting submission"
                                             try {
-                                                message = "Checking your DEER account…"
+                                                if (title.trim().length < 2) error("Game title must contain at least 2 characters.")
+                                                if (description.trim().isEmpty() || description.length > 400) error("Game description must contain 1–400 characters.")
+                                                if (hostedUrl.isNotBlank() && !isSafeGameUrl(hostedUrl)) error("Enter a valid HTTPS game URL.")
+                                                if (hostedUrl.isBlank() && zipUri == null) error("Choose a hosted HTTPS URL or a ZIP package.")
+                                                submitStage = "Checking your DEER account"
+                                                message = "$submitStage…"
                                                 val user = Firebase.auth.currentUser
                                                     ?: error("You are not signed in. Please log in again and retry.")
                                                 user.getIdToken(true).await()
-                                                message = "Preparing your game submission…"
+                                                submitStage = "Preparing your game files"
+                                                message = "$submitStage…"
                                                 // Optional logo upload must not block the game submission.
                                                 val gameIconUrl = iconUri?.let { imageUri ->
                                                     withTimeoutOrNull(15_000L) {
@@ -254,6 +261,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                 var objectKey = ""
                                                 var zipUploadWarning: String? = null
                                                 if (zipUri != null) {
+                                                    submitStage = "Uploading private ZIP package"
+                                                    message = "$submitStage…"
                                                     try {
                                                         objectKey = CloudflareMediaUploader.uploadGameZip(zipUri!!, zipName)
                                                     } catch (zipError: Exception) {
@@ -265,6 +274,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                     }
                                                 }
                                                 val hasPrivateZip = objectKey.isNotBlank()
+                                                submitStage = "Checking your DEER profile"
+                                                message = "$submitStage…"
                                                 // Use the DEER account username, not the Google account display name.
                                                 val accountProfile = db.collection("user_profiles").document(user.uid).get().await()
                                                 val deerUsername = accountProfile.getString("displayName")?.trim().orEmpty()
@@ -289,9 +300,12 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                 )
                                                 // Only include optional logo metadata when a valid URL was uploaded.
                                                 if (gameIconUrl.isNotBlank()) submission["iconUrl"] = gameIconUrl
-                                                message = "Saving your game to DEER…"
+                                                submitStage = "Saving your game to Firestore"
+                                                message = "$submitStage…"
                                                 withTimeoutOrNull(30_000L) { ref.set(submission).await() }
                                                     ?: error("Firebase did not confirm the save within 30 seconds. Check your internet connection and retry.")
+                                                submitStage = "Verifying the saved game on the server"
+                                                message = "$submitStage…"
                                                 val saved = withTimeoutOrNull(15_000L) { ref.get(com.google.firebase.firestore.Source.SERVER).await() }
                                                     ?: error("Submission could not be verified by the server. Your form was kept; please retry.")
                                                 if (!saved.exists() || saved.getString("status") != "pending") {
@@ -306,13 +320,9 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                 }
                                             } catch (e: Exception) {
                                                 val detail = e.localizedMessage ?: e.message ?: "Unknown error"
-                                                message = when {
-                                                    detail.contains("PERMISSION_DENIED", ignoreCase = true) || detail.contains("permission", ignoreCase = true) ->
-                                                        "Firebase blocked this submission. The html5_games Firestore create rule must allow signed-in publishers to create their own pending game. Details: $detail"
-                                                    detail.contains("network", ignoreCase = true) || detail.contains("unavailable", ignoreCase = true) ->
-                                                        "Network/Firebase connection failed. Check internet and retry. Details: $detail"
-                                                    else -> "Game submission failed: ${e.javaClass.simpleName}: $detail"
-                                                }
+                                                val firestoreCode = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code?.name
+                                                val codeText = firestoreCode?.let { " [$it]" }.orEmpty()
+                                                message = "Game submission failed during: $submitStage$codeText. $detail".take(900)
                                                 android.util.Log.e("DEER_GAME_SUBMIT", "Game submission failed", e)
                                             }
                                             finally { busy = false }
@@ -405,7 +415,14 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                 }
             }
         }
-        message?.let { Text(it, color = DeerTextSecondary, modifier = Modifier.padding(6.dp)) }
+        message?.let {
+            Text(
+                it,
+                color = if (it.startsWith("Game submission failed") || it.startsWith("Firebase blocked")) MaterialTheme.colorScheme.error else DeerTextSecondary,
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
     }
 
     pendingDelete?.let { game ->
