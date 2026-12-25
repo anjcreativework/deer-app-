@@ -120,6 +120,77 @@ async function isDeerGameAdmin(user){
   return response.ok;
  }catch{return false;}
 }
+
+function gameRow(row){
+ return {id:row.id,title:row.title,description:row.description,category:row.category,
+ publisherId:row.publisher_id,publisherName:row.publisher_name,sourceType:row.source_type,
+ sourceUrl:row.source_url,zipObject:row.zip_object,playUrl:row.play_url,status:row.status,
+ iconUrl:row.icon_url,playCount:row.play_count,createdAt:row.created_at,updatedAt:row.updated_at};
+}
+if(p==="/v1/games"&&req.method==="GET"){
+ const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);
+ const scope=u.searchParams.get("scope")||"public";
+ let rows;
+ if(scope==="admin"){
+  if(!await isDeerGameAdmin(user))return j({error:"FORBIDDEN"},403);
+  rows=await env.DB.prepare("SELECT * FROM html5_games ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 300").all();
+ }else if(scope==="mine"){
+  rows=await env.DB.prepare("SELECT * FROM html5_games WHERE publisher_id=? ORDER BY created_at DESC LIMIT 200").bind(user.localId).all();
+ }else{
+  rows=await env.DB.prepare("SELECT * FROM html5_games WHERE status='approved' ORDER BY created_at DESC LIMIT 300").all();
+ }
+ return j({games:(rows.results||[]).map(gameRow)});
+}
+if(p==="/v1/games"&&req.method==="POST"){
+ const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);
+ let b;try{b=await req.json()}catch{return j({error:"INVALID_JSON"},400)}
+ const title=String(b.title||"").trim(),description=String(b.description||"").trim();
+ const category=String(b.category||""),sourceUrl=String(b.sourceUrl||"").trim();
+ const zipObject=String(b.zipObject||"").trim(),iconUrl=String(b.iconUrl||"").trim();
+ const publisherName=String(b.publisherName||"").trim();
+ if(title.length<2||title.length>70||description.length<1||description.length>400)return j({error:"INVALID_GAME_DETAILS"},400);
+ if(!["Arcade","Puzzle","Racing","Strategy","Casual"].includes(category))return j({error:"INVALID_CATEGORY"},400);
+ if(!publisherName||publisherName.length>160)return j({error:"PUBLISHER_NAME_REQUIRED"},400);
+ if(sourceUrl&&(!/^https:\/\//i.test(sourceUrl)||sourceUrl.length>2048))return j({error:"INVALID_HTTPS_URL"},400);
+ if(zipObject&&(!zipObject.startsWith("html5_game_submissions/"+user.localId+"/")||zipObject.length>500))return j({error:"INVALID_PRIVATE_ZIP_KEY"},400);
+ if(!sourceUrl&&!zipObject)return j({error:"GAME_SOURCE_REQUIRED"},400);
+ if(iconUrl&&(!iconUrl.startsWith("https://")||iconUrl.length>1000))return j({error:"INVALID_ICON_URL"},400);
+ const idValue=id(),now=Date.now(),sourceType=zipObject?(sourceUrl?"both":"zip"):"url";
+ try{
+  await env.DB.prepare("INSERT INTO html5_games(id,title,description,category,publisher_id,publisher_name,source_type,source_url,zip_object,play_url,status,icon_url,play_count,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,'pending',?,0,?,?)")
+   .bind(idValue,title,description,category,user.localId,publisherName,sourceType,sourceUrl,zipObject,"",iconUrl,now,now).run();
+  const row=await env.DB.prepare("SELECT * FROM html5_games WHERE id=?").bind(idValue).first();
+  return j({ok:true,game:gameRow(row)},201);
+ }catch(error){console.error("HTML5_GAME_CREATE_FAILED",String(error));return j({error:"GAME_SAVE_FAILED",message:"Could not save game submission."},500);}
+}
+let gameMatch=p.match(/^\/v1\/games\/([^/]+)(?:\/(review|play))?$/);
+if(gameMatch){
+ const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);
+ const gameId=decodeURIComponent(gameMatch[1]),action=gameMatch[2]||"";
+ const row=await env.DB.prepare("SELECT * FROM html5_games WHERE id=?").bind(gameId).first();
+ if(!row)return j({error:"GAME_NOT_FOUND"},404);
+ if(action==="play"&&req.method==="POST"){
+  if(row.status!=="approved")return j({error:"GAME_NOT_AVAILABLE"},403);
+  await env.DB.prepare("UPDATE html5_games SET play_count=play_count+1,last_played_at=?,updated_at=? WHERE id=? AND status='approved'").bind(Date.now(),Date.now(),gameId).run();
+  return j({ok:true});
+ }
+ const adminUser=await isDeerGameAdmin(user);
+ if(req.method==="DELETE"){
+  if(!adminUser&&row.publisher_id!==user.localId)return j({error:"FORBIDDEN"},403);
+  await env.DB.prepare("DELETE FROM html5_games WHERE id=?").bind(gameId).run();
+  return j({ok:true});
+ }
+ if(action==="review"&&req.method==="POST"){
+  if(!adminUser)return j({error:"FORBIDDEN"},403);
+  let b;try{b=await req.json()}catch{return j({error:"INVALID_JSON"},400)}
+  const status=String(b.status||""),playUrl=String(b.playUrl||"").trim();
+  if(!["approved","rejected","suspended"].includes(status))return j({error:"INVALID_STATUS"},400);
+  if(status==="approved"&&!/^https:\/\/[^/]+(?:\/.*)?$/i.test(playUrl))return j({error:"APPROVED_HTTPS_URL_REQUIRED"},400);
+  await env.DB.prepare("UPDATE html5_games SET status=?,play_url=?,reviewed_by=?,updated_at=? WHERE id=?").bind(status,status==="approved"?playUrl:"",user.localId,Date.now(),gameId).run();
+  return j({ok:true});
+ }
+ return j({error:"METHOD_NOT_ALLOWED"},405);
+}
 if(p==="/v1/games/zip"&&req.method==="POST"){
  const user=await auth(req);if(!user)return j({error:"UNAUTHORIZED"},401);
  if(!env.MEDIA)return j({error:"MEDIA_STORAGE_NOT_CONFIGURED"},503);
