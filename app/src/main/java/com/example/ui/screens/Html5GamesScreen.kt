@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import com.google.firebase.firestore.ListenerRegistration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -23,6 +22,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.CloudflareMediaUploader
+import com.google.android.gms.ads.AdError
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.FullScreenContentCallback
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.example.BuildConfig
 import coil.compose.AsyncImage
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.DeerCyan
@@ -36,25 +43,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.tasks.await
 import java.util.Locale
 
-private data class Html5Game(
-    val id: String,
-    val title: String,
-    val description: String,
-    val category: String,
-    val publisherId: String,
-    val publisherName: String,
-    val sourceType: String,
-    val sourceUrl: String,
-    val zipObject: String,
-    val playUrl: String,
-    val status: String,
-    val iconUrl: String = ""
-)
+private typealias Html5Game = com.example.data.CloudflareHtml5Game
 
 @Composable
 fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
-    val db = remember { Firebase.firestore }
     val uid = Firebase.auth.currentUser?.uid.orEmpty()
     val scope = rememberCoroutineScope()
     var games by remember { mutableStateOf<List<Html5Game>>(emptyList()) }
@@ -84,47 +77,31 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         iconName = uri?.lastPathSegment?.substringAfterLast('/') ?: "Selected game icon"
     }
 
-    DisposableEffect(uid, isAdmin) {
-        val registrations = mutableListOf<ListenerRegistration>()
-        val approved = linkedMapOf<String, Html5Game>()
-        val own = linkedMapOf<String, Html5Game>()
-        fun parse(d: com.google.firebase.firestore.DocumentSnapshot): Html5Game = Html5Game(
-            d.id, d.getString("title").orEmpty(), d.getString("description").orEmpty(),
-            d.getString("category").orEmpty(), d.getString("publisherId").orEmpty(),
-            d.getString("publisherName").orEmpty(), d.getString("sourceType").orEmpty(),
-            d.getString("sourceUrl").orEmpty(), d.getString("zipObject").orEmpty(),
-            d.getString("playUrl").orEmpty(), d.getString("status").orEmpty(),
-            d.getString("iconUrl").orEmpty())
-        fun publish() { games = (approved.values + own.values).distinctBy { it.id }; loading = false }
-        if (isAdmin) {
-            loading = true
-            registrations += db.collection("html5_games")
-                .addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snap, err ->
-                    if (err != null) {
-                        message = "Admin review queue could not refresh: " + (err.localizedMessage ?: "Firestore permission/network error")
-                    } else if (snap != null) {
-                        val allGames = snap.documents.map(::parse)
-                        adminGames = allGames.sortedByDescending { it.status == "pending" }
-                        // Admin accounts can also publish games. Keep approved games in Games
-                        // and this account's own submissions in Publisher.
-                        games = (allGames.filter { it.status == "approved" } +
-                            allGames.filter { it.publisherId == uid }).distinctBy { it.id }
-                        loading = false
-                        // Preserve submission errors: a successful listener snapshot must not
-                        // clear the message after Firestore rolls back a rejected local write.
-                    }
-                }
-        } else {
-            registrations += db.collection("html5_games").whereEqualTo("status", "approved").addSnapshotListener { snap, err ->
-                if (err != null) message = err.localizedMessage ?: "Unable to load approved games."
-                else { approved.clear(); snap?.documents.orEmpty().map(::parse).forEach { approved[it.id] = it }; publish() }
+    suspend fun refreshGames() {
+        loading = true
+        try {
+            if (isAdmin) {
+                adminGames = com.example.data.CloudflareGamesApi.list("admin")
+                games = adminGames.filter { it.status == "approved" } +
+                    adminGames.filter { it.publisherId == uid }
+            } else {
+                val publicGames = com.example.data.CloudflareGamesApi.list("public")
+                val ownGames = com.example.data.CloudflareGamesApi.list("mine")
+                games = (publicGames + ownGames).distinctBy { it.id }
             }
-            registrations += db.collection("html5_games").whereEqualTo("publisherId", uid).addSnapshotListener { snap, err ->
-                if (err != null) message = err.localizedMessage ?: "Unable to load your submissions."
-                else { own.clear(); snap?.documents.orEmpty().map(::parse).forEach { own[it.id] = it }; publish() }
-            }
+            message = null
+        } catch (e: Exception) {
+            message = "Could not load games from Cloudflare: ${e.localizedMessage ?: "API error"}"
+        } finally {
+            loading = false
         }
-        onDispose { registrations.forEach { it.remove() } }
+    }
+
+    LaunchedEffect(uid, isAdmin, section) {
+        if (uid.isNotBlank()) refreshGames() else {
+            loading = false
+            message = "Please sign in to view DEER Games."
+        }
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
@@ -135,7 +112,6 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         }
         when (section) {
             "Games" -> {
-                ExploreNativeAd()
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (games.filter { it.status == "approved" && it.playUrl.isNotBlank() }.isEmpty()) {
                     Text("No approved games are available yet.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
@@ -166,10 +142,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         selected = game
                                         scope.launch {
                                             runCatching {
-                                                db.collection("html5_games").document(game.id).update(
-                                                    "playCount", com.google.firebase.firestore.FieldValue.increment(1),
-                                                    "lastPlayedAt", com.google.firebase.firestore.FieldValue.serverTimestamp()
-                                                ).await()
+                                                com.example.data.CloudflareGamesApi.played(game.id)
                                             }
                                         }
                                     }, modifier = Modifier.weight(1f)) { Text("Play") }
@@ -179,15 +152,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                             putExtra(Intent.EXTRA_TEXT, "Play ${game.title} on DEER Games: ${game.playUrl}")
                                         }
                                         context.startActivity(Intent.createChooser(share, "Invite friends to DEER Games"))
-                                        scope.launch {
-                                            runCatching {
-                                                db.collection("game_invites").add(mapOf(
-                                                    "gameId" to game.id, "inviterId" to uid,
-                                                    "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
-                                                    "channel" to "share_sheet"
-                                                )).await()
-                                            }
-                                        }
+
                                     }) { Text("Invite") }
                                 }
                             }
@@ -277,40 +242,21 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                 submitStage = "Checking your DEER profile"
                                                 message = "$submitStage…"
                                                 // Use the DEER account username, not the Google account display name.
-                                                val accountProfile = db.collection("user_profiles").document(user.uid).get().await()
+                                                val accountProfile = Firebase.firestore.collection("user_profiles").document(user.uid).get().await()
                                                 val deerUsername = accountProfile.getString("displayName")?.trim().orEmpty()
                                                 if (!accountProfile.exists() || deerUsername.isBlank()) {
                                                     error("Please add your name to your DEER profile before publishing a game.")
                                                 }
-                                                val ref = db.collection("html5_games").document()
-                                                val submission = hashMapOf<String, Any>(
-                                                    "title" to title.trim(),
-                                                    "description" to description.trim(),
-                                                    "category" to category,
-                                                    "publisherId" to user.uid,
-                                                    "publisherName" to deerUsername.take(160),
-                                                    "sourceType" to if (hasPrivateZip && hostedUrl.isNotBlank()) "both" else if (hasPrivateZip) "zip" else "url",
-                                                    "sourceUrl" to hostedUrl.trim(),
-                                                    "zipObject" to objectKey,
-                                                    "playUrl" to "",
-                                                    "status" to "pending",
-                                                    "playCount" to 0L,
-                                                    "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
-                                                    "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                                submitStage = "Saving your game to Cloudflare D1"
+                                                message = "$submitStage…"
+                                                val saved = com.example.data.CloudflareGamesApi.submit(
+                                                    title.trim(), description.trim(), category, deerUsername.take(160),
+                                                    hostedUrl.trim(), objectKey, gameIconUrl
                                                 )
-                                                // Only include optional logo metadata when a valid URL was uploaded.
-                                                if (gameIconUrl.isNotBlank()) submission["iconUrl"] = gameIconUrl
-                                                submitStage = "Saving your game to Firestore"
-                                                message = "$submitStage…"
-                                                withTimeoutOrNull(30_000L) { ref.set(submission).await() }
-                                                    ?: error("Firebase did not confirm the save within 30 seconds. Check your internet connection and retry.")
-                                                submitStage = "Verifying the saved game on the server"
-                                                message = "$submitStage…"
-                                                val saved = withTimeoutOrNull(15_000L) { ref.get(com.google.firebase.firestore.Source.SERVER).await() }
-                                                    ?: error("Submission could not be verified by the server. Your form was kept; please retry.")
-                                                if (!saved.exists() || saved.getString("status") != "pending") {
-                                                    error("Submission was not stored as pending. Your form was kept; please retry.")
+                                                if (saved.status != "pending" || saved.publisherId != user.uid) {
+                                                    error("Cloudflare did not verify the pending submission. Please retry.")
                                                 }
+                                                refreshGames()
                                                 val logoWasSkipped = iconUri != null && gameIconUrl.isBlank()
                                                 title = ""; description = ""; hostedUrl = ""; zipUri = null; zipName = ""; iconUri = null; iconName = ""
                                                 message = when {
@@ -320,9 +266,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                 }
                                             } catch (e: Exception) {
                                                 val detail = e.localizedMessage ?: e.message ?: "Unknown error"
-                                                val firestoreCode = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code?.name
-                                                val codeText = firestoreCode?.let { " [$it]" }.orEmpty()
-                                                message = "Game submission failed during: $submitStage$codeText. $detail".take(900)
+                                                message = "Game submission failed during: $submitStage. $detail".take(900)
                                                 android.util.Log.e("DEER_GAME_SUBMIT", "Game submission failed", e)
                                             }
                                             finally { busy = false }
@@ -377,10 +321,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         OutlinedButton(enabled = !busy, onClick = {
                                             busy = true
                                             scope.launch {
-                                                runCatching { db.collection("html5_games").document(game.id).update(
-                                                    mapOf("status" to "suspended",
-                                                        "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
-                                                        "reviewedBy" to uid)).await()
+                                                runCatching { com.example.data.CloudflareGamesApi.review(game.id, "suspended")
+                                                    refreshGames()
                                                 }.onFailure { message = it.localizedMessage ?: "Suspend failed." }
                                                 busy = false
                                             }
@@ -389,9 +331,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         OutlinedButton(enabled = !busy, onClick = {
                                             busy = true
                                             scope.launch {
-                                                runCatching { db.collection("html5_games").document(game.id).update(
-                                                    mapOf("status" to "rejected", "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
-                                                        "reviewedBy" to uid)).await()
+                                                runCatching { com.example.data.CloudflareGamesApi.review(game.id, "rejected")
+                                                    refreshGames()
                                                 }.onFailure { message = it.localizedMessage ?: "Reject failed." }
                                                 busy = false
                                             }
@@ -399,10 +340,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         Button(enabled = !busy && isSafeGameUrl(publishUrl), onClick = {
                                             busy = true
                                             scope.launch {
-                                                runCatching { db.collection("html5_games").document(game.id).update(
-                                                    mapOf("status" to "approved", "playUrl" to publishUrl,
-                                                        "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
-                                                        "reviewedBy" to uid)).await()
+                                                runCatching { com.example.data.CloudflareGamesApi.review(game.id, "approved", publishUrl)
+                                                    refreshGames()
                                                 }.onFailure { message = it.localizedMessage ?: "Approval failed." }
                                                 busy = false
                                             }
@@ -435,7 +374,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                     busy = true
                     scope.launch {
                         runCatching {
-                            db.collection("html5_games").document(game.id).delete().await()
+                            com.example.data.CloudflareGamesApi.delete(game.id)
+                            refreshGames()
                             if (selected?.id == game.id) selected = null
                             message = "Game deleted."
                             pendingDelete = null
