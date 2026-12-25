@@ -35,8 +35,16 @@ jobs:
           unzip -o deer-dec-20-2026-8-49-41-pm.zip -d /tmp/deer-source
           # The uploaded source archive may contain a wrapper directory. Locate
           # the actual Gradle project root before restoring the current source.
-          PROJECT_ROOT="$(find /tmp/deer-source -name settings.gradle.kts -print -quit | xargs -r dirname)"
+          echo "Archive entries (first 80):"
+          find /tmp/deer-source -maxdepth 4 -type f | head -n 80
+          PROJECT_SETTINGS="$(find /tmp/deer-source -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)"
+          if [ -n "$PROJECT_SETTINGS" ]; then
+            PROJECT_ROOT="$(dirname "$PROJECT_SETTINGS")"
+          else
+            PROJECT_ROOT="$(find /tmp/deer-source -type f -name build.gradle.kts -print -quit | xargs -r dirname)"
+          fi
           test -n "$PROJECT_ROOT"
+          echo "Using extracted project root: $PROJECT_ROOT"
           cp -a "$PROJECT_ROOT"/. .
           rm -rf app/src
           cp -a /tmp/deer-app-src app/src
