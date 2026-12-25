@@ -367,13 +367,14 @@ games_rules = """    // --- HTML5 GAMES ---
                        request.resource.data.publisherName is string && request.resource.data.publisherName.size() <= 160 &&
                        request.resource.data.sourceType in ['url', 'zip', 'both'] &&
                        request.resource.data.sourceUrl is string && request.resource.data.sourceUrl.size() <= 2048 &&
+                       request.resource.data.logoUrl is string && request.resource.data.logoUrl.size() <= 2048 &&
                        request.resource.data.zipObject is string && request.resource.data.zipObject.size() <= 512 &&
                        request.resource.data.playUrl == '' &&
                        request.resource.data.status == 'pending' &&
                        request.resource.data.playCount == 0 &&
                        request.resource.data.createdAt == request.time &&
                        request.resource.data.updatedAt == request.time &&
-                       request.resource.data.keys().hasOnly(['title', 'description', 'category', 'publisherId', 'publisherName', 'sourceType', 'sourceUrl', 'zipObject', 'playUrl', 'status', 'playCount', 'createdAt', 'updatedAt']);
+                       request.resource.data.keys().hasOnly(['title', 'description', 'category', 'publisherId', 'publisherName', 'sourceType', 'sourceUrl', 'logoUrl', 'zipObject', 'playUrl', 'status', 'playCount', 'createdAt', 'updatedAt']);
       allow update: if isAdmin() && isValidId(gameId) &&
                        request.resource.data.publisherId == resource.data.publisherId &&
                        request.resource.data.createdAt == resource.data.createdAt &&
