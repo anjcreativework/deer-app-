@@ -37,7 +37,6 @@ import com.example.ui.theme.DeerTextPrimary
 import com.example.ui.theme.DeerTextSecondary
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
-import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.tasks.await
@@ -48,7 +47,6 @@ private typealias Html5Game = com.example.data.CloudflareHtml5Game
 @Composable
 fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
-    val db = remember { Firebase.firestore }
     val uid = Firebase.auth.currentUser?.uid.orEmpty()
     val scope = rememberCoroutineScope()
     var games by remember { mutableStateOf<List<Html5Game>>(emptyList()) }
@@ -113,7 +111,6 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         }
         when (section) {
             "Games" -> {
-                ExploreNativeAd()
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (games.filter { it.status == "approved" && it.playUrl.isNotBlank() }.isEmpty()) {
                     Text("No approved games are available yet.", color = DeerTextSecondary, modifier = Modifier.padding(16.dp))
