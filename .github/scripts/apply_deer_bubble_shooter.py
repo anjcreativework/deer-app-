@@ -108,7 +108,6 @@ replace_once(screen, "    var busy by remember { mutableStateOf(false) }\n", """
     val loadLevelInterstitial: () -> Unit = {
         if (!loadingLevelInterstitial && levelInterstitial == null && BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID.isNotBlank()) {
             loadingLevelInterstitial = true
-            MobileAds.initialize(context)
             InterstitialAd.load(
                 context,
                 BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID,
@@ -145,7 +144,6 @@ replace_once(screen, "    var busy by remember { mutableStateOf(false) }\n", """
             }
         }
     }
-    LaunchedEffect(Unit) { loadLevelInterstitial() }
 """, "built-in game and level interstitial controller")
 
 if "adminGames by remember" in Path(screen).read_text():
