@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.ADMIN_BOOTSTRAP_EMAILS
 import com.example.data.CloudflareMediaUploader
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.DeerCyan
@@ -58,7 +59,10 @@ private data class Html5Game(
 fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val db = remember { FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id)) }
-    val uid = Firebase.auth.currentUser?.uid.orEmpty()
+    val signedInUser = Firebase.auth.currentUser
+    val uid = signedInUser?.uid.orEmpty()
+    // Keep the bootstrap administrator visible even if the ViewModel admin check is still refreshing.
+    val canManageGames = isAdmin || (signedInUser?.isEmailVerified == true && signedInUser.email?.lowercase(Locale.ROOT) in ADMIN_BOOTSTRAP_EMAILS)
     val scope = rememberCoroutineScope()
     var games by remember { mutableStateOf<List<Html5Game>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -85,7 +89,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         zipName = uri?.lastPathSegment?.substringAfterLast('/') ?: "Selected ZIP"
     }
 
-    DisposableEffect(uid, isAdmin) {
+    DisposableEffect(uid, canManageGames) {
         val registrations = mutableListOf<ListenerRegistration>()
         val approved = linkedMapOf<String, Html5Game>()
         val own = linkedMapOf<String, Html5Game>()
@@ -100,7 +104,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
             loading = false
             message = "Please sign in to use DEER Games."
         } else try {
-            if (isAdmin) {
+            if (canManageGames) {
                 registrations += db.collection("html5_games").addSnapshotListener { snap, err ->
                     if (err != null) {
                         loading = false
@@ -142,7 +146,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Games", "Publisher").plus(if (isAdmin) listOf("Admin") else emptyList()).forEach { tab ->
+            listOf("Games", "Publisher").plus(if (canManageGames) listOf("Admin") else emptyList()).forEach { tab ->
                 FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(tab) })
             }
         }
@@ -278,7 +282,12 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
             }
             "Admin" -> {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
-                    items(games, key = { "admin_${it.id}" }) { game ->
+                    item {
+                        val pendingCount = games.count { it.status == "pending" }
+                        Text("Pending approval ($pendingCount)", style = MaterialTheme.typography.titleMedium, color = DeerCyan)
+                        if (pendingCount == 0) Text("No pending game submissions.", color = DeerTextSecondary)
+                    }
+                    items(games.sortedWith(compareBy<Html5Game> { if (it.status == "pending") 0 else 1 }.thenBy { it.title.lowercase() }), key = { "admin_${it.id}" }) { game ->
                         var publishUrl by remember(game.id) { mutableStateOf(game.playUrl) }
                         GlassCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -289,7 +298,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         Text("Publisher: ${game.publisherName} · Source: ${game.sourceType} · Status: ${game.status}", color = DeerTextSecondary)
                                     }
                                 }
-                                TextButton(onClick = { if (isAdmin) gameToDelete = game }) { Text("Delete game", color = MaterialTheme.colorScheme.error) }
+                                TextButton(onClick = { if (canManageGames) gameToDelete = game }) { Text("Delete game", color = MaterialTheme.colorScheme.error) }
                                 Text(game.description, color = DeerTextPrimary)
                                 if (game.zipObject.isNotBlank()) {
                                     Text("Private ZIP submission attached", style = MaterialTheme.typography.bodySmall)
@@ -360,7 +369,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
             text = { Text("This removes the game from DEER Games. This action cannot be undone.") },
             confirmButton = {
                 TextButton(enabled = !busy, onClick = {
-                    if (!isAdmin) { gameToDelete = null; return@TextButton }
+                    if (!canManageGames) { gameToDelete = null; return@TextButton }
                     busy = true
                     scope.launch {
                         try {
