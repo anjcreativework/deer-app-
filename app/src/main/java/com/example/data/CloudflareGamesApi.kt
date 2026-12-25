@@ -14,7 +14,7 @@ data class CloudflareHtml5Game(
     val id: String, val title: String, val description: String, val category: String,
     val publisherId: String, val publisherName: String, val sourceType: String,
     val sourceUrl: String, val zipObject: String, val playUrl: String,
-    val status: String, val iconUrl: String, val playCount: Long
+    val status: String, val iconUrl: String = "", val playCount: Long = 0
 )
 
 object CloudflareGamesApi {
