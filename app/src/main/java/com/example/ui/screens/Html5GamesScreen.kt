@@ -14,6 +14,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.runtime.*
 import com.google.firebase.firestore.ListenerRegistration
 import androidx.compose.ui.Modifier
@@ -39,6 +43,7 @@ private data class Html5Game(
     val id: String,
     val title: String,
     val description: String,
+    val logoUrl: String,
     val category: String,
     val publisherId: String,
     val publisherName: String,
@@ -62,12 +67,19 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     var section by remember { mutableStateOf("Games") }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var logoUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var logoName by remember { mutableStateOf("") }
+    var gameToDelete by remember { mutableStateOf<Html5Game?>(null) }
     var category by remember { mutableStateOf("Arcade") }
     var hostedUrl by remember { mutableStateOf("") }
     var zipUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var zipName by remember { mutableStateOf("") }
     var publishingUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var busy by remember { mutableStateOf(false) }
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        logoUri = uri
+        logoName = uri?.lastPathSegment?.substringAfterLast('/') ?: "Selected image"
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         zipUri = uri
         zipName = uri?.lastPathSegment?.substringAfterLast('/') ?: "Selected ZIP"
@@ -79,7 +91,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         val own = linkedMapOf<String, Html5Game>()
         fun parse(d: com.google.firebase.firestore.DocumentSnapshot): Html5Game = Html5Game(
             d.id, d.getString("title").orEmpty(), d.getString("description").orEmpty(),
-            d.getString("category").orEmpty(), d.getString("publisherId").orEmpty(),
+            d.getString("logoUrl").orEmpty(), d.getString("category").orEmpty(), d.getString("publisherId").orEmpty(),
             d.getString("publisherName").orEmpty(), d.getString("sourceType").orEmpty(),
             d.getString("sourceUrl").orEmpty(), d.getString("zipObject").orEmpty(),
             d.getString("playUrl").orEmpty(), d.getString("status").orEmpty())
@@ -144,8 +156,13 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                     items(games.filter { it.status == "approved" && it.playUrl.isNotBlank() }, key = { it.id }) { game ->
                         GlassCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text(game.title, style = MaterialTheme.typography.titleMedium, color = DeerCyan)
-                                Text(game.description, color = DeerTextPrimary)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    if (game.logoUrl.isNotBlank()) AsyncImage(model = game.logoUrl, contentDescription = "${game.title} logo", contentScale = ContentScale.Crop, modifier = Modifier.size(72.dp).clip(RoundedCornerShape(14.dp)))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(game.title, style = MaterialTheme.typography.titleMedium, color = DeerCyan)
+                                        Text(game.description, color = DeerTextPrimary)
+                                    }
+                                }
                                 Text("${game.category} · Publisher: ${game.publisherName}", color = DeerTextSecondary, style = MaterialTheme.typography.labelSmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = {
@@ -190,6 +207,11 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 Text("Submit a hosted HTTPS game URL or upload a ZIP package. Every submission stays private until admin approval.", color = DeerTextSecondary)
                                 OutlinedTextField(title, { title = it.take(70) }, label = { Text("Game title") }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(description, { description = it.take(400) }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                                OutlinedButton(onClick = { logoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (logoUri == null) "Upload game logo (JPG / PNG / WebP)" else "Logo selected: $logoName")
+                                }
+                                if (logoUri != null) AsyncImage(model = logoUri, contentDescription = "Selected game logo", contentScale = ContentScale.Crop, modifier = Modifier.size(88.dp).clip(RoundedCornerShape(14.dp)))
+                                Text("Optional game logo · Maximum 8 MB.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
                                 Row(
                                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -217,13 +239,14 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                             try {
                                                 val user = Firebase.auth.currentUser ?: error("Please sign in again.")
                                                 var objectKey = ""
+                                                val logoUrl = if (logoUri != null) CloudflareMediaUploader.upload(logoUri!!, "community-avatar") else ""
                                                 if (zipUri != null) {
                                                     objectKey = CloudflareMediaUploader.uploadGameZip(zipUri!!, zipName)
                                                 }
                                                 val ref = db.collection("html5_games").document()
                                                 ref.set(mapOf(
                                                     "title" to title.trim(), "description" to description.trim(),
-                                                    "category" to category, "publisherId" to user.uid,
+                                                    "category" to category, "logoUrl" to logoUrl, "publisherId" to user.uid,
                                                     "publisherName" to (user.displayName ?: user.email ?: "Publisher"),
                                                     "sourceType" to if (zipUri != null && hostedUrl.isNotBlank()) "both" else if (zipUri != null) "zip" else "url",
                                                     "sourceUrl" to hostedUrl.trim(), "zipObject" to objectKey,
@@ -231,7 +254,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                     "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
                                                     "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
                                                 )).await()
-                                                title = ""; description = ""; hostedUrl = ""; zipUri = null; zipName = ""
+                                                title = ""; description = ""; hostedUrl = ""; zipUri = null; zipName = ""; logoUri = null; logoName = ""
                                                 message = "Game submitted. It will appear after admin approval and publishing."
                                             } catch (e: Exception) { message = e.localizedMessage ?: "Submission failed." }
                                             finally { busy = false }
@@ -244,8 +267,10 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                     items(games.filter { it.publisherId == uid }, key = { "mine_${it.id}" }) { game ->
                         GlassCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp)) {
-                                Text(game.title, color = DeerTextPrimary)
-                                Text("Status: ${game.status}", color = DeerTextSecondary)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    if (game.logoUrl.isNotBlank()) AsyncImage(model = game.logoUrl, contentDescription = "${game.title} logo", contentScale = ContentScale.Crop, modifier = Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)))
+                                    Column { Text(game.title, color = DeerTextPrimary); Text("Status: ${game.status}", color = DeerTextSecondary) }
+                                }
                             }
                         }
                     }
@@ -257,8 +282,14 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                         var publishUrl by remember(game.id) { mutableStateOf(game.playUrl) }
                         GlassCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(game.title, style = MaterialTheme.typography.titleMedium)
-                                Text("Publisher: ${game.publisherName} · Source: ${game.sourceType} · Status: ${game.status}", color = DeerTextSecondary)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    if (game.logoUrl.isNotBlank()) AsyncImage(model = game.logoUrl, contentDescription = "${game.title} logo", contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(game.title, style = MaterialTheme.typography.titleMedium)
+                                        Text("Publisher: ${game.publisherName} · Source: ${game.sourceType} · Status: ${game.status}", color = DeerTextSecondary)
+                                    }
+                                }
+                                TextButton(onClick = { if (isAdmin) gameToDelete = game }) { Text("Delete game", color = MaterialTheme.colorScheme.error) }
                                 Text(game.description, color = DeerTextPrimary)
                                 if (game.zipObject.isNotBlank()) {
                                     Text("Private ZIP submission attached", style = MaterialTheme.typography.bodySmall)
@@ -319,6 +350,33 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
             }
         }
         message?.let { Text(it, color = DeerTextSecondary, modifier = Modifier.padding(6.dp)) }
+    }
+
+
+    gameToDelete?.let { game ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) gameToDelete = null },
+            title = { Text("Delete game permanently?") },
+            text = { Text("This removes the game from DEER Games. This action cannot be undone.") },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    if (!isAdmin) { gameToDelete = null; return@TextButton }
+                    busy = true
+                    scope.launch {
+                        try {
+                            db.collection("html5_games").document(game.id).delete().await()
+                            message = "Game deleted successfully."
+                        } catch (e: Exception) {
+                            message = e.localizedMessage ?: "Unable to delete this game."
+                        } finally {
+                            busy = false
+                            gameToDelete = null
+                        }
+                    }
+                }) { Text(if (busy) "Deleting…" else "Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { gameToDelete = null }) { Text("Cancel") } }
+        )
     }
 
     selected?.let { game ->
