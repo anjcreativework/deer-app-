@@ -37,6 +37,7 @@ import com.example.ui.theme.DeerTextPrimary
 import com.example.ui.theme.DeerTextSecondary
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
+import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.tasks.await
@@ -241,7 +242,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                                 submitStage = "Checking your DEER profile"
                                                 message = "$submitStage…"
                                                 // Use the DEER account username, not the Google account display name.
-                                                val accountProfile = db.collection("user_profiles").document(user.uid).get().await()
+                                                val accountProfile = Firebase.firestore.collection("user_profiles").document(user.uid).get().await()
                                                 val deerUsername = accountProfile.getString("displayName")?.trim().orEmpty()
                                                 if (!accountProfile.exists() || deerUsername.isBlank()) {
                                                     error("Please add your name to your DEER profile before publishing a game.")
