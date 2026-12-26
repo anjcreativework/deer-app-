@@ -83,8 +83,6 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
             selected = null
         } else {
             section = "Games"
-            editingGame = null
-            adminEditing = false
         }
     }
     var title by remember { mutableStateOf("") }
