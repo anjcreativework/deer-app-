@@ -753,13 +753,19 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                 title = { Text("Request account deletion?") },
                 text = { Text("This opens your email app with a pre-filled deletion request to A&J CREATIVE. Your account is not deleted until the request is received, verified and processed. Signing out or uninstalling DEER does not delete your account.") },
                 confirmButton = {
-                    TextButton(onClick = {
-                        showDeleteAccountConfirm = false
-                        val subject = Uri.encode("DEER Account and Data Deletion Request")
-                        val body = Uri.encode("Please delete my DEER account and associated personal data. Registered email: " + (user.email ?: "not supplied") + ". DEER User ID: " + user.uid + ". DEER username: [enter username]. I understand that information required for legal, security or financial-record obligations may be retained where applicable.")
-                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:info@anjcreativework.lk?subject=$subject&body=$body"))
-                        runCatching { context.startActivity(intent) }.onFailure { scope.launch { snackbarHostState.showSnackbar("No email app is available. Email info@anjcreativework.lk to request deletion.") } }
-                    }) { Text("Continue to Email") }
+                    Row {
+                        TextButton(onClick = {
+                            val url = "https://github.com/anjcreativework/deer-app-/blob/feature/deer-privacy-policy-permissions/ACCOUNT_DELETION.md"
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                        }) { Text("Web Request") }
+                        TextButton(onClick = {
+                            showDeleteAccountConfirm = false
+                            val subject = Uri.encode("DEER Account and Data Deletion Request")
+                            val body = Uri.encode("Please delete my DEER account and associated personal data. Registered email: " + (user.email ?: "not supplied") + ". DEER User ID: " + user.uid + ". DEER username: [enter username]. I understand that information required for legal, security or financial-record obligations may be retained where applicable.")
+                            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:info@anjcreativework.lk?subject=$subject&body=$body"))
+                            runCatching { context.startActivity(intent) }.onFailure { scope.launch { snackbarHostState.showSnackbar("No email app is available. Email info@anjcreativework.lk to request deletion.") } }
+                        }) { Text("Continue to Email") }
+                    }
                 },
                 dismissButton = { TextButton(onClick = { showDeleteAccountConfirm = false }) { Text("Cancel") } }
             )
@@ -805,7 +811,7 @@ This policy may be updated when DEER features or service providers change.
                 confirmButton = {
                     Row {
                         TextButton(onClick = {
-                            val url = "https://raw.githubusercontent.com/anjcreativework/deer-app-/feature/deer-privacy-policy-permissions/PRIVACY_POLICY.md"
+                            val url = "https://github.com/anjcreativework/deer-app-/blob/feature/deer-privacy-policy-permissions/PRIVACY_POLICY.md"
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                         }) { Text("Full Policy") }
                         TextButton(onClick = { showPrivacyPolicy = false }) { Text("Close") }
