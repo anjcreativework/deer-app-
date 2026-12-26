@@ -743,13 +743,10 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
     }
 
         if (currentTab == DeerTab.PROFILE && subRoute == SubRoute.None) {
-            TextButton(onClick = { showPrivacyPolicy = true }, modifier = Modifier.padding(top = 6.dp, start = 10.dp)) {
-                Text("Privacy Policy")
+            Row(modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                TextButton(onClick = { showPrivacyPolicy = true }) { Text("Privacy Policy") }
+                TextButton(onClick = { showDeleteAccountConfirm = true }) { Text("Delete Account") }
             }
-        }
-
-        if (currentTab == DeerTab.PROFILE && subRoute == SubRoute.None) {
-            TextButton(onClick = { showDeleteAccountConfirm = true }, modifier = Modifier.padding(top = 44.dp, start = 10.dp)) { Text("Delete Account") }
         }
         if (showDeleteAccountConfirm) {
             AlertDialog(
@@ -806,9 +803,19 @@ This policy may be updated when DEER features or service providers change.
                         """.trimIndent())
                     }
                 },
-                confirmButton = { TextButton(onClick = { showPrivacyPolicy = false }) { Text("Close") } }
+                confirmButton = {
+                    Row {
+                        TextButton(onClick = {
+                            val url = "https://raw.githubusercontent.com/anjcreativework/deer-app-/feature/deer-privacy-policy-permissions/PRIVACY_POLICY.md"
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                        }) { Text("Full Policy") }
+                        TextButton(onClick = { showPrivacyPolicy = false }) { Text("Close") }
+                    }
+                }
             )
         }
+    }
+
     commentTargetVideo?.let { video ->
         CommentsBottomSheet(
             video = video,
