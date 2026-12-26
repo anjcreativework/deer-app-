@@ -118,7 +118,8 @@ fun SearchDiscoverScreen(
     onOpenCreatorProfile: (String) -> Unit,
     onOpenFeed: () -> Unit,
     onOpenMarketplace: () -> Unit,
-    onOpenEntertainment: () -> Unit = {}
+    onOpenEntertainment: () -> Unit = {},
+    onOpenGames: () -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
@@ -165,6 +166,21 @@ fun SearchDiscoverScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("DEER Explore", style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
                         Text("Daily Horoscope · Free Live TV · FM Radio", style = MaterialTheme.typography.bodySmall, color = DeerTextSecondary)
+                    }
+                    Text("Open  ›", color = DeerCyan)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            GlassCard(onClick = onOpenGames, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("🎮", style = MaterialTheme.typography.headlineSmall)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("DEER Games", style = MaterialTheme.typography.titleMedium, color = DeerTextPrimary)
+                        Text("Play HTML5 games · Submit your own games", style = MaterialTheme.typography.bodySmall, color = DeerTextSecondary)
                     }
                     Text("Open  ›", color = DeerCyan)
                 }
