@@ -80,6 +80,7 @@ import com.example.ui.screens.CreatorToolsScreen
 import com.example.ui.screens.DatingScreen
 import com.example.ui.screens.EntertainmentScreen
 import com.example.ui.screens.FeedScreen
+import com.example.ui.screens.Html5GamesScreen
 import com.example.ui.screens.LiveHubScreen
 import com.example.ui.screens.MarketplaceScreen
 import com.example.ui.screens.MessagesScreen
@@ -121,6 +122,7 @@ private sealed interface SubRoute {
     data object Dating : SubRoute
     data object Live : SubRoute
     data object Entertainment : SubRoute
+    data object Games : SubRoute
     data object Admin : SubRoute
     data class CreatorProfile(val userId: String) : SubRoute
 }
@@ -531,6 +533,10 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 }
                             }
                         )
+                        SubRoute.Games -> Html5GamesScreen(
+                            isAdmin = isAdmin,
+                            onBack = { subRoute = SubRoute.None }
+                        )
                         SubRoute.Entertainment -> EntertainmentScreen(
                             onBack = { subRoute = SubRoute.None },
                             isAdmin = isAdmin
@@ -664,7 +670,8 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 onOpenCreatorProfile = { subRoute = SubRoute.CreatorProfile(it) },
                                 onOpenFeed = { currentTab = DeerTab.FEED },
                                 onOpenMarketplace = { subRoute = SubRoute.Marketplace },
-                                onOpenEntertainment = { subRoute = SubRoute.Entertainment }
+                                onOpenEntertainment = { subRoute = SubRoute.Entertainment },
+                                onOpenGames = { subRoute = SubRoute.Games }
                             )
                             DeerTab.UPLOAD -> UploadVideoScreen(
                                 uploadsEnabled = platformConfig.uploadsEnabled,
