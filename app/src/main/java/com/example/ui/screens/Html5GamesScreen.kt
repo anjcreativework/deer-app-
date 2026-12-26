@@ -217,7 +217,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                     Text(if (logoUri == null) "Upload game logo (JPG / PNG / WebP)" else "Logo selected: $logoName")
                                 }
                                 if (logoUri != null) AsyncImage(model = logoUri, contentDescription = "Selected game logo", contentScale = ContentScale.Crop, modifier = Modifier.size(88.dp).clip(RoundedCornerShape(14.dp)))
-                                Text("Optional game logo · Maximum 8 MB.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
+                                Text("Game logo required · JPG / PNG / WebP · Maximum 8 MB.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
                                 Row(
                                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -237,7 +237,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 }
                                 Text("ZIP limit: 50 MB. ZIP files are stored as private submissions; an administrator must inspect, extract and publish them to the approved game host before they can be played.", color = DeerTextSecondary, style = MaterialTheme.typography.bodySmall)
                                 Button(enabled = !busy && title.isNotBlank() && description.isNotBlank() &&
-                                    (hostedUrl.isNotBlank() || zipUri != null) &&
+                                    (logoUri != null || editingGame?.logoUrl?.isNotBlank() == true) &&
+                                    (hostedUrl.isNotBlank() || zipUri != null || editingGame?.zipObject?.isNotBlank() == true) &&
                                     (hostedUrl.isBlank() || isSafeGameUrl(hostedUrl)),
                                     onClick = {
                                         busy = true
