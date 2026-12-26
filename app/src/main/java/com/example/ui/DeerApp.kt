@@ -2,6 +2,8 @@ package com.example.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -9,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.outlined.Chat
@@ -26,6 +30,7 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +44,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -277,6 +283,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
     var selectedChatId by remember { mutableStateOf<String?>(null) }
     var commentTargetVideo by remember { mutableStateOf<VideoPost?>(null) }
     var pendingReport by remember { mutableStateOf<PendingReport?>(null) }
+    var showPrivacyPolicy by remember { mutableStateOf(false) }
 
     val unreadCount = remember(notifications) { notifications.count { !it.seen } }
 
@@ -731,6 +738,53 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
         }
     }
 
+        if (currentTab == DeerTab.PROFILE && subRoute == SubRoute.None) {
+            TextButton(onClick = { showPrivacyPolicy = true }, modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp)) {
+                Text("Privacy Policy")
+            }
+        }
+
+        if (showPrivacyPolicy) {
+            AlertDialog(
+                onDismissRequest = { showPrivacyPolicy = false },
+                title = { Text("DEER Privacy Policy") },
+                text = {
+                    Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                        Text("""
+Effective date: 26 December 2026
+
+DEER is operated by A&J CREATIVE.
+
+INFORMATION WE HANDLE
+Account details such as email, display name, username, profile photo, biography and profile links. User content such as videos, posts, comments, messages, reactions, community activity, reports, marketplace listings and orders, and HTML5 game submissions/invitations. If you use identity verification or payouts, we may handle your legal name, phone number, country, ID type, last four ID digits, identity-document images you select, bank account holder name, bank, branch, account number, withdrawal requests and wallet/transaction records. Google Mobile Ads may process device, advertising and ad-interaction information.
+
+PERMISSIONS
+The current Android manifest declares INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE and FOREGROUND_SERVICE_MEDIA_PLAYBACK. These support network services and radio/media playback. The current manifest does not request camera, microphone, contacts, precise location, phone, SMS or broad/all-files storage access. When you choose an image, video or game ZIP, Android system picker grants access to the selected item only.
+
+USE AND SHARING
+Information is used to operate accounts, profiles, messaging, communities, videos, games, marketplace, wallet, rewards, surveys, identity checks and payouts; moderate content; prevent fraud; maintain security; troubleshoot the service; and display ads. DEER uses Google Firebase Authentication, Cloud Firestore and Cloud Storage. Google Mobile Ads (AdMob) may process device, advertising and interaction information for ad delivery, measurement and fraud prevention. Authorised DEER administrators and service providers may access information when needed to operate the service, review reports, verify identity or process payouts. We do not sell personal information.
+
+SECURITY AND RETENTION
+We use service-provider access controls and reasonable safeguards, including restricted access to identity-verification uploads. No online service can be guaranteed completely secure. Information is retained as needed to provide the service, maintain records, resolve disputes, prevent fraud and meet legal requirements.
+
+ACCOUNT AND DATA DELETION
+Email info@anjcreativework.lk from your registered email address and include your DEER username to request account and associated personal-data deletion. We will verify the request and explain any records that must be retained for legal, security or financial-record purposes. Signing out or uninstalling the app does not delete your account. Backup copies may remain for a limited period.
+
+CHILDREN AND YOUR CHOICES
+DEER is not intended for children below the minimum age permitted in their country. You choose optional profile details and whether to use optional features. You can control Android permissions in device settings.
+
+CONTACT
+A&J CREATIVE
+info@anjcreativework.lk
+https://www.anjcreativework.lk
+
+This policy may be updated when DEER features or service providers change.
+                        """.trimIndent())
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showPrivacyPolicy = false }) { Text("Close") } }
+            )
+        }
     commentTargetVideo?.let { video ->
         CommentsBottomSheet(
             video = video,
