@@ -35,8 +35,8 @@ jobs:
 
       - name: Validate release inputs
         env:
-          VERSION_CODE: ${{ inputs.version_code }}
-          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code || '1' }}
+          VERSION_NAME: ${{ inputs.version_name || '1.0' }}
         run: |
           [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid version code"; exit 1; }
           [[ -n "$VERSION_NAME" ]] || { echo "Version name is required"; exit 1; }
@@ -100,8 +100,8 @@ jobs:
         run: |
           gradle --no-daemon :app:bundleRelease \
             -PsamsungManagedSigning \
-            -PversionCode="${{ inputs.version_code }}" \
-            -PversionName="${{ inputs.version_name }}"
+            -PversionCode="${{ inputs.version_code || '1' }}" \
+            -PversionName="${{ inputs.version_name || '1.0' }}"
 
       - name: Verify AAB and package identity
         run: |
