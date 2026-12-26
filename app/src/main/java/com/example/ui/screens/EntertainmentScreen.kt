@@ -142,10 +142,17 @@ private suspend fun fetchDailyHoroscopes(date: String, language: HoroscopeLangua
         // Never substitute generic zodiac copy for a date-specific provider reading.
         val originalReading = item.optString("horoscope").trim()
         if (originalReading.isBlank()) throw IllegalStateException("A zodiac reading is missing from the provider response.")
+        // FreeHoroscopeAPI provides daily English readings. Sinhala and Tamil use
+        // the app's reviewed offline language copy so those languages never show
+        // a missing-translation placeholder or depend on a paid translation API.
+        // The API publishes by UTC day, so before 05:30 Sri Lanka time use the
+        // local daily copy rather than showing yesterday's English reading.
+        val localReading = horoscopeCopy[language]?.getOrNull(index)
+            ?: throw IllegalStateException("Missing offline horoscope text for $language / $index")
         val reading = when (language) {
-            HoroscopeLanguage.SI -> "මෙම ලග්නය සඳහා අද දින සිංහල පරිවර්තනය තාවකාලිකව ලබාගත නොහැක."
-            HoroscopeLanguage.TA -> "இந்த ராசிக்கான இன்றைய தமிழ் மொழிபெயர்ப்பு தற்போது கிடைக்கவில்லை."
-            HoroscopeLanguage.EN -> originalReading
+            HoroscopeLanguage.SI, HoroscopeLanguage.TA -> localReading
+            HoroscopeLanguage.EN -> if (providerDate == date) originalReading
+                else horoscopeCopy[HoroscopeLanguage.EN]?.getOrNull(index) ?: originalReading
         }
         val lucky = item.optJSONArray("lucky_numbers")?.let { if (it.length() > 0) it.opt(0).toString() else "—" } ?: "—"
         val luckyColourObject = item.opt("lucky_color")
@@ -437,7 +444,7 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
             Text("DEER Explore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text(SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(today), color = DeerCyan, style = MaterialTheme.typography.labelMedium)
+            Text(SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = sriLankaTimeZone }.format(today), color = DeerCyan, style = MaterialTheme.typography.labelMedium)
         }
         ScrollableTabRow(selectedTabIndex = mode.ordinal, edgePadding = 12.dp) {
             listOf("Daily Horoscope", "Job Directory", "FM Radio").forEachIndexed { index, label ->
@@ -489,7 +496,25 @@ fun EntertainmentScreen(onBack: () -> Unit, isAdmin: Boolean = false) {
                         }
                     }
                     ExploreNativeAd()
-                    Text("Daily horoscope is for entertainment only. Rahu Kaal is calculated for Kalutara, Sri Lanka; local times vary by location.", style = MaterialTheme.typography.labelSmall, color = DeerTextSecondary)
+                    Text(
+                        when (language) {
+                            HoroscopeLanguage.SI -> "මෙම දෛනික පලාපල විනෝදාස්වාදය සඳහා පමණි. රාහු කාලය කළුතර ප්‍රදේශය සඳහා ගණනය කර ඇත."
+                            HoroscopeLanguage.EN -> "Daily horoscope is for entertainment only. Rahu Kaal is calculated for Kalutara, Sri Lanka; local times vary by location."
+                            HoroscopeLanguage.TA -> "இந்த தினசரி ராசிபலன் பொழுதுபோக்கிற்காக மட்டுமே. ராகு காலம் இலங்கையின் களுத்துறை பகுதிக்காக கணக்கிடப்பட்டுள்ளது."
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = DeerTextSecondary
+                    )
+                    Text(
+                        "Powered by FreeHoroscopeAPI",
+                        modifier = Modifier.clickable {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://freehoroscopeapi.com")))
+                            }
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = DeerCyan
+                    )
                     
                 }
             }
