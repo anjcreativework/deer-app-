@@ -471,7 +471,6 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         var gameLoadError by remember(game.id) { mutableStateOf<String?>(null) }
         var gameWebView by remember(game.id) { mutableStateOf<WebView?>(null) }
         var gameReady by remember(game.id) { mutableStateOf(false) }
-        var gameReady by remember(game.id) { mutableStateOf(false) }
         var levelInterstitial by remember(game.id) { mutableStateOf<InterstitialAd?>(null) }
         var adLoading by remember(game.id) { mutableStateOf(false) }
         var lastLevelAdAt by remember(game.id) { mutableLongStateOf(0L) }
