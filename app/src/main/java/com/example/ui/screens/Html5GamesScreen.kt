@@ -112,9 +112,34 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                         loading = false
                         message = err.localizedMessage ?: "Unable to load admin submissions."
                     } else {
-                        games = snap?.documents.orEmpty().map(::parse)
+                        val documents = snap?.documents.orEmpty()
+                        val unwantedTitles = setOf("bubble shooter", "deer tap test")
+                        val unwanted = documents.filter { doc ->
+                            doc.getString("title")?.trim()?.lowercase() in unwantedTitles
+                        }
+                        val unwantedIds = unwanted.map { it.id }.toSet()
+                        games = documents.filterNot { it.id in unwantedIds }.map(::parse)
                         loading = false
-                        message = null
+                        message = if (unwanted.isEmpty()) null else "Removing ${unwanted.size} unwanted test/puzzle game(s)…"
+                        if (unwanted.isNotEmpty()) {
+                            scope.launch {
+                                var deleted = 0
+                                var failed = 0
+                                unwanted.forEach { target ->
+                                    try {
+                                        db.collection("html5_games").document(target.id).delete().await()
+                                        deleted++
+                                    } catch (_: Exception) {
+                                        failed++
+                                    }
+                                }
+                                message = when {
+                                    failed == 0 -> "Removed Bubble Shooter and DEER Tap Test. Other games were left unchanged."
+                                    deleted > 0 -> "Removed $deleted unwanted game(s). $failed could not be deleted; check the published Firestore admin delete rule."
+                                    else -> "Could not delete the two unwanted games. Publish the updated Firestore admin delete rule and reopen Admin."
+                                }
+                            }
+                        }
                     }
                 }
             } else {
