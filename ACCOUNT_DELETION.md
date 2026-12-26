@@ -10,7 +10,7 @@ You can start a deletion request in the DEER Android app:
 4. Select **Continue to Email**.
 5. Review the pre-filled request and send it from your registered email address to **info@anjcreativework.lk**.
 
-If you cannot access the app, email **info@anjcreativework.lk** with the subject **DEER Account and Data Deletion Request**. Include your registered email address, DEER username and (if known) your DEER user ID. Do not send passwords, one-time codes or identity documents by email.
+If you cannot access the app, [email A&J CREATIVE to request DEER account deletion](mailto:info@anjcreativework.lk?subject=DEER%20Account%20and%20Data%20Deletion%20Request). Include your registered email address, DEER username and (if known) your DEER user ID. Do not send passwords, one-time codes or identity documents by email.
 
 ## What is deleted
 After we verify the request, we will delete or de-identify the DEER account and associated personal information that is not required to be retained. This may include account/profile information, user-generated content and app activity associated with the account, subject to technical feasibility and applicable retention obligations.
