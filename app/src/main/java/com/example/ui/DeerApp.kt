@@ -1,7 +1,10 @@
 package com.example.ui
+import android.content.Intent
+import android.net.Uri
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.align
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -284,6 +287,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
     var commentTargetVideo by remember { mutableStateOf<VideoPost?>(null) }
     var pendingReport by remember { mutableStateOf<PendingReport?>(null) }
     var showPrivacyPolicy by remember { mutableStateOf(false) }
+    var showDeleteAccountConfirm by remember { mutableStateOf(false) }
 
     val unreadCount = remember(notifications) { notifications.count { !it.seen } }
 
@@ -739,11 +743,31 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
     }
 
         if (currentTab == DeerTab.PROFILE && subRoute == SubRoute.None) {
-            TextButton(onClick = { showPrivacyPolicy = true }, modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp)) {
+            TextButton(onClick = { showPrivacyPolicy = true }, modifier = Modifier.padding(top = 6.dp, start = 10.dp)) {
                 Text("Privacy Policy")
             }
         }
 
+        if (currentTab == DeerTab.PROFILE && subRoute == SubRoute.None) {
+            TextButton(onClick = { showDeleteAccountConfirm = true }, modifier = Modifier.padding(top = 44.dp, start = 10.dp)) { Text("Delete Account") }
+        }
+        if (showDeleteAccountConfirm) {
+            AlertDialog(
+                onDismissRequest = { showDeleteAccountConfirm = false },
+                title = { Text("Request account deletion?") },
+                text = { Text("This opens your email app with a pre-filled deletion request to A&J CREATIVE. Your account is not deleted until the request is received, verified and processed. Signing out or uninstalling DEER does not delete your account.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showDeleteAccountConfirm = false
+                        val subject = Uri.encode("DEER Account and Data Deletion Request")
+                        val body = Uri.encode("Please delete my DEER account and associated personal data. Registered email: " + (user.email ?: "not supplied") + ". DEER User ID: " + user.uid + ". DEER username: [enter username]. I understand that information required for legal, security or financial-record obligations may be retained where applicable.")
+                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:info@anjcreativework.lk?subject=$subject&body=$body"))
+                        runCatching { context.startActivity(intent) }.onFailure { scope.launch { snackbarHostState.showSnackbar("No email app is available. Email info@anjcreativework.lk to request deletion.") } }
+                    }) { Text("Continue to Email") }
+                },
+                dismissButton = { TextButton(onClick = { showDeleteAccountConfirm = false }) { Text("Cancel") } }
+            )
+        }
         if (showPrivacyPolicy) {
             AlertDialog(
                 onDismissRequest = { showPrivacyPolicy = false },
