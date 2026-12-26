@@ -475,7 +475,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         var adLoading by remember(game.id) { mutableStateOf(false) }
         var pendingLevelAd by remember(game.id) { mutableStateOf(false) }
         var lastLevelAdAt by remember(game.id) { mutableLongStateOf(0L) }
-        lateinit var showLevelUpAd: () -> Unit
+        var showLevelUpAd: (() -> Unit)? = null
 
         fun preloadLevelAd() {
             if (adLoading || levelInterstitial != null || BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID.isBlank()) return
@@ -485,7 +485,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                     override fun onAdLoaded(ad: InterstitialAd) {
                         levelInterstitial = ad
                         adLoading = false
-                        if (pendingLevelAd) showLevelUpAd()
+                        if (pendingLevelAd) showLevelUpAd?.invoke()
                     }
                     override fun onAdFailedToLoad(error: LoadAdError) {
                         levelInterstitial = null
