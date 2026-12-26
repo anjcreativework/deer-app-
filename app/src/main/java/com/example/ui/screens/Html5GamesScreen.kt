@@ -475,31 +475,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         var adLoading by remember(game.id) { mutableStateOf(false) }
         var pendingLevelAd by remember(game.id) { mutableStateOf(false) }
         var lastLevelAdAt by remember(game.id) { mutableLongStateOf(0L) }
-
-        fun showLevelUpAd() {
-            val now = android.os.SystemClock.elapsedRealtime()
-            if (lastLevelAdAt != 0L && now - lastLevelAdAt < 90000L) return
-            val ad = levelInterstitial
-            if (ad == null) {
-                // Do not lose a level completion just because the interstitial is still loading.
-                pendingLevelAd = true
-                preloadLevelAd()
-                return
-            }
-            pendingLevelAd = false
-            lastLevelAdAt = now
-            levelInterstitial = null
-            ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-                override fun onAdDismissedFullScreenContent() { preloadLevelAd() }
-                override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
-                    android.util.Log.w("DEER_ADS", "Level ad show failed: $error")
-                    preloadLevelAd()
-                }
-            }
-            val activity = context as? android.app.Activity
-            if (activity != null && !activity.isFinishing && !activity.isDestroyed) ad.show(activity)
-            else preloadLevelAd()
-        }
+        lateinit var showLevelUpAd: () -> Unit
 
         fun preloadLevelAd() {
             if (adLoading || levelInterstitial != null || BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID.isBlank()) return
@@ -515,9 +491,32 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                         levelInterstitial = null
                         adLoading = false
                         android.util.Log.w("DEER_ADS", "Level ad load failed: $error")
-                        // A later completion or page retry will request another ad.
                     }
                 })
+        }
+
+        showLevelUpAd = {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (lastLevelAdAt != 0L && now - lastLevelAdAt < 90000L) return@showLevelUpAd
+            val ad = levelInterstitial
+            if (ad == null) {
+                pendingLevelAd = true
+                preloadLevelAd()
+            } else {
+                pendingLevelAd = false
+                lastLevelAdAt = now
+                levelInterstitial = null
+                ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                    override fun onAdDismissedFullScreenContent() { preloadLevelAd() }
+                    override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                        android.util.Log.w("DEER_ADS", "Level ad show failed: $error")
+                        preloadLevelAd()
+                    }
+                }
+                val activity = context as? android.app.Activity
+                if (activity != null && !activity.isFinishing && !activity.isDestroyed) ad.show(activity)
+                else preloadLevelAd()
+            }
         }
 
         LaunchedEffect(game.id) { preloadLevelAd() }
