@@ -6,6 +6,12 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.FullScreenContentCallback
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.example.BuildConfig
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -465,6 +471,36 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         var gameLoadError by remember(game.id) { mutableStateOf<String?>(null) }
         var gameWebView by remember(game.id) { mutableStateOf<WebView?>(null) }
         var gameReady by remember(game.id) { mutableStateOf(false) }
+        var gameReady by remember(game.id) { mutableStateOf(false) }
+        var levelInterstitial by remember(game.id) { mutableStateOf<InterstitialAd?>(null) }
+        var adLoading by remember(game.id) { mutableStateOf(false) }
+        var lastLevelAdAt by remember(game.id) { mutableLongStateOf(0L) }
+
+        fun preloadLevelAd() {
+            if (adLoading || levelInterstitial != null || BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID.isBlank()) return
+            adLoading = true
+            InterstitialAd.load(context, BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID, AdRequest.Builder().build(),
+                object : InterstitialAdLoadCallback() {
+                    override fun onAdLoaded(ad: InterstitialAd) { levelInterstitial = ad; adLoading = false }
+                    override fun onAdFailedToLoad(error: LoadAdError) { levelInterstitial = null; adLoading = false; android.util.Log.w("DEER_ADS", "Level ad load failed: $error") }
+                })
+        }
+
+        fun showLevelUpAd() {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastLevelAdAt < 90000L) return
+            lastLevelAdAt = now
+            val ad = levelInterstitial
+            if (ad == null) { preloadLevelAd(); return }
+            levelInterstitial = null
+            ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                override fun onAdDismissedFullScreenContent() { preloadLevelAd() }
+                override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) { android.util.Log.w("DEER_ADS", "Level ad show failed: $error"); preloadLevelAd() }
+            }
+            (context as? android.app.Activity)?.let { ad.show(it) } ?: preloadLevelAd()
+        }
+
+        LaunchedEffect(game.id) { preloadLevelAd() }
         DisposableEffect(game.id) {
             onDispose {
                 gameWebView?.let { webView ->
@@ -521,25 +557,12 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                     return true
                                 }
                             }
-                            if (isLocalGame) {
-                                addJavascriptInterface(object {
-                                    @JavascriptInterface
-                                    fun onGameReady() {
-                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                            gameReady = true
-                                            gameLoading = false
-                                            gameLoadError = null
-                                        }
-                                    }
-                                    @JavascriptInterface
-                                    fun onGameError(error: String, line: Int) {
-                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                            gameLoading = false
-                                            gameLoadError = "Game JavaScript error: $error (line $line)"
-                                        }
-                                    }
-                                }, "DEER_NATIVE")
-                            }
+                            // HTML5 games call DEER_NATIVE.onLevelCompleted() after a completed level.
+                            addJavascriptInterface(object {
+                                @JavascriptInterface fun onGameReady() { android.os.Handler(android.os.Looper.getMainLooper()).post { gameReady = true; gameLoading = false; gameLoadError = null } }
+                                @JavascriptInterface fun onGameError(error: String, line: Int) { android.os.Handler(android.os.Looper.getMainLooper()).post { gameLoading = false; gameLoadError = "Game JavaScript error: $error (line $line)" } }
+                                @JavascriptInterface fun onLevelCompleted() { android.os.Handler(android.os.Looper.getMainLooper()).post { showLevelUpAd() } }
+                            }, "DEER_NATIVE")
                             webViewClient = object : WebViewClient() {
                                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                                     gameLoading = true
