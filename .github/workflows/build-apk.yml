@@ -54,6 +54,10 @@ jobs:
           python3 .github/scripts/apply_spark_security.py
           python3 .github/scripts/apply_spark_rules.py
           python3 .github/scripts/apply_admob_sdk.py
+          test -f PRIVACY_POLICY.md
+          test -f ACCOUNT_DELETION.md
+          grep -q 'showDeleteAccountConfirm' app/src/main/java/com/example/ui/DeerApp.kt
+          grep -q 'DEER Privacy Policy' app/src/main/java/com/example/ui/DeerApp.kt
           python3 .github/scripts/apply_deer_bubble_shooter.py
           grep -q 'com.anjcreativework.deer' app/build.gradle.kts
           test -f app/src/main/assets/games/bubble-shooter/index.html
