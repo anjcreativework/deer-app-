@@ -740,7 +740,6 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                 }
             }
         }
-    }
 
         if (currentTab == DeerTab.PROFILE && subRoute == SubRoute.None) {
             Row(modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
@@ -789,7 +788,7 @@ SECURITY AND RETENTION
 We use service-provider access controls and reasonable safeguards, including restricted access to identity-verification uploads. No online service can be guaranteed completely secure. Information is retained as needed to provide the service, maintain records, resolve disputes, prevent fraud and meet legal requirements.
 
 ACCOUNT AND DATA DELETION
-Email info@anjcreativework.lk from your registered email address and include your DEER username to request account and associated personal-data deletion. We will verify the request and explain any records that must be retained for legal, security or financial-record purposes. Signing out or uninstalling the app does not delete your account. Backup copies may remain for a limited period.
+Open Profile, select Delete Account, then Continue to Email. Review and send the pre-filled deletion request to info@anjcreativework.lk from your registered email address. We verify requests before processing. Account information is deleted or de-identified where applicable, except records retained for legal, security, fraud-prevention, dispute-resolution or financial-record obligations. Backups may remain for a limited period. Signing out or uninstalling DEER does not delete your account. See the public account deletion instructions in the Full Policy link.
 
 CHILDREN AND YOUR CHOICES
 DEER is not intended for children below the minimum age permitted in their country. You choose optional profile details and whether to use optional features. You can control Android permissions in device settings.
