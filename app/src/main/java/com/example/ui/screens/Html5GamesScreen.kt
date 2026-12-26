@@ -473,30 +473,51 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
         var gameReady by remember(game.id) { mutableStateOf(false) }
         var levelInterstitial by remember(game.id) { mutableStateOf<InterstitialAd?>(null) }
         var adLoading by remember(game.id) { mutableStateOf(false) }
+        var pendingLevelAd by remember(game.id) { mutableStateOf(false) }
         var lastLevelAdAt by remember(game.id) { mutableLongStateOf(0L) }
+
+        fun showLevelUpAd() {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (lastLevelAdAt != 0L && now - lastLevelAdAt < 90000L) return
+            val ad = levelInterstitial
+            if (ad == null) {
+                // Do not lose a level completion just because the interstitial is still loading.
+                pendingLevelAd = true
+                preloadLevelAd()
+                return
+            }
+            pendingLevelAd = false
+            lastLevelAdAt = now
+            levelInterstitial = null
+            ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                override fun onAdDismissedFullScreenContent() { preloadLevelAd() }
+                override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                    android.util.Log.w("DEER_ADS", "Level ad show failed: $error")
+                    preloadLevelAd()
+                }
+            }
+            val activity = context as? android.app.Activity
+            if (activity != null && !activity.isFinishing && !activity.isDestroyed) ad.show(activity)
+            else preloadLevelAd()
+        }
 
         fun preloadLevelAd() {
             if (adLoading || levelInterstitial != null || BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID.isBlank()) return
             adLoading = true
             InterstitialAd.load(context, BuildConfig.ADMOB_INTERSTITIAL_UNIT_ID, AdRequest.Builder().build(),
                 object : InterstitialAdLoadCallback() {
-                    override fun onAdLoaded(ad: InterstitialAd) { levelInterstitial = ad; adLoading = false }
-                    override fun onAdFailedToLoad(error: LoadAdError) { levelInterstitial = null; adLoading = false; android.util.Log.w("DEER_ADS", "Level ad load failed: $error") }
+                    override fun onAdLoaded(ad: InterstitialAd) {
+                        levelInterstitial = ad
+                        adLoading = false
+                        if (pendingLevelAd) showLevelUpAd()
+                    }
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        levelInterstitial = null
+                        adLoading = false
+                        android.util.Log.w("DEER_ADS", "Level ad load failed: $error")
+                        // A later completion or page retry will request another ad.
+                    }
                 })
-        }
-
-        fun showLevelUpAd() {
-            val now = android.os.SystemClock.elapsedRealtime()
-            if (now - lastLevelAdAt < 90000L) return
-            lastLevelAdAt = now
-            val ad = levelInterstitial
-            if (ad == null) { preloadLevelAd(); return }
-            levelInterstitial = null
-            ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-                override fun onAdDismissedFullScreenContent() { preloadLevelAd() }
-                override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) { android.util.Log.w("DEER_ADS", "Level ad show failed: $error"); preloadLevelAd() }
-            }
-            (context as? android.app.Activity)?.let { ad.show(it) } ?: preloadLevelAd()
         }
 
         LaunchedEffect(game.id) { preloadLevelAd() }
@@ -576,6 +597,36 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                 }
                                 override fun onPageFinished(view: WebView, url: String) {
                                     if (!isLocalGame) {
+                                        // External HTML5 games can opt in through DEER_NATIVE.onLevelCompleted().
+                                        // For DOM-based games, also detect common visible level-win screens.
+                                        // Canvas-only games cannot be reliably auto-detected without game-source integration.
+                                        val levelDetectionScript = """
+                                            (function(){
+                                              if(window.__deerLevelDetectorInstalled) return;
+                                              window.__deerLevelDetectorInstalled = true;
+                                              var active = false, last = 0;
+                                              var re = /\b(level\s*(complete|completed|clear|cleared)|stage\s*(complete|clear)|you\s*win|level\s*up|congratulations)\b/i;
+                                              function scan(){
+                                                try {
+                                                  var text = (document.body && (document.body.innerText || document.body.textContent) || '').slice(0,12000);
+                                                  var matched = re.test(text);
+                                                  if(matched && !active && Date.now()-last > 5000){
+                                                    active = true; last = Date.now();
+                                                    if(window.DEER_NATIVE && window.DEER_NATIVE.onLevelCompleted) window.DEER_NATIVE.onLevelCompleted();
+                                                  } else if(!matched) { active = false; }
+                                                } catch(e) {}
+                                              }
+                                              try {
+                                                new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true});
+                                              } catch(e) {}
+                                              setInterval(scan,1500);
+                                              window.addEventListener('deer-level-completed',function(){
+                                                if(window.DEER_NATIVE && window.DEER_NATIVE.onLevelCompleted) window.DEER_NATIVE.onLevelCompleted();
+                                              });
+                                              scan();
+                                            })();
+                                        """.trimIndent()
+                                        view.evaluateJavascript(levelDetectionScript, null)
                                         // WebView may finish a request with an empty document.
                                         // Detect it instead of silently leaving a blank game surface.
                                         gameLoading = false
