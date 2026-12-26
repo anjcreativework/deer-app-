@@ -1,6 +1,15 @@
 name: Build DEER Samsung Galaxy Store AAB
 
 on:
+  push:
+    branches:
+      - feature/deer-privacy-policy-permissions
+    paths:
+      - '.github/workflows/build-samsung-release.yml'
+      - 'app/build.gradle.kts'
+      - 'deer-dec-20-2026-8-49-41-pm.zip'
+      - '.github/scripts/**'
+      - 'app/src/**'
   workflow_dispatch:
     inputs:
       version_code:
