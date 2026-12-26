@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
+
 import android.content.Intent
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -75,6 +77,16 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<Html5Game?>(null) }
     var section by remember { mutableStateOf("Games") }
+
+    BackHandler(enabled = selected != null || section != "Games") {
+        if (selected != null) {
+            selected = null
+        } else {
+            section = "Games"
+            editingGame = null
+            adminEditing = false
+        }
+    }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var logoUri by remember { mutableStateOf<android.net.Uri?>(null) }
