@@ -513,7 +513,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                             preloadLevelAd()
                         }
                     }
-                    val activity = context as? android.app.Activity
+                    val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+                        .filterIsInstance<android.app.Activity>().firstOrNull()
                     if (activity != null && !activity.isFinishing && !activity.isDestroyed) ad.show(activity)
                     else preloadLevelAd()
                 }
@@ -605,10 +606,13 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                               if(window.__deerLevelDetectorInstalled) return;
                                               window.__deerLevelDetectorInstalled = true;
                                               var active = false, last = 0;
-                                              var re = /\b(level\s*(complete|completed|clear|cleared)|stage\s*(complete|clear)|you\s*win|level\s*up|congratulations)\b/i;
+                                              var re = /\b(level\s*(complete|completed|clear|cleared)|stage\s*(complete|clear)|you\s*win|congratulations)\b/i;
                                               function scan(){
                                                 try {
                                                   var text = (document.body && (document.body.innerText || document.body.textContent) || '').slice(0,12000);
+                                                  document.querySelectorAll('iframe').forEach(function(frame){
+                                                    try { if(frame.contentDocument && frame.contentDocument.body) text += ' ' + frame.contentDocument.body.innerText.slice(0,4000); } catch(e) {}
+                                                  });
                                                   var matched = re.test(text);
                                                   if(matched && !active && Date.now()-last > 5000){
                                                     active = true; last = Date.now();
