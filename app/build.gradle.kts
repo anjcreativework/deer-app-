@@ -56,7 +56,7 @@ android {
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
-      signingConfig = signingConfigs.getByName("release")
+      // Samsung Galaxy Store Managed Signing: the Seller Portal applies the final app signature.\n      // Use -PsamsungManagedSigning to build the AAB without a local release keystore.\n      if (project.hasProperty("samsungManagedSigning")) {\n        signingConfig = null\n      } else {\n        signingConfig = signingConfigs.getByName("release")\n      }
     }
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
