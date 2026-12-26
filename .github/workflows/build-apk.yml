@@ -57,6 +57,8 @@ jobs:
           test -f PRIVACY_POLICY.md
           test -f ACCOUNT_DELETION.md
           grep -q 'showDeleteAccountConfirm' app/src/main/java/com/example/ui/DeerApp.kt
+          grep -q 'ACCOUNT_DELETION.md' app/src/main/java/com/example/ui/DeerApp.kt
+          grep -q 'PRIVACY_POLICY.md' app/src/main/java/com/example/ui/DeerApp.kt
           grep -q 'DEER Privacy Policy' app/src/main/java/com/example/ui/DeerApp.kt
           python3 .github/scripts/apply_deer_bubble_shooter.py
           grep -q 'com.anjcreativework.deer' app/build.gradle.kts
