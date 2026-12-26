@@ -76,6 +76,8 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
     var gameToDelete by remember { mutableStateOf<Html5Game?>(null) }
     var category by remember { mutableStateOf("Arcade") }
     var hostedUrl by remember { mutableStateOf("") }
+    var editingGame by remember { mutableStateOf<Html5Game?>(null) }
+    var adminEditing by remember { mutableStateOf(false) }
     var zipUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var zipName by remember { mutableStateOf("") }
     var publishingUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -146,7 +148,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Games", "Publisher").plus(if (canManageGames) listOf("Admin") else emptyList()).forEach { tab ->
+            listOf("Games", "Submit").plus(if (canManageGames) listOf("Admin") else emptyList()).forEach { tab ->
                 FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(tab) })
             }
         }
@@ -202,12 +204,12 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                     }
                 }
             }
-            "Publisher" -> {
+            "Submit" -> {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
                     item {
                         GlassCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Submit a HTML5 game", style = MaterialTheme.typography.titleMedium)
+                                Text(if (editingGame == null) "Submit an HTML5 game" else "Edit game details", style = MaterialTheme.typography.titleMedium)
                                 Text("Submit a hosted HTTPS game URL or upload a ZIP package. Every submission stays private until admin approval.", color = DeerTextSecondary)
                                 OutlinedTextField(title, { title = it.take(70) }, label = { Text("Game title") }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(description, { description = it.take(400) }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
@@ -229,7 +231,7 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         )
                                     }
                                 }
-                                OutlinedTextField(hostedUrl, { hostedUrl = it.trim() }, label = { Text("Hosted game HTTPS URL (optional)") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(hostedUrl, { hostedUrl = it.trim() }, label = { Text("Game Host URL (HTTPS)") }, modifier = Modifier.fillMaxWidth())
                                 OutlinedButton(onClick = { picker.launch("application/zip") }, modifier = Modifier.fillMaxWidth()) {
                                     Text(if (zipUri == null) "Choose HTML5 ZIP package" else "ZIP selected: $zipName")
                                 }
@@ -242,28 +244,56 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         scope.launch {
                                             try {
                                                 val user = Firebase.auth.currentUser ?: error("Please sign in again.")
-                                                var objectKey = ""
-                                                val logoUrl = if (logoUri != null) CloudflareMediaUploader.upload(logoUri!!, "community-avatar") else ""
-                                                if (zipUri != null) {
-                                                    objectKey = CloudflareMediaUploader.uploadGameZip(zipUri!!, zipName)
+                                                val old = editingGame
+                                                val uploadedLogo = if (logoUri != null) CloudflareMediaUploader.upload(logoUri!!, "community-avatar") else old?.logoUrl.orEmpty()
+                                                val uploadedZip = if (zipUri != null) CloudflareMediaUploader.uploadGameZip(zipUri!!, zipName) else old?.zipObject.orEmpty()
+                                                val sourceType = if (uploadedZip.isNotBlank() && hostedUrl.isNotBlank()) "both" else if (uploadedZip.isNotBlank()) "zip" else "url"
+                                                if (old != null) {
+                                                    val nextStatus = if (adminEditing) old.status else "pending"
+                                                    val updates = mutableMapOf<String, Any>(
+                                                        "title" to title.trim(),
+                                                        "description" to description.trim(),
+                                                        "category" to category,
+                                                        "logoUrl" to uploadedLogo,
+                                                        "sourceType" to sourceType,
+                                                        "sourceUrl" to hostedUrl.trim(),
+                                                        "zipObject" to uploadedZip,
+                                                        "status" to nextStatus,
+                                                        "playUrl" to if (adminEditing && nextStatus == "approved") hostedUrl.trim() else "",
+                                                        "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                                    )
+                                                    if (adminEditing) updates["reviewedBy"] = uid
+                                                    db.collection("html5_games").document(old.id).update(updates).await()
+                                                    message = if (adminEditing) "Game details updated." else "Game updated and sent back for admin approval."
+                                                } else {
+                                                    val refDoc = db.collection("html5_games").document()
+                                                    refDoc.set(mapOf(
+                                                        "title" to title.trim(), "description" to description.trim(),
+                                                        "category" to category, "logoUrl" to uploadedLogo, "publisherId" to user.uid,
+                                                        "publisherName" to (user.displayName ?: user.email ?: "Publisher"),
+                                                        "sourceType" to sourceType,
+                                                        "sourceUrl" to hostedUrl.trim(), "zipObject" to uploadedZip,
+                                                        "playUrl" to "", "status" to "pending", "playCount" to 0L,
+                                                        "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                                                        "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                                    )).await()
+                                                    message = "Game submitted. It will appear after admin approval and publishing."
                                                 }
-                                                val ref = db.collection("html5_games").document()
-                                                ref.set(mapOf(
-                                                    "title" to title.trim(), "description" to description.trim(),
-                                                    "category" to category, "logoUrl" to logoUrl, "publisherId" to user.uid,
-                                                    "publisherName" to (user.displayName ?: user.email ?: "Publisher"),
-                                                    "sourceType" to if (zipUri != null && hostedUrl.isNotBlank()) "both" else if (zipUri != null) "zip" else "url",
-                                                    "sourceUrl" to hostedUrl.trim(), "zipObject" to objectKey,
-                                                    "playUrl" to "", "status" to "pending", "playCount" to 0L,
-                                                    "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
-                                                    "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
-                                                )).await()
                                                 title = ""; description = ""; hostedUrl = ""; zipUri = null; zipName = ""; logoUri = null; logoName = ""
-                                                message = "Game submitted. It will appear after admin approval and publishing."
-                                            } catch (e: Exception) { message = e.localizedMessage ?: "Submission failed." }
+                                                editingGame = null
+                                                adminEditing = false
+                                            } catch (e: Exception) { message = e.localizedMessage ?: "Unable to save game." }
                                             finally { busy = false }
                                         }
-                                    }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Submitting…" else "Submit for Admin Approval") }
+                                    }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (busy) "Saving…" else if (editingGame != null) "Save Game Changes" else "Submit for Admin Approval")
+                                }
+                                if (editingGame != null) {
+                                    OutlinedButton(enabled = !busy, onClick = {
+                                        editingGame = null; adminEditing = false
+                                        title = ""; description = ""; hostedUrl = ""; logoUri = null; logoName = ""; zipUri = null; zipName = ""
+                                    }, modifier = Modifier.fillMaxWidth()) { Text("Cancel Edit") }
+                                }
                             }
                         }
                     }
@@ -273,8 +303,14 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                             Column(Modifier.padding(12.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     if (game.logoUrl.isNotBlank()) AsyncImage(model = game.logoUrl, contentDescription = "${game.title} logo", contentScale = ContentScale.Crop, modifier = Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)))
-                                    Column { Text(game.title, color = DeerTextPrimary); Text("Status: ${game.status}", color = DeerTextSecondary) }
+                                    Column(Modifier.weight(1f)) { Text(game.title, color = DeerTextPrimary); Text("Status: ${game.status}", color = DeerTextSecondary) }
                                 }
+                                TextButton(onClick = {
+                                    editingGame = game; adminEditing = false
+                                    title = game.title; description = game.description; category = game.category.ifBlank { "Arcade" }
+                                    hostedUrl = game.sourceUrl; section = "Submit"
+                                    logoUri = null; logoName = ""; zipUri = null; zipName = ""
+                                }) { Text("Edit game") }
                             }
                         }
                     }
@@ -298,7 +334,17 @@ fun Html5GamesScreen(isAdmin: Boolean, onBack: () -> Unit) {
                                         Text("Publisher: ${game.publisherName} · Source: ${game.sourceType} · Status: ${game.status}", color = DeerTextSecondary)
                                     }
                                 }
-                                TextButton(onClick = { if (canManageGames) gameToDelete = game }) { Text("Delete game", color = MaterialTheme.colorScheme.error) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = {
+                                        if (canManageGames) {
+                                            editingGame = game; adminEditing = true
+                                            title = game.title; description = game.description; category = game.category.ifBlank { "Arcade" }
+                                            hostedUrl = if (game.playUrl.isNotBlank()) game.playUrl else game.sourceUrl
+                                            section = "Submit"; logoUri = null; logoName = ""; zipUri = null; zipName = ""
+                                        }
+                                    }) { Text("Edit game") }
+                                    TextButton(onClick = { if (canManageGames) gameToDelete = game }) { Text("Delete game", color = MaterialTheme.colorScheme.error) }
+                                }
                                 Text(game.description, color = DeerTextPrimary)
                                 if (game.zipObject.isNotBlank()) {
                                     Text("Private ZIP submission attached", style = MaterialTheme.typography.bodySmall)
