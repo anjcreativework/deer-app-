@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version_code:
-        description: "Initial version code for the new Galaxy Store listing"
+        description: "Initial version code for the Galaxy Store listing"
         required: true
         default: "1"
         type: string
@@ -32,6 +32,50 @@ jobs:
           [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid version code"; exit 1; }
           [[ -n "$VERSION_NAME" ]] || { echo "Version name is required"; exit 1; }
 
+      - name: Preserve current Android source and Firebase configuration
+        run: |
+          cp app/google-services.json /tmp/deer-google-services.json
+          cp -a app/src /tmp/deer-app-src
+          cp app/build.gradle.kts /tmp/deer-app-build.gradle.kts
+          cp firestore.rules /tmp/deer-firestore.rules
+          cp storage.rules /tmp/deer-storage.rules
+
+      - name: Assemble the latest DEER Android source
+        run: |
+          unzip -o deer-dec-20-2026-8-49-41-pm.zip -d .
+          rm -rf app/src
+          cp -a /tmp/deer-app-src app/src
+          cp /tmp/deer-app-build.gradle.kts app/build.gradle.kts
+          cp /tmp/deer-firestore.rules firestore.rules
+          cp /tmp/deer-storage.rules storage.rules
+          mkdir -p app
+          cp /tmp/deer-google-services.json app/google-services.json
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          grep -q 'deer-android-new' app/google-services.json
+          grep -q 'com.anjcreativework.deer' app/google-services.json
+          grep -q '52312398168-hthp6m94ra97m05g2pc0s289euinjm6h.apps.googleusercontent.com' app/google-services.json
+          sed -i 's/com.aistudio.deer.kvxrtq/com.anjcreativework.deer/g' app/build.gradle.kts
+          sed -i 's/ai-studio-android-deer-a38003fc-7f4e-4239-8e81-0e52d6c7a65f/(default)/' app/src/main/res/values/firebase_applet_config.xml
+          sed -i 's/ai-studio-android-deer-a38003fc-7f4e-4239-8e81-0e52d6c7a65f/(default)/' firebase.json
+          grep -q '(default)' app/src/main/res/values/firebase_applet_config.xml
+          python3 .github/scripts/fix_onboarding.py
+          python3 .github/scripts/add_cloudinary_profile_image.py
+          python3 .github/scripts/apply_requested_updates.py
+          python3 .github/scripts/apply_spark_security.py
+          python3 .github/scripts/apply_spark_rules.py
+          python3 .github/scripts/apply_admob_sdk.py
+          test -f PRIVACY_POLICY.md
+          test -f ACCOUNT_DELETION.md
+          grep -q 'showDeleteAccountConfirm' app/src/main/java/com/example/ui/DeerApp.kt
+          grep -q 'ACCOUNT_DELETION.md' app/src/main/java/com/example/ui/DeerApp.kt
+          grep -q 'PRIVACY_POLICY.md' app/src/main/java/com/example/ui/DeerApp.kt
+          grep -q 'DEER Privacy Policy' app/src/main/java/com/example/ui/DeerApp.kt
+          python3 .github/scripts/apply_deer_bubble_shooter.py
+          grep -q 'com.anjcreativework.deer' app/build.gradle.kts
+          test -f app/src/main/assets/games/bubble-shooter/index.html
+          grep -q 'builtin_bubble_shooter' app/src/main/java/com/example/ui/screens/Html5GamesScreen.kt
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -43,7 +87,7 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Build Galaxy Store managed-signing AAB
+      - name: Build Galaxy Store AAB using Samsung-managed signing
         run: |
           gradle --no-daemon :app:bundleRelease \
             -PsamsungManagedSigning \
@@ -59,7 +103,7 @@ jobs:
       - name: Upload AAB artifact
         uses: actions/upload-artifact@v4
         with:
-          name: deer-samsung-managed-signing-aab
+          name: deer-samsung-galaxy-store-aab
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
