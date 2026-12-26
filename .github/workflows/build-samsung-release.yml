@@ -1,15 +1,17 @@
-name: Build DEER Samsung Galaxy Store Release
+name: Build DEER Samsung Galaxy Store AAB
 
 on:
   workflow_dispatch:
     inputs:
       version_code:
-        description: "Version code higher than the version currently published in Galaxy Store"
+        description: "Initial version code for the new Galaxy Store listing"
         required: true
+        default: "1"
         type: string
       version_name:
-        description: "New app version name (for example 1.1.0)"
+        description: "DEER app version name"
         required: true
+        default: "1.0"
         type: string
 
 permissions:
@@ -19,24 +21,16 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout DEER source
         uses: actions/checkout@v4
 
-      - name: Validate release inputs and signing secrets
+      - name: Validate release inputs
         env:
           VERSION_CODE: ${{ inputs.version_code }}
           VERSION_NAME: ${{ inputs.version_name }}
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid version code"; exit 1; }
           [[ -n "$VERSION_NAME" ]] || { echo "Version name is required"; exit 1; }
-          [[ -n "$KEYSTORE_BASE64" && -n "$STORE_PASSWORD" && -n "$KEY_PASSWORD" ]] || {
-            echo "Missing GitHub Actions secrets: KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD"
-            exit 1
-          }
-          echo "$VERSION_CODE" > version-code.txt
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -49,35 +43,23 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Restore existing release keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-        run: |
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/deer-upload-key.jks"
-          test -s "$RUNNER_TEMP/deer-upload-key.jks"
-          keytool -list -keystore "$RUNNER_TEMP/deer-upload-key.jks" -storepass "$STORE_PASSWORD" >/dev/null
-
-      - name: Build signed Samsung release bundle
-        env:
-          KEYSTORE_PATH: ${{ runner.temp }}/deer-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      - name: Build Galaxy Store managed-signing AAB
         run: |
           gradle --no-daemon :app:bundleRelease \
+            -PsamsungManagedSigning \
             -PversionCode="${{ inputs.version_code }}" \
             -PversionName="${{ inputs.version_name }}"
 
-      - name: Verify release bundle exists
+      - name: Verify AAB and package identity
         run: |
           test -s app/build/outputs/bundle/release/app-release.aab
+          grep -q 'applicationId = "com.anjcreativework.deer"' app/build.gradle.kts
           ls -lh app/build/outputs/bundle/release/app-release.aab
 
-      - name: Upload signed AAB
+      - name: Upload AAB artifact
         uses: actions/upload-artifact@v4
         with:
-          name: deer-samsung-release-aab
+          name: deer-samsung-managed-signing-aab
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
