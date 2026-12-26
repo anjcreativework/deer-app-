@@ -16,8 +16,8 @@ android {
     applicationId = "com.anjcreativework.deer"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = providers.gradleProperty("versionCode").orElse("1").get().toInt()
+    versionName = providers.gradleProperty("versionName").orElse("1.0").get()
 
     // DEER AdMob identifiers. Debug builds use Google's official test ad unit.
     buildConfigField("String", "ADMOB_APP_ID", "\"ca-app-pub-7456345102987447~3379702028\"")
@@ -38,7 +38,7 @@ android {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
       storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
+      keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
       keyPassword = System.getenv("KEY_PASSWORD")
     }
     create("debugConfig") {
