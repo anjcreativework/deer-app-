@@ -68,10 +68,8 @@ jobs:
           python3 .github/scripts/apply_spark_security.py
           python3 .github/scripts/apply_spark_rules.py
           python3 .github/scripts/apply_admob_sdk.py
-          python3 .github/scripts/apply_deer_bubble_shooter.py
+          # Do not re-inject the retired built-in Bubble Shooter / DEER Tap Test games.
           grep -q 'com.anjcreativework.deer' app/build.gradle.kts
-          test -f app/src/main/assets/games/bubble-shooter-new/index.html
-          grep -q 'builtin_bubble_shooter' app/src/main/java/com/example/ui/screens/Html5GamesScreen.kt
 
       - name: Set up JDK
         uses: actions/setup-java@v4
