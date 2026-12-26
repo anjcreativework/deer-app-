@@ -1,5 +1,7 @@
 package com.example.ui
 
+import androidx.activity.compose.BackHandler
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -276,6 +278,15 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
     val profileFollowingEdges by remember(safeProfile.userId) { vm.observeFollowingFor(safeProfile.userId) }.collectAsStateWithLifecycle(initialValue = emptyList())
     var currentTab by remember { mutableStateOf(DeerTab.FEED) }
     var subRoute by remember { mutableStateOf<SubRoute>(SubRoute.None) }
+    var gamesReturnTab by remember { mutableStateOf(DeerTab.DISCOVER) }
+
+    BackHandler(enabled = subRoute != SubRoute.None || currentTab != DeerTab.FEED) {
+        if (subRoute != SubRoute.None) {
+            subRoute = SubRoute.None
+        } else {
+            currentTab = DeerTab.FEED
+        }
+    }
     var selectedChatId by remember { mutableStateOf<String?>(null) }
     var commentTargetVideo by remember { mutableStateOf<VideoPost?>(null) }
     var pendingReport by remember { mutableStateOf<PendingReport?>(null) }
@@ -535,7 +546,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                         )
                         SubRoute.Games -> Html5GamesScreen(
                             isAdmin = isAdmin,
-                            onBack = { subRoute = SubRoute.None }
+                            onBack = { subRoute = SubRoute.None; currentTab = gamesReturnTab }
                         )
                         SubRoute.Entertainment -> EntertainmentScreen(
                             onBack = { subRoute = SubRoute.None },
@@ -671,7 +682,7 @@ private fun DeerAuthenticatedShell(user: FirebaseUser) {
                                 onOpenFeed = { currentTab = DeerTab.FEED },
                                 onOpenMarketplace = { subRoute = SubRoute.Marketplace },
                                 onOpenEntertainment = { subRoute = SubRoute.Entertainment },
-                                onOpenGames = { subRoute = SubRoute.Games }
+                                onOpenGames = { gamesReturnTab = currentTab; subRoute = SubRoute.Games }
                             )
                             DeerTab.UPLOAD -> UploadVideoScreen(
                                 uploadsEnabled = platformConfig.uploadsEnabled,
